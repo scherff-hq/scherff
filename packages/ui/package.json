@@ -15,7 +15,7 @@
     "@scherff/client": "workspace:*",
     "@scherff/sdk": "workspace:*",
     "@xterm/xterm": "6.0.0",
-    "react": "19.3.0",
+    "react": "19.3.1",
     "react-dom": "19.3.0",
     "react-native": "0.88.2",
     "react-native-safe-area-context": "5.11.1",
