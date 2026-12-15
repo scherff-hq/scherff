@@ -1,0 +1,59 @@
+export const MAX_HELLO_SESSIONS = 500
+export const MAX_MIRROR_EVENTS = 500
+export const MAX_TRANSCRIPT_LINES = 2000
+export const MAX_PROVIDERS = 20
+export const MAX_INSTALLABLE_PROVIDERS = 20
+export const MAX_PERMISSION_OPTIONS = 8
+export const PERMISSION_OPTION_NAME_MAX = 120
+export const LOGIN_CODE_MAX = 512
+export const MACHINE_NAME_MAX = 80
+export const LOGIN_URL_MAX = 4096
+export const LOGIN_REASON_MAX = 500
+export const USAGE_WINDOWS = ['session', 'weekly', 'daily', 'monthly', 'other'] as const
+export const USAGE_LIMITS_MAX = 16
+export const USAGE_ID_MAX = 64
+export const USAGE_LABEL_MAX = 80
+export const USAGE_PLAN_MAX = 80
+export const MAX_PROVIDER_ACCOUNTS = 64
+export const LOGIN_EMAIL_MAX = 320
+export const LOGIN_FAILURE_CODES = ['link_too_long', 'duplicate'] as const
+export type LoginFailureCode = (typeof LOGIN_FAILURE_CODES)[number]
+
+export const OMITTED_TYPE = 'scherff-omitted'
+
+export const FILE_CHUNK_BYTES = 512 * 1024
+export const FILE_DONE_TIMEOUT_MS = 120_000
+export const FILE_OFFER_MAX_BYTES = 50 * 1024 * 1024
+export const FILE_PUT_MAX_BYTES = 20 * 1024 * 1024
+
+export const TERMINAL_KEYS = ['Up', 'Down', 'Enter', 'Escape', 'Tab', 'BSpace'] as const
+export const TERMINAL_TEXT_MAX = 2000
+export const TERM_INPUT_MAX = 4096
+
+export const MAX_SYNC_TIMEOUT_S = 60
+export const GIT_NET_TIMEOUT_MS = 90_000
+export const GIT_CLONE_TIMEOUT_MS = 540_000
+export const SYNC_APPLY_TIMEOUT_MS = 2 * GIT_NET_TIMEOUT_MS + 30_000
+export const SYNC_REQUEST_TIMEOUT_MS = MAX_SYNC_TIMEOUT_S * 1000 + SYNC_APPLY_TIMEOUT_MS + 15_000
+export const SYNC_BRANCH_MAX = 200
+export const SYNC_NAME_MAX = 100
+
+export const PLUGIN_PAYLOAD_MAX_BYTES = 64 * 1024
+export const PLUGIN_ACTION_PAYLOAD_MAX_BYTES = 4096
+
+export const ACTIVITY_WRITE_MS = 60_000
+
+export const ALARM_PROMPT_MAX = 8000
+export const ALARM_TITLE_MAX = 120
+export const ALARM_CRON_MAX = 120
+export const ALARM_WHEN_MAX = 64
+export const ALARM_ZONE_MAX = 64
+export const ALARM_LIST_MAX = 500
+export const ALARM_CWD_MAX = 4096
+
+export const MEMORY_URL_MAX = 500
+export const MEMORY_UNREACHABLE_TEXT_MAX = 200
+export const MEMORY_LIST_MAX = 32
+export const MEMORY_PATH_MAX = 1024
+export const MEMORY_BLOCKERS_MAX = 64
+export const MEMORY_ENTRY_MAX = 64

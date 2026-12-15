@@ -1,0 +1,13 @@
+title = "scherff"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Fake credentials and the RFC 6455 sample key used as test fixtures"
+regexes = [
+  '''123456789:AAFake(Fake)+''',
+  '''ghp_(abc|abc123|secret)\b''',
+  '''dGhlIHNhbXBsZSBub25jZQ==''',
+  '''AKIAABCDEFGHIJKLMNOP''',
+]

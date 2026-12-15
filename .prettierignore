@@ -1,0 +1,8 @@
+node_modules
+dist
+coverage
+bun.lock
+test/lint/fixtures
+packages/ui/terminal-page/html.generated.ts
+target
+.jscpd-report

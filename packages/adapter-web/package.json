@@ -1,0 +1,24 @@
+{
+  "name": "@scherff/adapter-web",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./api": "./src/api.ts"
+  },
+  "dependencies": {
+    "@hot-updater/plugin-core": "1.2.0",
+    "@hot-updater/server": "1.2.0",
+    "@scherff/client": "workspace:*",
+    "@scherff/protocol": "workspace:*",
+    "@scherff/sdk": "workspace:*",
+    "@scherff/ui": "workspace:*",
+    "kysely": "^0.29.9",
+    "kysely-bun-sqlite": "^0.4.0",
+    "zod": "^4.6.7"
+  },
+  "version": "0.0.0",
+  "bin": {
+    "scherff-web": "./bin/scherff-web.ts"
+  }
+}

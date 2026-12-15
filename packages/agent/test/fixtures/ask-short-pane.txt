@@ -1,0 +1,10 @@
+│ Where should the files be versioned? Scripts, configs and label tables go to the private repository in every option.        
+
+❯ 1. Hosted private store (Recommended)                                                                                       
+     The files stay in a private dataset repository on your own account. Every training round is marked with a        
+     version tag (round-5.1, model-v7 and so on). Free and suited to large files. The repository only records which          
+     version was used.                                                                                                      
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  5. Chat about this
+
+Enter to select · Tab/Arrow keys to navigate · Esc to cancel            

@@ -1,0 +1,9 @@
+{$SCHERFF_SITE} {
+	@agent path /agent /agent/*
+	handle @agent {
+		reverse_proxy hub:7787
+	}
+	handle {
+		reverse_proxy hub:7788
+	}
+}

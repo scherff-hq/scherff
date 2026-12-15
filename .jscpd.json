@@ -1,0 +1,11 @@
+{
+  "path": ["packages", "apps/desktop/src"],
+  "minLines": 8,
+  "minTokens": 60,
+  "mode": "mild",
+  "format": ["typescript", "tsx"],
+  "ignore": ["**/node_modules/**", "**/dist/**", "**/test/**", "**/generated/**", "**/assets/**", "**/preview/**", "**/scripts/**"],
+  "threshold": 0,
+  "reporters": ["console", "json"],
+  "output": "./.jscpd-report"
+}

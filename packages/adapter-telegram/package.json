@@ -1,0 +1,14 @@
+{
+  "name": "@scherff/adapter-telegram",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@scherff/sdk": "workspace:*",
+    "@scherff/protocol": "workspace:*",
+    "zod": "^4.6.7"
+  },
+  "version": "0.0.0"
+}

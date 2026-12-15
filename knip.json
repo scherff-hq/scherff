@@ -1,0 +1,39 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "workspaces": {
+    ".": {
+      "entry": ["scripts/*.ts"],
+      "project": ["scripts/**/*.ts", "test/**/*.ts"]
+    },
+    "packages/*": {
+      "entry": ["bin/*.ts", "test/**/*.test.{ts,tsx}"],
+      "project": ["src/**/*.{ts,tsx}", "bin/**/*.ts", "test/**/*.{ts,tsx}"]
+    },
+    "packages/ui": {
+      "entry": [
+        "src/**/*.native.{ts,tsx}",
+        "web/*.{ts,tsx}",
+        "scripts/*.ts",
+        "terminal-page/*.ts",
+        "test/**/*.test.{ts,tsx}",
+        "scripts/bench/interleave.ts",
+        "test/dom-install.ts",
+        "test/dom-uninstall.ts",
+        "test/fixtures/*.ts"
+      ],
+      "project": ["src/**/*.{ts,tsx}", "web/**/*.{ts,tsx}", "scripts/**/*.ts", "terminal-page/**/*.ts", "test/**/*.{ts,tsx}"],
+      "ignore": [],
+      "ignoreDependencies": ["react-native-web"]
+    },
+    "apps/desktop": {
+      "entry": ["src/main.tsx", "scripts/*.ts", "test/**/*.test.{ts,tsx}"],
+      "project": ["src/**/*.{ts,tsx}", "scripts/**/*.ts", "test/**/*.{ts,tsx}"]
+    },
+    "packages/agent": {
+      "entry": ["bin/*.ts", "test/**/*.test.ts", "test/support/*.ts"],
+      "project": ["src/**/*.ts", "bin/**/*.ts", "test/**/*.ts"]
+    }
+  },
+  "ignore": ["test/lint/fixtures/**"],
+  "ignoreIssues": { "packages/adapter-web/src/server/api/socket.ts": ["exports"] }
+}

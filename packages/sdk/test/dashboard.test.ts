@@ -1,0 +1,91 @@
+import { describe, expect, test } from 'bun:test'
+import { MEMORY_DEFAULTS } from '@scherff/protocol'
+import { dashboardStateSchema, type Action } from '../src/index'
+
+const CAPS = {
+  accounts: false,
+  usage: false,
+  context: true,
+  handoff: false,
+  rollover: false,
+  compact: false,
+  terminal: false,
+  resume: true,
+  pastSessions: true,
+  subagents: false,
+  login: true,
+}
+
+const machine = { id: 'laptop', name: 'Laptop', online: true, favorites: [], accounts: {} }
+const state = (machines: unknown[]) => ({ mode: 'desk', mirror: 'summary', sessions: [], machines, quota: {} })
+
+describe('dashboard machine providers', () => {
+  test('a machine lists its providers with capabilities', () => {
+    const parsed = dashboardStateSchema.parse(state([{ ...machine, providers: [{ id: 'gemini', label: 'Gemini', capabilities: CAPS }] }]))
+    expect(parsed.machines[0]?.providers).toEqual([{ id: 'gemini', label: 'Gemini', capabilities: CAPS }])
+  })
+
+  test('installable and installing are optional so an older hub state still parses', () => {
+    const base = { ...machine, providers: [] }
+    expect(dashboardStateSchema.safeParse(state([base])).success).toBe(true)
+    const full = dashboardStateSchema.parse(state([{ ...base, installable: [{ id: 'gemini', label: 'Gemini' }], installing: ['gemini'] }]))
+    expect(full.machines[0]?.installable).toEqual([{ id: 'gemini', label: 'Gemini' }])
+    expect(full.machines[0]?.installing).toEqual(['gemini'])
+  })
+
+  test('providers are required, capabilities are complete', () => {
+    expect(dashboardStateSchema.safeParse(state([machine])).success).toBe(false)
+    const partial = { ...CAPS, login: undefined }
+    expect(dashboardStateSchema.safeParse(state([{ ...machine, providers: [{ id: 'g', label: 'G', capabilities: partial }] }])).success).toBe(false)
+  })
+})
+
+describe('dashboard plugin buttons', () => {
+  const action: Action = { type: 'plugin.action', plugin: 'sample', kind: 'open' }
+  const button = (plugin: string, id: string) => ({ plugin, id, label: { text: id }, action: { ...action, plugin } })
+  const base = { mode: 'desk', mirror: 'summary', sessions: [], machines: [], quota: {} }
+
+  test('plugins defaults to an empty list', () => {
+    expect(dashboardStateSchema.parse(base).plugins).toEqual([])
+  })
+
+  test('a button carries its plugin, id, label and action', () => {
+    const parsed = dashboardStateSchema.parse({ ...base, plugins: [button('sample', 'a')] })
+    expect(parsed.plugins).toEqual([button('sample', 'a')])
+  })
+
+  test('eight buttons per plugin are accepted, a ninth is rejected', () => {
+    const eight = Array.from({ length: 8 }, (_, i) => button('sample', `b${String(i)}`))
+    expect(dashboardStateSchema.safeParse({ ...base, plugins: eight }).success).toBe(true)
+    expect(dashboardStateSchema.safeParse({ ...base, plugins: [...eight, button('sample', 'b8')] }).success).toBe(false)
+  })
+
+  test('the cap is per plugin, not overall', () => {
+    const many = ['one', 'two'].flatMap((plugin) => Array.from({ length: 8 }, (_, i) => button(plugin, `b${String(i)}`)))
+    expect(dashboardStateSchema.safeParse({ ...base, plugins: many }).success).toBe(true)
+  })
+
+  test('a button without an id, a plugin or an action is rejected', () => {
+    for (const key of ['id', 'plugin', 'label', 'action']) {
+      const broken = Object.fromEntries(Object.entries(button('sample', 'a')).filter(([name]) => name !== key))
+      expect(dashboardStateSchema.safeParse({ ...base, plugins: [broken] }).success).toBe(false)
+    }
+  })
+})
+
+describe('dashboard alarms', () => {
+  test('a state without alarms parses to alarms []', () => {
+    expect(dashboardStateSchema.parse(state([])).alarms).toEqual([])
+  })
+})
+
+describe('dashboard memory', () => {
+  test('a dashboard without memory still parses and one with a memory panel and machine status keeps both', () => {
+    expect(dashboardStateSchema.parse(state([])).memory).toBeUndefined()
+    const panel = { saved: null, defaults: MEMORY_DEFAULTS, prompt: true, hubGit: true, hubCopy: false, hubRetired: false }
+    const status = { state: 'synced', folder: '/h/.claude' } as const
+    const parsed = dashboardStateSchema.parse({ ...state([{ ...machine, providers: [], memory: status }]), memory: panel })
+    expect(parsed.memory).toEqual(panel)
+    expect(parsed.machines[0]?.memory).toEqual({ ...status, conflictPaths: [], secretPaths: [], missingShared: [], blockedPaths: [], blockers: [] })
+  })
+})

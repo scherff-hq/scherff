@@ -1,0 +1,1 @@
+import '@scherff/adapter-telegram'

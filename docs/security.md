@@ -1,0 +1,66 @@
+[Türkçe](tr/security.md)
+
+# Security model
+
+Scherff gives whoever signs in the ability to run coding agents, and through them commands, on your machines. Treat the hub like a server with shell access to every connected machine, and protect it accordingly. This page says what is protected how, what the hub can see and do, and what is not protected. To report a vulnerability see [../SECURITY.md](../SECURITY.md).
+
+## Who is trusted
+
+There is one owner. There are no other users, roles or sharing. Anyone who can sign in to the panel, or who holds a paired phone or desktop app, can do everything the owner can: read every conversation, send messages and keystrokes to sessions, start sessions in the folders the agent allows, and send and fetch files. The only thing a paired device cannot do is create new pair links.
+
+## What the hub can see and do
+
+- It stores every conversation: your messages, the agent's replies, tool output, files you send or the session produces, and terminal screenshots. Transcripts and files stay for the retention period (`retention`, 60 days by default; events 7). Data is not encrypted at rest; protect the disk and your backups.
+- It sees the live terminal of Claude sessions and the activity view of other agents.
+- It can send commands to each agent over the connection that agent opened: launch, resume and stop sessions, type into a terminal, answer permission requests, put files into the agent's inbox folder, receive files that a session offers, and clone repositories under `reposDir`. It cannot read arbitrary files by path, but a session it controls can. A compromised hub is therefore a compromise of every connected machine, with the rights of the user that runs the agent.
+- It stores no model API keys and no provider credentials; logins stay on each machine. The one exception is the optional login from the Control screen for non-Claude providers: you paste the one-time code into the chat, the agent types it and the message is deleted; the code is not logged or stored.
+- There is no end-to-end encryption between your devices and the hub. Traffic is encrypted in transit with TLS, and the hub can read it.
+
+## Connections and TLS
+
+- The hub itself speaks plain HTTP and WebSocket and listens on `127.0.0.1` (in the Docker stack it binds inside the container network and is not published; only Caddy is exposed). HTTPS is the job of a reverse proxy in front (Caddy in the Docker stack). Do not publish ports 7787, 7788 or 7789 directly.
+- The agent connects outward to the hub, so a machine needs no open port. It refuses a hub address that is not `wss://`, except for `localhost`, `127.x.x.x` and `[::1]`.
+- The agent's own helpers (the Claude hook, the MCP bridge) talk to it over a local socket in its home folder. Hook posts must carry a secret kept in that folder, so other programs on the machine, or leftover hooks from other tools, are ignored.
+- Config files that hold secrets (`hub.json`, `agent.json`) must be mode 600; the programs refuse to start otherwise. The home folders are created with mode 700.
+
+## Machine tokens
+
+`bun packages/core/bin/scherff-hub.ts machine add <name>` issues a random token, shows it once and stores only a hash. The agent presents it as a bearer token when it connects. Adding the same name again replaces the token, and `machine revoke <id>` (same script) cuts the machine off. A stolen token lets someone connect as that machine (announce fake sessions, receive the commands meant for it), not as the owner. Keep it out of shell history: paste it at the installer's prompt as in the guides, or use `read -rs SCHERFF_TOKEN` in scripts.
+
+## Signing in to the panel
+
+- The owner password has at least 12 characters and is stored as an argon2id hash. Changing it signs out every panel session.
+- A login link is single-use, valid for 10 minutes and stored hashed. Create one with `bun packages/adapter-web/bin/scherff-web.ts login-link` on the hub machine (Docker: `docker compose exec hub bun packages/adapter-web/bin/scherff-web.ts login-link`), which is why shell access to the hub is the root of trust.
+- Five failed logins from one address block that address for 15 minutes; 50 failures in an hour block all addresses until older failures age out.
+- A session is a random id (stored hashed) in an `HttpOnly`, `SameSite=Strict` cookie, `Secure` over HTTPS, valid 30 days from last use. Every write and every WebSocket upgrade must carry the configured `publicOrigin` as `Origin`, which blocks cross-site requests.
+
+## Pairing phones and the desktop app
+
+A pair code comes from Control, Devices, Connect a device (or `bun packages/adapter-web/bin/scherff-web.ts pair-link`). It is a single-use 10-minute secret, kept as a hash, placed in the part of the link after `#` so the server never sees it when the page is opened. The app trades it for a device token (a bearer token; the hub keeps only its SHA-256). The pair endpoint has its own rate limit. Devices are listed under Devices and can be removed one by one; "sign out everywhere" (`bun packages/adapter-web/bin/scherff-web.ts revoke`) ends every panel session and every device; a device unused for `deviceIdleDays` (180) stops working. A password change does not sign out devices. Device requests never use cookies and never take the token from the address.
+
+The Android pair page opens the app with the application id set in `appId`, so another app cannot claim the code.
+
+## Updates for the apps
+
+The hub can serve updates to the apps you built or installed. Uploading one needs the admin token (`adapters/web/ota/admin-token` in the hub home, mode 600) on the admin port, which listens on loopback only (7789; in the Docker stack it binds inside the container network and is not published). What the apps verify:
+
+- Desktop: Tauri checks the update's minisign signature against the public key compiled into the app. Whoever holds the matching private key decides what the app installs; a hub alone cannot push an update. A build without `TAURI_UPDATER_PUBKEY` never updates itself.
+- Android APK: Android only installs an update that is signed with the same key as the installed app. `latest.json` lists the file's SHA-256.
+- App bundle (JavaScript) updates: signed with a key in the mobile repository's build, see that repository.
+
+## Third parties
+
+- **Telegram** (if you enable it): the bot sees what it sends, and messages sit on Telegram's servers unencrypted. Only the configured user and group are accepted. See [telegram.md](telegram.md).
+- **Firebase push** (if you set it up): notification titles and previews go through Google's push service. Shorten them with `pushTitleMaxChars` and `pushPreviewMaxChars`. Without a service account file no push is sent.
+- **AI providers:** the agents run the CLIs you installed; what they send to their providers is up to those tools.
+
+## Permission requests
+
+Scherff relays the agent's own permission questions to you; it does not weaken them. For other providers, approval mode `yolo` is refused, so every tool call asks. Choosing "Always accept" on a card turns auto-accept on for that one conversation only.
+
+## Practical advice
+
+- Use a long random password, and keep a second factor of safety at the proxy if you like (for example a VPN or an access proxy in front of the panel).
+- Run the agent as a normal user, never as root (the installer refuses root).
+- Revoke machine tokens and devices you no longer use.
+- Keep the hub and agents updated together.

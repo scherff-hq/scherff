@@ -1,0 +1,197 @@
+import { afterEach, expect, test } from 'bun:test'
+import { cleanup } from '@testing-library/react'
+import { t } from '@scherff/sdk/browser'
+import { en, pickAccount, setUiLocale } from '@scherff/client'
+import { chip, chipOn, chipTexts, controlRig, flush, focus, key, opened, type } from './support'
+import type { ControlRig } from './support'
+
+afterEach(() => {
+  cleanup()
+  setUiLocale('en')
+})
+
+test('the new session dialog offers machine, favorite, account and an optional name from the dashboard', async () => {
+  const rig = await opened()
+  expect(chipTexts(rig, 'ns-machine')).toEqual(['mac', 'pi', `old · ${en['control.offline']}`])
+  expect(chipTexts(rig, 'ns-fav')).toEqual(['api', 'web'])
+  expect(chipTexts(rig, 'ns-acct')).toEqual(['main@x', 'work@x', `old@x · ${en['control.logged_out']}`])
+  expect(chipOn(rig, 'ns-acct')).toBe('a2')
+  expect(rig.one('ns-name').getAttribute('maxlength')).toBe('80')
+})
+
+test('changing the machine swaps favorites and accounts', async () => {
+  const rig = await opened()
+  chip(rig, 'ns-machine', 'm2')
+  expect(chipTexts(rig, 'ns-fav')).toEqual(['lab'])
+  expect(chipTexts(rig, 'ns-acct')).toEqual(['pi@x'])
+})
+
+test('start sends session.start with the chosen account and a trimmed name and closes the dialog', async () => {
+  const rig = await opened()
+  chip(rig, 'ns-fav', '/work/web')
+  chip(rig, 'ns-acct', 'a1')
+  type(rig, 'ns-name', '  fix login  ')
+  rig.press('ns-start')
+  await flush()
+  expect(rig.intents()).toEqual([{ type: 'session.start', machineId: 'm1', cwd: '/work/web', provider: 'claude', accountId: 'a1', name: 'fix login' }])
+  expect(rig.all('newses').length).toBe(0)
+})
+
+test('an empty name is left out and a longer one is cut to 80 characters', async () => {
+  const rig = await opened()
+  rig.press('ns-start')
+  await flush()
+  expect(rig.intents()).toEqual([{ type: 'session.start', machineId: 'm1', cwd: '/work/api', provider: 'claude', accountId: 'a2' }])
+  rig.press('ctl-new')
+  await flush()
+  type(rig, 'ns-name', 'x'.repeat(100))
+  rig.press('ns-start')
+  await flush()
+  expect((rig.intents()[1] as { name: string }).name).toBe('x'.repeat(80))
+})
+
+test.each([
+  ['no_machine', 200],
+  ['offline', 200],
+  ['action_stale', 404],
+] as const)('the refusal %s is shown from the catalog and keeps the dialog open', async (code, status) => {
+  const rig = await opened()
+  rig.result.value = { ok: false, code }
+  rig.result.status = status
+  rig.press('ns-start')
+  await flush()
+  expect(rig.toasts).toEqual([t('en', code)])
+  expect(rig.all('newses').length).toBe(1)
+})
+
+test('a machine without account support shows no account choice', async () => {
+  const rig = await opened()
+  chip(rig, 'ns-machine', 'm3')
+  expect(rig.all('ns-acct').length).toBe(0)
+  expect(rig.all('ns-start').length).toBe(1)
+})
+
+test('the start button is disabled while the machine has no favorite', async () => {
+  const rig = await opened()
+  chip(rig, 'ns-machine', 'm3')
+  expect(rig.one('ns-start').getAttribute('aria-disabled')).toBe('true')
+  rig.press('ns-start')
+  await flush()
+  expect(rig.intents()).toEqual([])
+})
+
+test('cancel closes the dialog without sending anything', async () => {
+  const rig = await opened()
+  rig.press('ns-cancel')
+  expect(rig.all('newses').length).toBe(0)
+  expect(rig.intents()).toEqual([])
+})
+
+const FOLDERS = [
+  { id: 'f1', name: 'Work', parentId: null },
+  { id: 'f2', name: 'Backend', parentId: 'f1' },
+  { id: 'f3', name: 'Home', parentId: null },
+]
+
+function openedWithFolders(): Promise<ControlRig> {
+  return opened({ folders: FOLDERS })
+}
+
+test('pressing Enter in the name field starts the session like the start button', async () => {
+  const rig = await opened()
+  type(rig, 'ns-name', 'quick')
+  key(rig, 'ns-name', 'Enter')
+  await flush()
+  expect(rig.intents()).toEqual([{ type: 'session.start', machineId: 'm1', cwd: '/work/api', provider: 'claude', accountId: 'a2', name: 'quick' }])
+  expect(rig.all('newses').length).toBe(0)
+})
+
+test('Enter on a choice button is left to the button so the keyboard can pick it and starts nothing', async () => {
+  const rig = await opened()
+  for (const [group, id] of [
+    ['ns-machine', 'm2'],
+    ['ns-fav', '/work/web'],
+    ['ns-acct', 'a1'],
+  ] as const) {
+    const target = [...rig.one(group).querySelectorAll('[data-testid=choice]')].find((node) => node.getAttribute('data-id') === id) as HTMLElement
+    key(rig, target, 'Enter')
+  }
+  await flush()
+  expect(rig.intents()).toEqual([])
+})
+
+test('Enter on the cancel button does not start a session', async () => {
+  const rig = await opened()
+  key(rig, 'ns-cancel', 'Enter')
+  await flush()
+  expect(rig.intents()).toEqual([])
+})
+
+test('the folder picker lists every folder by its path and filters as the owner types', async () => {
+  const rig = await openedWithFolders()
+  expect(rig.all('ns-group').length).toBe(0)
+  focus(rig, 'ns-group-search')
+  expect(chipTexts(rig, 'ns-group')).toEqual(['Home', 'Work', 'Work / Backend'])
+  type(rig, 'ns-group-search', 'back')
+  expect(chipTexts(rig, 'ns-group')).toEqual(['Work / Backend'])
+  type(rig, 'ns-group-search', 'zzz')
+  expect(chipTexts(rig, 'ns-group')).toEqual([])
+  expect(rig.one('ns-group').querySelector('[data-testid=nd-none]')?.textContent).toBe(en['new.group_none'])
+})
+
+const performs = (rig: ControlRig): { type: string; action: Record<string, unknown>; folderId?: string }[] =>
+  rig.fake.calls
+    .filter((call) => call.method === 'POST' && call.path === 'intent' && (call.body as { type?: string }).type === 'perform')
+    .map((call) => call.body as { type: string; action: Record<string, unknown>; folderId?: string })
+
+test('without a chosen folder the start carries no folder', async () => {
+  const rig = await openedWithFolders()
+  rig.press('ns-start')
+  await flush()
+  expect(performs(rig)).toEqual([
+    { type: 'perform', action: { type: 'session.start', machineId: 'm1', cwd: '/work/api', provider: 'claude', accountId: 'a2' } },
+  ])
+  expect(rig.calls('folders/arrange')).toEqual([])
+})
+
+test('a chosen folder travels with the start request and nothing else places the conversation', async () => {
+  const rig = await openedWithFolders()
+  type(rig, 'ns-group-search', 'home')
+  chip(rig, 'ns-group', 'f3')
+  rig.press('ns-start')
+  await flush()
+  expect(performs(rig)).toEqual([
+    { type: 'perform', action: { type: 'session.start', machineId: 'm1', cwd: '/work/api', provider: 'claude', accountId: 'a2' }, folderId: 'f3' },
+  ])
+  expect(rig.calls('folders/arrange')).toEqual([])
+})
+
+test('picking the chosen folder again clears the choice', async () => {
+  const rig = await openedWithFolders()
+  focus(rig, 'ns-group-search')
+  chip(rig, 'ns-group', 'f3')
+  expect([...rig.one('ns-group').querySelectorAll('[data-testid=folder-choice]')].map((node) => node.getAttribute('data-id'))).toEqual(['f3'])
+  chip(rig, 'ns-group', 'f3')
+  expect(rig.all('ns-group').length).toBe(0)
+  rig.press('ns-start')
+  await flush()
+  expect(performs(rig)[0]).not.toHaveProperty('folderId')
+})
+
+test('the dialog can be opened from outside the santral', async () => {
+  const rig = await controlRig({ open: false })
+  rig.press('ctl-open')
+  rig.press('santral-close')
+  expect(rig.all('santral').length).toBe(0)
+})
+
+test('the preselected account is the remembered one, else the default, else the first logged in one when the default is logged out', () => {
+  const main = { id: 'a1', label: 'main@x', isDefault: true, removable: false }
+  const work = { id: 'a2', label: 'work@x', isDefault: false, removable: true }
+  const out = { ...main, loggedOut: true as const }
+  expect(pickAccount([main, { ...work, last: true as const }])).toBe('a2')
+  expect(pickAccount([main, work])).toBe('a1')
+  expect(pickAccount([out, work])).toBe('a2')
+  expect(pickAccount([out, { ...work, loggedOut: true as const }])).toBe('a1')
+  expect(pickAccount([out, { ...work, last: true as const }])).toBe('a2')
+})

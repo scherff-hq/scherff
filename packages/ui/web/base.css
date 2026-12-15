@@ -1,0 +1,128 @@
+:root {
+  --list-default: 344px;
+  --list-min: 264px;
+  --list-rail: 96px;
+  --list-snap: 180px;
+  --list-max: 50vw;
+  --bg: #000000;
+  --panel: #212121;
+  --hover: #2b2b2b;
+  --hover-2: #383838;
+  --sel: #8774e1;
+  --on-sel: #ffffff;
+  --field: #2c2c2c;
+  --search: #181818;
+  --day: rgba(0, 0, 0, 0.5);
+  --line: #0f0f0f;
+  --text: #ffffff;
+  --dim: #aaaaaa;
+  --accent: #8774e1;
+  --accent-l: #a395f0;
+  --on-accent: #ffffff;
+  --out: #8774e1;
+  --in: #212121;
+  --chat: #000000;
+  --live: #4dcd5e;
+  --warn: #f5b84d;
+  --warn-bg: rgba(245, 184, 77, 0.14);
+  --live-bg: rgba(77, 205, 94, 0.14);
+  --accent-bg: rgba(135, 116, 225, 0.16);
+  --err: #ff7b7b;
+  --scroll: rgba(255, 255, 255, 0.2);
+  --sw-off: #4a4a4a;
+  --knob: #ffffff;
+  --badge-mute: #4a4a4a;
+  --glass: rgba(33, 33, 33, 0.8);
+  --glass-text: #e8e8e8;
+  --meta-in: #aaaaaa;
+  --meta-out: rgba(255, 255, 255, 0.72);
+  --link-out: #ffffff;
+  --quote-bar-out: rgba(255, 255, 255, 0.85);
+  --quote-text-out: #ffffff;
+  --file-sub: #b5b5b5;
+  --kb: rgba(48, 19, 60, 0.92);
+  --kb-hover: rgba(66, 27, 82, 0.95);
+  --kb-active: #8774e1;
+  --menu: #2a2a2a;
+  --code: rgba(0, 0, 0, 0.28);
+  --code-text: #e6e1fb;
+  --code-block: rgba(0, 0, 0, 0.3);
+  --rule: rgba(255, 255, 255, 0.12);
+  --rule-soft: rgba(255, 255, 255, 0.06);
+  --th: rgba(0, 0, 0, 0.22);
+  --quote-bg: rgba(163, 149, 240, 0.1);
+  --spoiler: #5a5a5a;
+  --img-bg: rgba(0, 0, 0, 0.2);
+  --drop: rgba(135, 116, 225, 0.15);
+  --toast: rgba(0, 0, 0, 0.8);
+  --toast-text: #ffffff;
+  --shadow: rgba(0, 0, 0, 0.4);
+  --shadow-strong: rgba(0, 0, 0, 0.55);
+  --text-shadow: rgba(0, 0, 0, 0.25);
+  --av-text: #ffffff;
+  --av-0: linear-gradient(#ff885e, #ff516a);
+  --av-1: linear-gradient(#ffcd6a, #ffa85c);
+  --av-2: linear-gradient(#82b1ff, #665fff);
+  --av-3: linear-gradient(#a0de7e, #54cb68);
+  --av-4: linear-gradient(#53edd6, #28c9b7);
+  --av-5: linear-gradient(#72d5fd, #2a9ef1);
+  --av-6: linear-gradient(#e0a2f3, #d669ed);
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --t-fast: 0.14s;
+  --t-med: 0.2s;
+  --font: 'Roboto', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+}
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+@font-face {
+  font-family: 'Roboto';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url(../assets/fonts/roboto-latin-ext.woff2) format('woff2');
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB,
+    U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Roboto';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url(../assets/fonts/roboto-latin.woff2) format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215,
+    U+FEFF, U+FFFD;
+}
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+body {
+  background: var(--bg);
+  color: var(--text);
+  font: 16px/1.3125 var(--font);
+  overflow: hidden;
+}
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  padding: 0;
+}
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--scroll);
+  border-radius: 3px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}

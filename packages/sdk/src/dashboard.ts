@@ -1,0 +1,89 @@
+import { installableProviderSchema, memorySettingsSchema, memoryStatusSchema, PLUGIN_NAME, providerInfoSchema, usageSchema } from '@scherff/protocol'
+import { z } from 'zod'
+import { alarmEntrySchema, alarmLimitsSchema } from './alarms'
+import { actionSchema, dashboardActionSchema, labelRefSchema, mirrorLevelSchema, modeSchema } from './actions'
+import { ulidSchema } from './ids'
+import { providerCapabilitiesSchema } from './model'
+
+const accountSchema = z.object({
+  id: z.string(),
+  label: z.string(),
+  isDefault: z.boolean(),
+  usage: usageSchema.optional(),
+  removable: z.boolean(),
+  loggedOut: z.literal(true).optional(),
+  loggedIn: z.literal(true).optional(),
+  last: z.literal(true).optional(),
+})
+
+const sessionEntrySchema = z.object({
+  conversationId: ulidSchema,
+  title: z.string(),
+  status: z.string(),
+  machineId: z.string(),
+  machineName: z.string(),
+  provider: z.string().min(1),
+  capabilities: providerCapabilitiesSchema,
+  account: z.string().optional(),
+  context: z.object({ used: z.number(), limit: z.number() }).optional(),
+  autoAccept: z.boolean().optional(),
+  actions: z.array(dashboardActionSchema),
+})
+
+const machineEntrySchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  online: z.boolean(),
+  favorites: z.array(z.object({ label: z.string(), path: z.string(), repo: z.string().optional() })),
+  accounts: z.record(z.string(), z.array(accountSchema)),
+  providers: z.array(providerInfoSchema),
+  providerLabels: z.record(z.string(), z.string()).optional(),
+  installable: z.array(installableProviderSchema).optional(),
+  installing: z.array(z.string()).optional(),
+  memory: memoryStatusSchema.optional(),
+})
+
+export const PLUGIN_DASHBOARD_BUTTONS_MAX = 8
+
+const pluginButtonSchema = z.object({
+  plugin: z.string().regex(PLUGIN_NAME),
+  id: z.string().min(1).max(64),
+  label: labelRefSchema,
+  action: actionSchema,
+})
+
+export type PluginDashboardButton = z.infer<typeof pluginButtonSchema>
+
+function withinPerPluginCap(buttons: PluginDashboardButton[]): boolean {
+  const counts = new Map<string, number>()
+  for (const button of buttons) counts.set(button.plugin, (counts.get(button.plugin) ?? 0) + 1)
+  return [...counts.values()].every((count) => count <= PLUGIN_DASHBOARD_BUTTONS_MAX)
+}
+
+const quotaSchema = z.object({ level: z.enum(['ok', 'warn', 'critical']), max: z.number() })
+
+export const memoryPanelSchema = z.object({
+  saved: memorySettingsSchema.nullable(),
+  defaults: memorySettingsSchema,
+  prompt: z.boolean(),
+  hubGit: z.boolean(),
+  hubCopy: z.boolean(),
+  hubRetired: z.boolean(),
+})
+
+export type MemoryPanel = z.infer<typeof memoryPanelSchema>
+
+export const dashboardStateSchema = z.object({
+  mode: modeSchema,
+  mirror: mirrorLevelSchema,
+  sync: z.boolean().optional(),
+  sessions: z.array(sessionEntrySchema),
+  machines: z.array(machineEntrySchema),
+  quota: z.record(z.string(), quotaSchema),
+  alarms: z.array(alarmEntrySchema).default([]),
+  alarmSettings: z.object({ defaults: alarmLimitsSchema, effective: alarmLimitsSchema }).optional(),
+  memory: memoryPanelSchema.optional(),
+  plugins: z.array(pluginButtonSchema).refine(withinPerPluginCap, { error: 'too many buttons for one plugin' }).default([]),
+})
+
+export type DashboardState = z.infer<typeof dashboardStateSchema>

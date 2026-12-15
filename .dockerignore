@@ -1,0 +1,12 @@
+**/node_modules
+.git
+.github
+.env*
+**/dist
+**/coverage
+.jscpd-report
+apps/desktop/src-tauri/target
+apps/desktop/src-tauri/gen
+test
+**/test
+docs

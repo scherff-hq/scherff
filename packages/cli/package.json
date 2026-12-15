@@ -1,0 +1,16 @@
+{
+  "name": "@scherff/cli",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/cli.ts"
+  },
+  "dependencies": {
+    "@scherff/agent": "workspace:*",
+    "@scherff/core": "workspace:*"
+  },
+  "version": "0.0.0",
+  "bin": {
+    "scherff": "./bin/scherff.ts"
+  }
+}

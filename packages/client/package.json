@@ -1,0 +1,16 @@
+{
+  "name": "@scherff/client",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./schemas": "./src/api/schemas.ts"
+  },
+  "dependencies": {
+    "@scherff/protocol": "workspace:*",
+    "@scherff/sdk": "workspace:*",
+    "marked": "^18.4.0",
+    "zod": "^4.6.7"
+  },
+  "version": "0.0.0"
+}

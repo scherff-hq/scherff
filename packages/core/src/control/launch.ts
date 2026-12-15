@@ -1,0 +1,219 @@
+import { basename } from 'node:path'
+import { RpcError, pastSessionSchema } from '@scherff/protocol'
+import type { PastSession, ProviderAccount } from '@scherff/protocol'
+import type { Action, ActionButton, Block, Ulid } from '@scherff/sdk'
+import { OK, refuse } from '../input/common'
+import type { ActionHandler, Refusal } from '../input/common'
+import { DEFAULT_PROVIDER } from '../providers'
+import type { Machine } from '../wire/machine-registry'
+import { noticeBlock } from './chat'
+import { chosenAccount, isRefusal, rememberAccount, settleLoginOffers, target } from './common'
+import type { ControlDeps } from './common'
+import { resumeName, scherffTitle } from '../sessions/titles'
+import { LaunchRefs } from './launch-refs'
+
+const NOT_LOGGED_IN = 'account is not logged in'
+const REFUSAL_NOTICES: ReadonlySet<string> = new Set(['provider_auth', 'provider_failed', 'provider_limit', 'session_open', 'resume_failed', 'cwd_refused'])
+
+export interface LaunchRequest {
+  key: string
+  machineId: string
+  cwd: string
+  sessionId?: string
+  start(): Promise<void>
+}
+
+export type LaunchGate = (request: LaunchRequest) => Promise<void>
+
+export interface RunOptions {
+  sessionId?: string
+  provider?: string
+  accountId?: string
+  gated?: boolean
+  report?: Ulid
+  ref?: string
+}
+
+function notLoggedIn(e: unknown): boolean {
+  if (e instanceof RpcError && e.error?.detail?.includes(NOT_LOGGED_IN) === true) return true
+  return e instanceof Error && e.message.includes(NOT_LOGGED_IN)
+}
+
+function refusalNotice(e: unknown): Block | undefined {
+  const error = e instanceof RpcError ? e.error : undefined
+  if (error === undefined || !REFUSAL_NOTICES.has(error.code)) return undefined
+  return noticeBlock(error.code, error.params)
+}
+
+function unknownProvider(machine: Machine, provider: string): Refusal {
+  return refuse('provider_unknown', { provider, machine: machine.name })
+}
+
+export class Launch {
+  gate: LaunchGate | undefined
+  private readonly launching = new Set<string>()
+  readonly switching = new Set<string>()
+  readonly refs: LaunchRefs
+  private readonly failure: (e: unknown) => void
+
+  constructor(private readonly deps: ControlDeps) {
+    this.failure = deps.log('launch')
+    this.refs = new LaunchRefs(deps)
+  }
+
+  isLaunching(key: string): boolean {
+    return this.launching.has(key)
+  }
+
+  run(machine: Machine, key: string, cwd: string, start: () => Promise<void>, options: RunOptions = {}): void {
+    if (this.launching.has(key)) {
+      if (options.ref !== undefined) this.refs.failed(options.ref).catch(this.failure)
+      return
+    }
+    this.launching.add(key)
+    const request: LaunchRequest = { key, machineId: machine.id, cwd, ...(options.sessionId === undefined ? {} : { sessionId: options.sessionId }), start }
+    const gate = options.gated === false ? undefined : this.gate
+    this.deps.tracker.track(
+      (async () => {
+        try {
+          await (gate === undefined ? start() : gate(request))
+        } catch (e) {
+          this.failure(e)
+          if (options.ref !== undefined) await this.refs.failed(options.ref)
+          await this.failed(machine, cwd, e, options.report, options.provider, options.accountId)
+        } finally {
+          this.launching.delete(key)
+        }
+      })(),
+    )
+  }
+
+  start(): ActionHandler<'session.start'> {
+    return async (action) => {
+      const provider = action.provider ?? DEFAULT_PROVIDER
+      const machine = await target(this.deps, action.machineId)
+      if (isRefusal(machine)) return machine
+      if (!this.deps.links.canLaunch(machine.id, provider)) return unknownProvider(machine, provider)
+      const list = this.deps.links.accounts(machine.id, provider)
+      const picked = await this.accountFor(machine, provider, list, action.accountId, undefined, action.remember !== false)
+      if (picked === undefined) return refuse('action_stale')
+      const { accountId } = picked
+      const name = action.name?.trim()
+      const args = { cwd: action.cwd, provider, ...(name === undefined || name === '' ? {} : { name }), ...(accountId === undefined ? {} : { accountId }) }
+      const { ref } = action
+      if (ref !== undefined) this.refs.begin(ref, machine.id)
+      this.run(
+        machine,
+        `new:${machine.id}:${action.cwd}`,
+        action.cwd,
+        async () => {
+          const launched = await this.deps.links.command(machine.id, 'launch', args)
+          if (ref !== undefined) await this.refs.tagged(ref, launched.tag)
+        },
+        { provider, ...(accountId === undefined ? {} : { accountId }), ...(ref === undefined ? {} : { ref }) },
+      )
+      return OK
+    }
+  }
+
+  resumePast(): ActionHandler<'session.resumePast'> {
+    return async (action) => {
+      const machine = await target(this.deps, action.machineId)
+      if (isRefusal(machine)) return machine
+      const { directory, links } = this.deps
+      const { sessionId, cwd } = action
+      const provider = await this.providerOf(machine.id, sessionId, action.provider)
+      if (provider === undefined || !links.canLaunch(machine.id, provider)) return unknownProvider(machine, provider ?? '')
+      const list = links.accounts(machine.id, provider)
+      if (action.accountId !== undefined && !list.some((a) => a.id === action.accountId)) return refuse('action_stale')
+      await directory.resumeOn(sessionId, machine.id, cwd)
+      const known = directory.bySessionId(sessionId)
+      if (known?.connected === true && known.status !== 'ended') return OK
+      if (this.switching.has(sessionId)) return OK
+      const picked = await this.accountFor(machine, provider, list, action.accountId, directory.accountOf(sessionId))
+      if (picked === undefined) return refuse('action_stale')
+      const { accountId } = picked
+      const name = resumeName(await this.deps.store.conversations.findBySession(machine.id, sessionId))
+      this.run(
+        machine,
+        `res:${sessionId}`,
+        cwd,
+        async () => {
+          await links.command(machine.id, 'resume', { cwd, provider, sessionId, ...(accountId === undefined ? {} : { accountId }), ...name })
+        },
+        { sessionId, provider, ...(accountId === undefined ? {} : { accountId }) },
+      )
+      return OK
+    }
+  }
+
+  private async providerOf(machineId: string, sessionId: string, given: string | undefined): Promise<string | undefined> {
+    const { directory, store } = this.deps
+    const owner = directory.ownerOf(sessionId)
+    const known =
+      directory.bySessionId(sessionId)?.provider ??
+      (await store.conversations.findBySession(machineId, sessionId))?.provider ??
+      (owner === undefined ? undefined : (await store.conversations.findBySession(owner, sessionId))?.provider) ??
+      undefined
+    return known ?? given
+  }
+
+  private loginOffer(machine: Machine, e: unknown, provider: string | undefined, accountId: string | undefined): ActionButton[][] {
+    const error = e instanceof RpcError ? e.error : undefined
+    if (error?.code !== 'provider_auth' || provider === undefined || !this.deps.links.capabilitiesOf(machine.id, provider).login) return []
+    const own = this.deps.links.accounts(machine.id, provider).find((a) => a.id === accountId && !a.isDefault)
+    const action: Action = { type: 'provider.login', machineId: machine.id, provider, ...(own === undefined ? {} : { accountId: own.id }) }
+    return [[this.deps.records.button(action, { code: 'button_provider_login' })]]
+  }
+
+  async failed(machine: Machine, cwd: string, e: unknown, report?: Ulid, provider?: string, accountId?: string): Promise<void> {
+    const { links, chat, records } = this.deps
+    const actions = this.loginOffer(machine, e, provider, accountId)
+    if (actions.length > 0 && provider !== undefined) await settleLoginOffers(this.deps, machine.id, provider)
+    const favorite = links.favorites(machine.id).find((f) => f.path === cwd)?.label ?? basename(cwd)
+    const several = (await this.deps.machines()).length > 1
+    const refusal = refusalNotice(e)
+    const blocks = [
+      noticeBlock(several ? 'launch_failed_on' : 'launch_failed', several ? { label: favorite, machine: machine.name } : { label: favorite }),
+      ...(refusal === undefined ? [] : [refusal]),
+      ...(notLoggedIn(e) ? [noticeBlock('not_logged_in')] : []),
+    ]
+    if (report === undefined) await chat.say(blocks, { notify: true, actions })
+    else await records.createMessage({ conversationId: report, author: { kind: 'system' }, blocks, actions, notify: true })
+  }
+
+  private async accountFor(
+    machine: Machine,
+    provider: string,
+    list: ProviderAccount[],
+    named: string | undefined,
+    own?: string,
+    remember = true,
+  ): Promise<{ accountId: string | undefined } | undefined> {
+    if (named !== undefined) {
+      if (!list.some((a) => a.id === named)) return undefined
+      if (remember) await rememberAccount(this.deps, machine.id, named, provider)
+      return { accountId: named }
+    }
+    const mine = own === undefined ? undefined : list.find((a) => a.id === own)
+    return { accountId: (mine ?? (await chosenAccount(this.deps, machine.id, list, provider)))?.id }
+  }
+}
+
+export async function pastSessionsOf(deps: ControlDeps, machineId: string, cwd: string, limit?: number, provider?: string): Promise<PastSession[]> {
+  if (!deps.links.isOnline(machineId)) return []
+  const args = { cwd, ...(limit === undefined ? {} : { limit }), ...(provider === undefined ? {} : { provider }) }
+  const reply: unknown = await deps.links.command(machineId, 'pastSessions', args)
+  const list: unknown = typeof reply === 'object' && reply !== null && 'sessions' in reply ? reply.sessions : undefined
+  if (!Array.isArray(list)) return []
+  const sessions = list.flatMap((entry: unknown) => {
+    const parsed = pastSessionSchema.safeParse(entry)
+    return parsed.success ? [parsed.data] : []
+  })
+  return Promise.all(
+    sessions.map(async (session) => {
+      const title = scherffTitle(await deps.store.conversations.findBySession(machineId, session.sessionId))
+      return title === undefined ? session : { ...session, title }
+    }),
+  )
+}
