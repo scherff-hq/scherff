@@ -1,10 +1,20 @@
+import { AsyncLocalStorage } from 'node:async_hooks'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { HookEvent } from '@scherff/protocol'
 import { AgentState, SessionTable, type Clock, type SessionTableOptions } from '../../src/index'
 
-const dirs: string[] = []
+const shared: string[] = []
+const scoped = new WeakMap<object, string[]>()
+
+function dirsOfCaller(): string[] {
+  const scope = (globalThis as Record<symbol, AsyncLocalStorage<object> | undefined>)[Symbol.for('scherff.testScope')]?.getStore()
+  if (scope === undefined) return shared
+  const found = scoped.get(scope) ?? []
+  scoped.set(scope, found)
+  return found
+}
 
 export function noop(): void {
   return undefined
@@ -12,18 +22,18 @@ export function noop(): void {
 
 export function tempDir(prefix = 'sh-'): string {
   const dir = mkdtempSync(join(tmpdir(), prefix))
-  dirs.push(dir)
+  dirsOfCaller().push(dir)
   return dir
 }
 
 export function shortDir(): string {
   const dir = mkdtempSync('/tmp/sh-')
-  dirs.push(dir)
+  dirsOfCaller().push(dir)
   return dir
 }
 
 export function cleanupDirs(): void {
-  for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true })
+  for (const dir of dirsOfCaller().splice(0)) rmSync(dir, { recursive: true, force: true })
 }
 
 export interface FakeClock extends Clock {

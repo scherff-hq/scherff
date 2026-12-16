@@ -1,4 +1,5 @@
 import { SQL } from 'bun'
+import { AsyncLocalStorage } from 'node:async_hooks'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -36,6 +37,9 @@ export interface StoreEnv {
   open(retention?: Partial<RetentionConfig>, alarmRunsDays?: number | null): Promise<Store>
 }
 
+const scopes = new AsyncLocalStorage<object>()
+;(globalThis as Record<symbol, unknown>)[Symbol.for('scherff.testScope')] = scopes
+
 const pgUrl = process.env.SCHERFF_TEST_PG_URL
 const requirePg = process.env.SCHERFF_REQUIRE_PG === '1'
 
@@ -72,7 +76,7 @@ async function withEnv(kind: StoreEnv['kind'], fn: (env: StoreEnv) => Promise<vo
     },
   }
   try {
-    await fn(env)
+    await scopes.run({}, () => fn(env))
   } finally {
     for (const store of opened) await store.close().catch(() => undefined)
     if (admin !== undefined && dbName !== undefined) {

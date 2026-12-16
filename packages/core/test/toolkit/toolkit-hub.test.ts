@@ -2,7 +2,7 @@ import { statSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect } from 'bun:test'
 import type { ToolkitEntry, ToolkitImported, ToolkitStatus } from '@scherff/protocol'
-import { createMachineRegistry, hashToken, loadToolkit } from '../../src/index'
+import { createMachineRegistry, createToolkitSecrets, hashToken, loadToolkit } from '../../src/index'
 import { controlRig } from '../control/support'
 import type { ControlRig } from '../control/support'
 import { until } from '../support/helpers'
@@ -295,18 +295,19 @@ describe('toolkit hub', () => {
 
   eachStore('settings too large for one frame are not sent and no credential is minted', async (env) => {
     const r = await controlRig(env, { config })
-    const big = Array.from({ length: 64 }, (_, n) => ({
+    const names = Array.from({ length: 32 }, (_, n) => `K${String(n)}`)
+    const big = Array.from({ length: 5 }, (_, n) => ({
       id: `s${String(n)}`,
       name: `s${String(n)}`,
       kind: 'stdio' as const,
       command: 'x',
       args: [],
-      envNames: ['A', 'B'],
+      envNames: names,
       machines: 'all' as const,
     }))
+    const secrets = createToolkitSecrets(env.home)
     for (const entry of big) await r.act({ type: 'toolkit.save', entry })
-    for (const entry of big)
-      for (const name of ['A', 'B']) await r.act({ type: 'toolkit.setSecret', id: entry.id, field: 'env', name, value: 'v'.repeat(8192) })
+    for (const entry of big) await secrets.replace(entry.id, { headers: {}, env: Object.fromEntries(names.map((name) => [name, 'v'.repeat(8192)])) })
     await r.up('mac', { toolkit: true })
     await r.flow.settled()
     await new Promise((resolve) => setTimeout(resolve, 100))
@@ -327,7 +328,8 @@ describe('toolkit hub', () => {
       machines: ['mac'],
     }))
     for (const entry of big) await r.act({ type: 'toolkit.save', entry })
-    for (const entry of big) for (const name of names) await r.act({ type: 'toolkit.setSecret', id: entry.id, field: 'env', name, value: 'é'.repeat(8192) })
+    const secrets = createToolkitSecrets(env.home)
+    for (const entry of big) await secrets.replace(entry.id, { headers: {}, env: Object.fromEntries(names.map((name) => [name, 'é'.repeat(8192)])) })
     await r.up('mac', { toolkit: true })
     await r.up('srv', { toolkit: true })
     await until(() => settingsOf(r, 'srv').length === 1)
