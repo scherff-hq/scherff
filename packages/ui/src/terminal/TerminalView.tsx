@@ -13,6 +13,7 @@ import { fade, growing } from '../list/touch'
 import { Icon } from '../ui/Icon'
 import { sidePadding } from '../ui/edges'
 import { useKeyboard } from '../ui/keyboard'
+import { useCoarsePointer } from '../ui/pointer'
 import { useSafeBottom, useSafeInsets } from '../ui/safe'
 import { bottomOffset } from '../ui/bottomOffset'
 import { data } from '../ui/data'
@@ -188,14 +189,35 @@ function KeyBar({ press }: { press: (key: TerminalKey) => void }): React.JSX.Ele
   )
 }
 
+function useTerminalHeld(): React.RefObject<boolean> {
+  const held = useRef(false)
+  useEffect(() => {
+    const track = (event: FocusEvent): void => {
+      const target = event.target instanceof Element ? event.target : null
+      if (target?.closest('.xterm') != null) held.current = true
+      else if (target?.closest('[data-testid="term-view"]') == null) held.current = false
+    }
+    document.addEventListener('focusin', track)
+    return () => {
+      document.removeEventListener('focusin', track)
+    }
+  }, [])
+  return held
+}
+
 export function TerminalView({ sessionId, onExit, chrome }: TerminalViewProps): React.JSX.Element {
   useAppState((current) => current.locale)
   const title = useAppState((current) => current.conversations.get(sessionId)?.title ?? '')
   const { phase, viewOnly, onSlot, press, refit, focus } = useTerminalSession(sessionId, onExit)
   const expanded = chrome?.expanded
+  const held = useTerminalHeld()
+  const coarse = useCoarsePointer()
+  const toggled = useRef(false)
   useEffect(() => {
-    focus()
-  }, [expanded, focus])
+    const changed = toggled.current
+    toggled.current = true
+    if (!changed || held.current || !coarse) focus()
+  }, [expanded, focus, held, coarse])
   const safe = useSafeInsets()
   useBack(onExit !== undefined, () => {
     onExit?.()

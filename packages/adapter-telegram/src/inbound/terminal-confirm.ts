@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto'
+import { isSingleLine } from '@scherff/protocol'
+import type { TerminalLine } from '@scherff/protocol'
 import { t } from '@scherff/sdk'
 import type { Ulid } from '@scherff/sdk'
 import { z } from 'zod'
@@ -6,15 +8,12 @@ import { ui } from '../i18n/ui'
 import { clipEscaped, escapeHtml } from '../render/html'
 import { say, toastOf } from './env'
 import type { InboundEnv } from './env'
-import type { TerminalLine } from './commands'
 
 const PREFIX = 'confirm:'
 const ECHO_MAX = 500
 const KEEP_MS = 60 * 60 * 1000
 
 const pendingSchema = z.object({ conversationId: z.string(), kind: z.enum(['run', 'typed']), line: z.string(), at: z.number() })
-
-const MULTI_LINE = /[\r\n]/
 
 async function prune(env: InboundEnv): Promise<void> {
   for (const entry of await env.ctx.kv.list(PREFIX)) {
@@ -24,7 +23,7 @@ async function prune(env: InboundEnv): Promise<void> {
 }
 
 export async function askConfirm(env: InboundEnv, threadId: number, conversationId: Ulid, input: TerminalLine): Promise<void> {
-  if (input.kind === 'empty' || MULTI_LINE.test(input.line)) {
+  if (input.kind === 'empty' || !isSingleLine(input.line)) {
     await say(env, threadId, t(env.locale, 'terminal_one_line'))
     return
   }

@@ -1,3 +1,4 @@
+import { isSingleLine } from '@scherff/protocol'
 import type { CommandArgs } from '@scherff/protocol'
 import type { Block, TerminalInput, Ulid } from '@scherff/sdk'
 import type { HubSession } from '../sessions/directory'
@@ -9,8 +10,6 @@ const COMPACT_COMMAND = '/compact'
 type TerminalArgs = Omit<CommandArgs<'terminal'>, 'tag'>
 
 type Typed = { kind: 'typed'; ok: boolean; screen: string } | { kind: 'no_pane' } | { kind: 'refused'; refusal: Refusal }
-
-const MULTI_LINE = /[\r\n]/
 
 async function typeInto(deps: InputDeps, s: HubSession, args: TerminalArgs): Promise<Typed> {
   try {
@@ -52,7 +51,7 @@ export function terminalAction(deps: InputDeps): ActionHandler<'session.terminal
   return async (action) => {
     const s = resolve(deps, action.conversationId, 'terminal')
     if (!('tag' in s)) return s
-    if ([action.run, action.typed].some((line) => line !== undefined && MULTI_LINE.test(line))) return refuse('terminal_one_line')
+    if ([action.run, action.typed].some((line) => line !== undefined && !isSingleLine(line))) return refuse('terminal_one_line')
     if (action.run !== undefined && inputVerdict(s) !== 'ok') return refuse('terminal_busy')
     const result = await typeInto(deps, s, argsOf(action))
     if (result.kind === 'refused') return result.refusal

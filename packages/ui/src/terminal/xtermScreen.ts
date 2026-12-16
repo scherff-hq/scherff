@@ -7,14 +7,16 @@ const FONT_MAX = 24
 const SCROLLBACK = 5000
 const LINE_HEIGHT = 1.2
 const PADDING = 16
+const SCROLLBAR_SLACK = 24
 const MIN_COLS = 24
 const MIN_ROWS = 6
 
 export function fitFont(width: number, height: number | undefined, box: { width: number; height: number }, size: { cols: number; rows: number }): number {
   const byWidth = Math.floor((FONT_SIZE * (width - PADDING)) / (box.width * size.cols))
   if (byWidth <= FONT_SIZE) return Math.max(FONT_MIN, byWidth)
-  const byHeight = height === undefined ? FONT_SIZE : Math.floor((FONT_SIZE * (height - PADDING)) / (box.height * size.rows))
-  return Math.max(FONT_SIZE, Math.min(FONT_MAX, byWidth, byHeight))
+  const roomy = Math.floor((FONT_SIZE * (width - PADDING - SCROLLBAR_SLACK)) / (box.width * size.cols))
+  const byHeight = height === undefined ? FONT_SIZE : Math.floor((FONT_SIZE * (height - PADDING - SCROLLBAR_SLACK)) / (box.height * size.rows))
+  return Math.max(FONT_SIZE, Math.min(FONT_MAX, roomy, byHeight))
 }
 
 function charBox(host: HTMLElement, fontSize: number): { width: number; height: number } | undefined {
@@ -48,6 +50,7 @@ export function xtermScreen(host: HTMLElement): ScreenFactory {
         term.resize(cols, rows)
       },
       fit: (width, height) => {
+        if (width <= 0 || (height !== undefined && height <= 0)) return
         const box = charBox(host, FONT_SIZE)
         if (box === undefined) return
         if (box.width * term.cols === 0) return

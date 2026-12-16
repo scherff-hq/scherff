@@ -6,7 +6,7 @@ import { installDom } from '../dom'
 import { liveEntry } from '../list/support'
 import { chatRig } from '../chat/support'
 import { bootPayload } from '../support'
-import { click, CONV, flush, input, intentsOf, key, message, type, ulid } from './support'
+import { click, CONV, flush, input, intentsOf, key, message, tool, type, ulid } from './support'
 
 const dashboard = { ...bootPayload().dashboard, sessions: [liveEntry(CONV)] }
 const withoutTerminal = () => {
@@ -63,6 +63,29 @@ test('declining the confirmation runs nothing, sends no message and gives the te
   expect(performed(rig)).toEqual([])
   expect(sent(rig)).toEqual([])
   expect(input(rig).value).toBe('!ls')
+})
+
+test('declining the confirmation keeps the reply target', async () => {
+  answer.value = false
+  const rig = chatRig({ dashboard, history: { 1: [message(1, ulid(CONV), { blocks: [{ type: 'markdown', text: 'original words' }] })] } })
+  await rig.open(CONV)
+  await tool(rig, ulid(1), 'tool-reply')
+  type(rig, '!ls')
+  key(rig, 'Enter')
+  await flush()
+  expect(input(rig).value).toBe('!ls')
+  expect(rig.view.getByTestId('ctx').textContent).toContain('original words')
+})
+
+test('a bang message with a line break or control character asks nothing and is an ordinary message', async () => {
+  const rig = chatRig({ dashboard })
+  await rig.open(CONV)
+  type(rig, '!a\nb')
+  key(rig, 'Enter')
+  await flush()
+  expect(confirms).toEqual([])
+  expect(performed(rig)).toEqual([])
+  expect(sent(rig)).toMatchObject([{ text: '!a\nb' }])
 })
 
 test('a bang message in a session without a terminal is an ordinary message', async () => {

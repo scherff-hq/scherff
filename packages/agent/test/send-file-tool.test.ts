@@ -6,7 +6,7 @@ import { FILE_OFFER_MAX_BYTES } from '@scherff/protocol'
 import { bridgeTools, callSendFileTool, handoffTools, postSendFile, sendFileTool } from '../src/index'
 import { setup } from './support/core'
 import { baseEvents, postJson, setupApi, stopApis } from './support/local'
-import { cleanupDirs } from './support/sessions'
+import { cleanupDirs, tempDir } from './support/sessions'
 
 afterEach(stopApis)
 afterAll(cleanupDirs)
@@ -65,6 +65,16 @@ describe('POST /send_file', () => {
     expect(await (await postJson(bare.endpoint, '/send_file', { tag: 't1', path: '/a' })).json()).toEqual({ ok: false, error: 'not_implemented' })
     const failing = await setupApi(baseEvents({ onSendFile: () => Promise.reject(new Error('boom')) }))
     expect(await (await postJson(failing.endpoint, '/send_file', { tag: 't1', path: '/a' })).json()).toEqual({ ok: false, error: 'internal' })
+  })
+
+  test('an older daemon that has no /send_file route is reported as not_implemented', async () => {
+    const socketPath = join(tempDir(), 'old.sock')
+    const server = Bun.serve({ unix: socketPath, fetch: () => new Response('not found', { status: 404 }) })
+    try {
+      expect(await postSendFile(socketPath, 't1', '/x/b.png')).toEqual({ ok: false, error: 'not_implemented' })
+    } finally {
+      await server.stop(true)
+    }
   })
 
   test('with the real file service it refuses relative, missing and oversize files', async () => {

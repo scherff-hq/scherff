@@ -3,6 +3,7 @@ import { branchNameSchema, objectIdSchema, WIP_PREFIX } from './ids'
 import { gitTargetSchema } from './git'
 import { memoryGitUrlSchema } from './memory'
 import { toolkitTargetSchema } from './toolkit'
+import { isSingleLine } from './terminal-line'
 import {
   FILE_CHUNK_BYTES,
   LOGIN_CODE_MAX,
@@ -16,11 +17,7 @@ import {
 
 const tag = z.string().min(1)
 const streamId = z.string().min(1).max(64)
-const singleLine = z
-  .string()
-  .min(1)
-  .max(TERMINAL_TEXT_MAX)
-  .refine((text) => !/[\r\n]/.test(text))
+const singleLine = z.string().min(1).max(TERMINAL_TEXT_MAX).refine(isSingleLine)
 
 export const questionSchema = z.object({
   question: z.string(),

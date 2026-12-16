@@ -24,7 +24,7 @@ export async function interactRig(env: StoreEnv, options: InputRigOptions = {}):
     store: r.store,
     records: r.records,
     directory: r.directory,
-    clock: env.clock,
+    clock: options.clock ?? env.clock,
     flow: r.flow,
     links: r.links,
     user: r.input.user,

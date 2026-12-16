@@ -1,8 +1,9 @@
+import { terminalLineOf } from '@scherff/protocol'
+import type { TerminalLine } from '@scherff/protocol'
 import type { Action, Intent, IntentResult, ProviderCapabilities, Ulid } from '@scherff/sdk'
 import { coreOfTelegram } from '../sync/message-index'
 import { findMessage } from '../sync/parked'
-import { commandAction, terminalLine } from './commands'
-import type { TerminalLine } from './commands'
+import { commandAction } from './commands'
 import { conversationKind, sendIntent } from './env'
 import type { InboundEnv } from './env'
 import { unsupported } from './capability'
@@ -74,7 +75,7 @@ export async function handleText(env: InboundEnv, message: MessageView, threadId
   const command = text.startsWith('/') || text.startsWith('!') || text.startsWith('>') || reply.screen
   const session = command && (await conversationKind(env, conversationId)) === 'session'
   const action = session ? commandAction(text, conversationId) : undefined
-  const line = session ? terminalLine(text) : undefined
+  const line = session ? terminalLineOf(text) : undefined
   if (session && (await blocked(env, threadId, conversationId, needed(reply.screen, action, line)))) return
   if (session && reply.screen) {
     await sendIntent(env, threadId, { type: 'perform', action: { type: 'session.terminal', conversationId, typed: text, ...replaceOf(reply) } })

@@ -10,6 +10,7 @@ import { callSendFileTool, sendFileTool } from './send-file-tool'
 import { callJobTool, isJobTool, jobTools } from './job-tool'
 import type { ToolResult } from './bridge-mcp'
 import { localEndpoint } from './endpoint'
+import { fileResultSchema, handoffResultSchema } from './results'
 import type { FileResult, HandoffResult } from './results'
 
 export interface HandoffBody {
@@ -45,49 +46,58 @@ export async function callHandoff(post: (body: HandoffBody) => Promise<HandoffRe
 
 const NOT_FOUND = 404
 
-export async function postJobOp(socketPath: string, tag: string | undefined, op: JobOp): Promise<JobOutcome> {
+type LocalFailure = 'internal' | 'not_implemented'
+
+async function postLocal<T>(socketPath: string, route: string, body: unknown, read: (json: unknown) => T, failed: (code: LocalFailure) => T): Promise<T> {
   try {
-    const r = await fetch('http://localhost/job', { method: 'POST', body: JSON.stringify({ tag, op }), unix: socketPath })
-    if (r.status === NOT_FOUND) return { ok: false, error: { code: 'not_implemented' } }
-    return jobOutcomeSchema.parse(await r.json())
+    const r = await fetch(`http://localhost/${route}`, { method: 'POST', body: JSON.stringify(body), unix: socketPath })
+    if (r.status === NOT_FOUND) return failed('not_implemented')
+    return read(await r.json())
   } catch {
-    return { ok: false, error: { code: 'internal' } }
+    return failed('internal')
   }
 }
 
-export async function postSendFile(socketPath: string, tag: string, path: string, caption?: string): Promise<FileResult> {
-  try {
-    const r = await fetch('http://localhost/send_file', {
-      method: 'POST',
-      body: JSON.stringify({ tag, path, ...(caption ? { caption } : {}) }),
-      unix: socketPath,
-    })
-    return (await r.json()) as FileResult
-  } catch {
-    return { ok: false, error: 'internal' }
-  }
+export function postJobOp(socketPath: string, tag: string | undefined, op: JobOp): Promise<JobOutcome> {
+  return postLocal(
+    socketPath,
+    'job',
+    { tag, op },
+    (json) => jobOutcomeSchema.parse(json),
+    (code) => ({ ok: false, error: { code } }),
+  )
+}
+
+export function postSendFile(socketPath: string, tag: string, path: string, caption?: string): Promise<FileResult> {
+  return postLocal(
+    socketPath,
+    'send_file',
+    { tag, path, ...(caption ? { caption } : {}) },
+    (json) => fileResultSchema.parse(json),
+    (error) => ({ ok: false, error }),
+  )
 }
 
 export async function runHandoffMcp(env: Record<string, string | undefined>): Promise<void> {
   const mcp = new McpServer({ name: 'scherff', version: '0.1.0' }, { capabilities: { tools: {} } })
   const tag = env.SCHERFF_TAG
   const socketPath = localEndpoint(scherffHome(env)).socketPath
-  const post = async (body: HandoffBody): Promise<HandoffResult> => {
-    try {
-      const r = await fetch('http://localhost/handoff', { method: 'POST', body: JSON.stringify(body), unix: socketPath })
-      return (await r.json()) as HandoffResult
-    } catch {
-      return { ok: false, error: 'internal' }
-    }
-  }
-  const postAlarm = async (op: AlarmOp): Promise<AlarmOutcome> => {
-    try {
-      const r = await fetch('http://localhost/alarm', { method: 'POST', body: JSON.stringify({ tag, op }), unix: socketPath })
-      return alarmOutcomeSchema.parse(await r.json())
-    } catch {
-      return { ok: false, error: { code: 'internal' } }
-    }
-  }
+  const post = (body: HandoffBody): Promise<HandoffResult> =>
+    postLocal(
+      socketPath,
+      'handoff',
+      body,
+      (json) => handoffResultSchema.parse(json),
+      (error) => ({ ok: false, error }),
+    )
+  const postAlarm = (op: AlarmOp): Promise<AlarmOutcome> =>
+    postLocal(
+      socketPath,
+      'alarm',
+      { tag, op },
+      (json) => alarmOutcomeSchema.parse(json),
+      (code) => ({ ok: false, error: { code } }),
+    )
   const postJob = (op: JobOp): Promise<JobOutcome> => postJobOp(socketPath, tag, op)
   mcp.server.setRequestHandler(ListToolsRequestSchema, () => Promise.resolve({ tools: handoffTools(tag) }))
   mcp.server.setRequestHandler(CallToolRequestSchema, async (req) => {

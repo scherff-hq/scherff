@@ -30,6 +30,7 @@
     ".": "./src/index.ts",
     "./error-codes": "./src/error-codes.ts",
     "./limits": "./src/limits.ts",
+    "./terminal-line": "./src/terminal-line.ts",
     "./toolkit-names": "./src/toolkit-names.ts"
   },
   "dependencies": {

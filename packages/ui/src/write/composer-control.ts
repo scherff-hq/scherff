@@ -156,14 +156,17 @@ function begin(core: Core, kind: 'reply' | 'edit', message: Message): void {
 
 async function runLine(core: Core, text: string, line: string): Promise<void> {
   const { box } = core
+  const { kind, target } = box
   save(core, '')
   reset(core)
   box.text = ''
   box.menuOpen = false
   emit(core)
   if (await core.deps.run(line)) return
-  if (!core.alive || box.text !== '' || box.kind === 'edit') return
+  if (!core.alive || box.text !== '' || box.kind !== 'plain') return
   box.text = text
+  box.kind = kind
+  box.target = target
   save(core, text)
   emit(core)
 }

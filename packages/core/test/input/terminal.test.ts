@@ -45,6 +45,8 @@ eachStore('a busy session or a multi-line line is refused without touching the t
   const r = await started(env, { status: 'busy' })
   expect(await terminal(r, { run: 'ls' })).toEqual({ ok: false, code: 'terminal_busy' })
   expect(await terminal(r, { typed: 'a\nb' })).toEqual({ ok: false, code: 'terminal_one_line' })
+  expect(await terminal(r, { typed: 'a\u202eb' })).toEqual({ ok: false, code: 'terminal_one_line' })
+  expect(await terminal(r, { typed: 'a\x1bb' })).toEqual({ ok: false, code: 'terminal_one_line' })
   expect(await terminal(r, { screen: true })).toEqual({ ok: true })
   expect(r.commands('mac', 'terminal')).toHaveLength(1)
 })

@@ -89,7 +89,8 @@ test('a multi-line or empty terminal line is refused and no card is made', async
   const rig = await inboundRig()
   await rig.send(owner(rig.thread, { text: '! ls\nrm x' }))
   await rig.send(owner(rig.thread, { text: '>' }))
-  expect(sentText(rig)).toEqual([t('en', 'terminal_one_line'), t('en', 'terminal_one_line')])
+  await rig.send(owner(rig.thread, { text: '!ls\u202e; rm x' }))
+  expect(sentText(rig)).toEqual([t('en', 'terminal_one_line'), t('en', 'terminal_one_line'), t('en', 'terminal_one_line')])
   expect(rig.bot.of('sendMessage').every((call) => call.params.reply_markup === undefined)).toBe(true)
 })
 
