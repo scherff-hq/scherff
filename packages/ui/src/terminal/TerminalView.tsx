@@ -192,6 +192,7 @@ function KeyBar({ press }: { press: (key: TerminalKey) => void }): React.JSX.Ele
 function useTerminalHeld(): React.RefObject<boolean> {
   const held = useRef(false)
   useEffect(() => {
+    if (typeof document === 'undefined') return undefined
     const track = (event: FocusEvent): void => {
       const target = event.target instanceof Element ? event.target : null
       if (target?.closest('.xterm') != null) held.current = true
