@@ -1,0 +1,1 @@
+{"sessionId": "s1", "isSidechain": false, "timestamp": "2026-01-01T00:00:00Z", "uuid": "u", "type": "assistant", "message": {"role": "assistant", "content": [{"type": "thinking", "thinking": "secret thoughts", "signature": "sig"}]}}

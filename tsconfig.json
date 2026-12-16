@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.base.json",
+  "include": ["eslint.config.ts", "packages/*/src", "packages/*/bin", "packages/*/test", "packages/*/scripts", "scripts", "test"],
+  "exclude": ["test/lint/fixtures", "packages/client", "packages/ui/src", "packages/ui/test", "packages/ui/web"]
+}

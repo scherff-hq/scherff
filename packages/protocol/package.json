@@ -1,0 +1,39 @@
+{
+  "name": "@scherff/protocol",
+  "private": true,
+  "description": "Message schemas and wire protocol shared by the Scherff hub, agent and clients.",
+  "keywords": [
+    "scherff",
+    "claude-code",
+    "gemini",
+    "ai-agents",
+    "coding-agent",
+    "self-hosted",
+    "tmux",
+    "remote-control",
+    "multi-machine",
+    "telegram-bot",
+    "shared-memory"
+  ],
+  "homepage": "https://github.com/scherff-hq/scherff",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/scherff-hq/scherff.git",
+    "directory": "packages/protocol"
+  },
+  "bugs": {
+    "url": "https://github.com/scherff-hq/scherff/issues"
+  },
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./error-codes": "./src/error-codes.ts",
+    "./limits": "./src/limits.ts",
+    "./toolkit-names": "./src/toolkit-names.ts"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  },
+  "version": "0.0.0"
+}

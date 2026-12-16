@@ -1,0 +1,51 @@
+{
+  "type": "control_response",
+  "response": {
+    "subtype": "success",
+    "request_id": "scherff-usage",
+    "response": {
+      "session": {},
+      "subscription_type": "max",
+      "rate_limits_available": true,
+      "rate_limits": {
+        "five_hour": null,
+        "seven_day": {
+          "utilization": 85,
+          "resets_at": "2026-12-12T08:59:59.912223+00:00"
+        },
+        "seven_day_opus": null,
+        "extra_usage": null,
+        "limits": [
+          {
+            "kind": "weekly_all",
+            "group": "weekly",
+            "percent": 85,
+            "resets_at": "2026-12-12T08:59:59.912223+00:00",
+            "is_active": true,
+            "scope": null
+          },
+          {
+            "kind": "weekly_scoped",
+            "group": "weekly",
+            "percent": 2,
+            "resets_at": "2026-12-12T08:59:59.912381+00:00",
+            "is_active": true,
+            "scope": {
+              "model": {
+                "display_name": "Fable"
+              }
+            }
+          }
+        ],
+        "model_scoped": [
+          {
+            "display_name": "Fable",
+            "utilization": 2,
+            "resets_at": "2026-12-12T08:59:59.912381+00:00"
+          }
+        ]
+      },
+      "behaviors": null
+    }
+  }
+}

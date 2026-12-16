@@ -1,0 +1,82 @@
+import { act } from 'react'
+import { fireEvent } from '@testing-library/react'
+import type { Message } from '@scherff/sdk/browser'
+import { applyEvent } from '@scherff/client'
+import { controlRig, flush } from '../control/support'
+import type { ControlRig } from '../control/support'
+import { message, ulid } from '../support'
+
+export { CAPS, CLAUDE, controlRig, dashboard, flush, machines } from '../control/support'
+export type { ControlRig } from '../control/support'
+
+export function chip(rig: ControlRig, group: string, id: string): void {
+  const found = [...rig.one(group).querySelectorAll('[data-testid=choice],[data-testid=folder-choice]')].find((node) => node.getAttribute('data-id') === id)
+  if (found === undefined) throw new Error(`no ${id} in ${group}`)
+  rig.press(found as HTMLElement)
+}
+
+export function chipTexts(rig: ControlRig, group: string): (string | null)[] {
+  return [...rig.one(group).querySelectorAll('[data-testid=choice],[data-testid=folder-choice]')].map((node) => node.textContent)
+}
+
+export function chipOn(rig: ControlRig, group: string): string | null | undefined {
+  return [...rig.one(group).querySelectorAll('[data-testid=choice],[data-testid=folder-choice]')]
+    .find((node) => node.getAttribute('data-on') === 'true')
+    ?.getAttribute('data-id')
+}
+
+export function type(rig: ControlRig, id: string, text: string): void {
+  act(() => {
+    fireEvent.change(rig.one(id), { target: { value: text } })
+  })
+}
+
+export function key(rig: ControlRig, target: string | HTMLElement, name: string, extra: { shiftKey?: boolean } = {}): void {
+  act(() => {
+    fireEvent.keyDown(typeof target === 'string' ? rig.one(target) : target, { key: name, ...extra })
+  })
+}
+
+export function focus(rig: ControlRig, id: string): void {
+  act(() => {
+    fireEvent.focus(rig.one(id))
+  })
+}
+
+export const quotaRig = (options: Parameters<typeof controlRig>[0] = {}) => controlRig({ section: 'quota', ...options })
+
+export async function opened(options: Parameters<typeof controlRig>[0] = {}): Promise<ControlRig> {
+  const rig = await controlRig(options)
+  rig.press('ctl-new')
+  await flush()
+  return rig
+}
+
+const CONTROL = ulid(2)
+
+export function card(n: number, url: string, cancel: boolean, provider = cancel ? 'claude' : 'gemini'): Message {
+  return message(n, CONTROL, {
+    author: { kind: 'system' },
+    blocks: [
+      { type: 'notice', code: 'login_link', params: { url, provider } },
+      { type: 'notice', code: 'paste_code' },
+    ],
+    actions: cancel
+      ? [
+          [
+            {
+              id: ulid(900 + n),
+              action: { type: 'account.loginCancel', machineId: 'm1', provider: 'claude', key: 'k1' },
+              label: { code: 'button_login_cancel' },
+            },
+          ],
+        ]
+      : [],
+  })
+}
+
+export function deliver(rig: ControlRig, item: Message, type: 'message.created' | 'message.updated' = 'message.created'): void {
+  act(() => {
+    applyEvent(rig.state, { type, seq: rig.state.seq + 1, message: item } as never)
+  })
+}

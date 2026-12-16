@@ -1,0 +1,48 @@
+{
+  "name": "@scherff/adapter-web",
+  "private": true,
+  "description": "Web panel adapter for the Scherff hub: HTTP API, login, push notifications and app updates.",
+  "keywords": [
+    "scherff",
+    "claude-code",
+    "gemini",
+    "ai-agents",
+    "coding-agent",
+    "self-hosted",
+    "tmux",
+    "remote-control",
+    "multi-machine",
+    "telegram-bot",
+    "shared-memory"
+  ],
+  "homepage": "https://github.com/scherff-hq/scherff",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/scherff-hq/scherff.git",
+    "directory": "packages/adapter-web"
+  },
+  "bugs": {
+    "url": "https://github.com/scherff-hq/scherff/issues"
+  },
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./api": "./src/api.ts"
+  },
+  "dependencies": {
+    "@hot-updater/plugin-core": "1.2.0",
+    "@hot-updater/server": "1.2.0",
+    "@scherff/client": "workspace:*",
+    "@scherff/protocol": "workspace:*",
+    "@scherff/sdk": "workspace:*",
+    "@scherff/ui": "workspace:*",
+    "kysely": "^0.29.9",
+    "kysely-bun-sqlite": "^0.4.0",
+    "zod": "^4.6.7"
+  },
+  "version": "0.0.0",
+  "bin": {
+    "scherff-web": "./bin/scherff-web.ts"
+  }
+}

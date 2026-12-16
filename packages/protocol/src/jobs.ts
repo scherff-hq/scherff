@@ -1,0 +1,81 @@
+import { z } from 'zod'
+import { agentErrorSchema } from './errors'
+import { JOB_ID_MAX, JOB_LIST_MAX, JOB_NAME_MAX, JOB_PATH_MAX, JOB_PATTERN_MAX, JOB_TAG_MAX, JOB_TEXT_MAX } from './limits'
+
+export const JOB_STATES = ['running', 'finished', 'failed', 'died', 'stopped'] as const
+export const JOB_PATTERN_KEYS = ['done', 'fail', 'diff', 'current'] as const
+
+export type JobState = (typeof JOB_STATES)[number]
+export type JobPatternKey = (typeof JOB_PATTERN_KEYS)[number]
+
+const path = z.string().min(1).max(JOB_PATH_MAX)
+const pattern = z.string().min(1).max(JOB_PATTERN_MAX)
+const count = z.number().int().nonnegative()
+const time = z.number().int().nonnegative()
+
+export const jobPatternsSchema = z.strictObject({
+  done: pattern.optional(),
+  fail: pattern.optional(),
+  diff: pattern.optional(),
+  current: pattern.optional(),
+})
+
+export const jobOpSchema = z.discriminatedUnion('kind', [
+  z.strictObject({
+    kind: z.literal('watch'),
+    name: z.string().min(1).max(JOB_NAME_MAX),
+    logPath: path,
+    pid: z.number().int().positive().optional(),
+    total: z.number().int().positive().optional(),
+    patterns: jobPatternsSchema.optional(),
+    resultPath: path.optional(),
+    silenceMinutes: z.number().int().positive().optional(),
+  }),
+  z.strictObject({ kind: z.literal('stop'), id: z.string().min(1) }),
+  z.strictObject({ kind: z.literal('list') }),
+])
+
+export const jobProgressShape = {
+  name: z.string().min(1).max(JOB_NAME_MAX),
+  state: z.enum(JOB_STATES),
+  done: count,
+  fail: count,
+  diff: count,
+  total: z.number().int().positive().optional(),
+  current: z.string().max(JOB_TEXT_MAX).optional(),
+}
+
+export const jobSnapshotSchema = z.object({
+  id: z.string().min(1).max(JOB_ID_MAX),
+  tag: z.string().min(1).max(JOB_TAG_MAX),
+  ...jobProgressShape,
+  logPath: path,
+  resultPath: path.optional(),
+  resultReady: z.boolean().optional(),
+  pid: z.number().int().positive().optional(),
+  silent: z.boolean(),
+  startedAt: time,
+  activityAt: time,
+  updatedAt: time,
+  endedAt: time.optional(),
+})
+
+export const jobResultSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('watching'), job: jobSnapshotSchema }),
+  z.object({ kind: z.literal('stopped'), job: jobSnapshotSchema }),
+  z.object({ kind: z.literal('list'), jobs: z.array(jobSnapshotSchema).max(JOB_LIST_MAX) }),
+])
+
+export const jobOutcomeSchema = z.discriminatedUnion('ok', [
+  z.object({ ok: z.literal(true), data: jobResultSchema }),
+  z.object({ ok: z.literal(false), error: agentErrorSchema }),
+])
+
+export const jobUpdateSchema = z.object({ type: z.literal('jobUpdate'), job: jobSnapshotSchema })
+
+export type JobPatterns = z.infer<typeof jobPatternsSchema>
+export type JobOp = z.infer<typeof jobOpSchema>
+export type JobSnapshot = z.infer<typeof jobSnapshotSchema>
+export type JobResult = z.infer<typeof jobResultSchema>
+export type JobOutcome = z.infer<typeof jobOutcomeSchema>
+export type JobUpdate = z.infer<typeof jobUpdateSchema>

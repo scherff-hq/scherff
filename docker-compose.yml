@@ -1,0 +1,61 @@
+name: scherff
+
+services:
+  postgres:
+    image: postgres:18@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-scherff}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-scherff}
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  hub:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-scherff}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-scherff}
+      SCHERFF_PUBLIC_ORIGIN: ${SCHERFF_PUBLIC_ORIGIN:?set SCHERFF_PUBLIC_ORIGIN in .env}
+      SCHERFF_LOCALE: ${SCHERFF_LOCALE:-}
+      SCHERFF_CUSTOM_CONFIG: ${SCHERFF_CUSTOM_CONFIG:-0}
+      SCHERFF_FCM_SERVICE_ACCOUNT_FILE: ${SCHERFF_FCM_SERVICE_ACCOUNT_FILE:-}
+    volumes:
+      - hub-data:/data
+    healthcheck:
+      test: ['CMD', 'bun', '-e', "fetch('http://127.0.0.1:7788/').then((r) => process.exit(r.status < 500 ? 0 : 1), () => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 30s
+
+  caddy:
+    image: caddy:2@sha256:ba5419d52b77fc3e52d78418342ed27f009d9d36dbae790d12a5dfbbde1b4ab7
+    restart: unless-stopped
+    depends_on:
+      - hub
+    environment:
+      SCHERFF_SITE: ${SCHERFF_SITE:?set SCHERFF_SITE in .env}
+    ports:
+      - '${SCHERFF_HTTP_PORT:-80}:80'
+      - '${SCHERFF_HTTPS_PORT:-443}:443'
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  postgres-data:
+  hub-data:
+  caddy-data:
+  caddy-config:

@@ -1,0 +1,40 @@
+# Scherff
+
+> Scherff is a self-hosted, open source (MIT) control center for AI coding agents across all your machines. It runs Claude Code and Gemini (through Google's Antigravity CLI) in tmux sessions on your own computers and servers, and lets you watch and answer them from a web panel, a macOS desktop app, an Android app or Telegram. It adds shared memory across machines, a `scherff-ls` command to list and attach to a session from your own terminal, session handoff between sessions and accounts, multi-account quota tracking, file transfer in both directions and alarms. You run the hub yourself, so data stays on your servers. OpenAI Codex, an iPhone app and direct API agents are planned.
+
+Scherff is for one owner. Hub and agent run on Linux and macOS; Windows works only through WSL2. The Android app lives in a separate repository, scherff-hq/scherff-mobile.
+
+## Start here
+
+- [README](https://github.com/scherff-hq/scherff/blob/main/README.md): what Scherff is, what makes it different, comparison with similar tools, quick start, roadmap
+- [Quick start](https://github.com/scherff-hq/scherff/blob/main/docs/quick-start.md): step by step first setup of a hub and a machine
+- [FAQ](https://github.com/scherff-hq/scherff/blob/main/docs/faq.md): short answers about agents, platforms, data and accounts
+
+## Install
+
+- [Hub with Docker](https://github.com/scherff-hq/scherff/blob/main/docs/install/hub-docker.md): run the hub on a server
+- [Hub without Docker](https://github.com/scherff-hq/scherff/blob/main/docs/install/hub-bare.md): run the hub with Bun directly
+- [Agent](https://github.com/scherff-hq/scherff/blob/main/docs/install/agent.md): install the agent on macOS, Linux or WSL2
+- [Desktop app](https://github.com/scherff-hq/scherff/blob/main/docs/install/desktop.md): the macOS app
+- [Phone app](https://github.com/scherff-hq/scherff/blob/main/docs/install/phone.md): build and pair the Android app
+
+## Features
+
+- [Shared memory and handoff](https://github.com/scherff-hq/scherff/blob/main/docs/shared-memory.md): one memory repository for every machine, and handing a long session to a fresh one
+- [Alarms](https://github.com/scherff-hq/scherff/blob/main/docs/alarms.md): prompts delivered later or on a schedule
+- [Job cards](https://github.com/scherff-hq/scherff/blob/main/docs/jobs.md): progress and health of long jobs, watched by the agent
+- [Telegram](https://github.com/scherff-hq/scherff/blob/main/docs/telegram.md): using Scherff from Telegram
+- [Plugins](https://github.com/scherff-hq/scherff/blob/main/docs/plugins.md): writing hub and agent plugins with the SDK
+
+## Reference
+
+- [Configuration](https://github.com/scherff-hq/scherff/blob/main/docs/configuration.md): every setting of the hub and the agent
+- [Architecture](https://github.com/scherff-hq/scherff/blob/main/docs/architecture.md): packages, wire protocol and design decisions
+- [Security model](https://github.com/scherff-hq/scherff/blob/main/docs/security.md): what is trusted, what is stored, how access works
+- [Troubleshooting](https://github.com/scherff-hq/scherff/blob/main/docs/troubleshooting.md): common problems and fixes
+
+## Contributing
+
+- [Contributing](https://github.com/scherff-hq/scherff/blob/main/CONTRIBUTING.md): setup, code rules, tests and open roadmap items
+- [Security policy](https://github.com/scherff-hq/scherff/blob/main/SECURITY.md): how to report a vulnerability
+- [Android app repository](https://github.com/scherff-hq/scherff-mobile): the phone app

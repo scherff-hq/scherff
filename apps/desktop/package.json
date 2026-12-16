@@ -1,0 +1,53 @@
+{
+  "name": "@scherff/desktop",
+  "private": true,
+  "description": "Scherff desktop app for macOS, built with Tauri.",
+  "keywords": [
+    "scherff",
+    "claude-code",
+    "gemini",
+    "ai-agents",
+    "coding-agent",
+    "self-hosted",
+    "tmux",
+    "remote-control",
+    "multi-machine",
+    "telegram-bot",
+    "shared-memory"
+  ],
+  "homepage": "https://github.com/scherff-hq/scherff",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/scherff-hq/scherff.git",
+    "directory": "apps/desktop"
+  },
+  "bugs": {
+    "url": "https://github.com/scherff-hq/scherff/issues"
+  },
+  "license": "MIT",
+  "type": "module",
+  "version": "0.2.9",
+  "scripts": {
+    "web": "bun scripts/build-web.ts",
+    "tauri": "tauri"
+  },
+  "dependencies": {
+    "@scherff/client": "workspace:*",
+    "@scherff/ui": "workspace:*",
+    "@tauri-apps/api": "^2.10.0",
+    "@tauri-apps/plugin-deep-link": "^2.4.0",
+    "@tauri-apps/plugin-http": "^2.5.0",
+    "@tauri-apps/plugin-opener": "^2.5.0",
+    "@tauri-apps/plugin-os": "^2.3.0",
+    "@tauri-apps/plugin-store": "^2.4.0",
+    "@tauri-apps/plugin-websocket": "^2.4.0",
+    "react": "19.3.0",
+    "react-dom": "19.3.0"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.10.0",
+    "@testing-library/react": "^16.3.0",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "^19.2.0"
+  }
+}

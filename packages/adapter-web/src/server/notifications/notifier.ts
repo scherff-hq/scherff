@@ -1,0 +1,171 @@
+import type { AdapterContext, CoreEvent, Message, ReadStateEntry } from '@scherff/sdk'
+import { previewOf } from '@scherff/client'
+import type { Folder, Notification, SocketFrame } from '@scherff/client/schemas'
+import { notificationSchema } from '@scherff/client/schemas'
+import type { Folders } from '../prefs/folders'
+import type { Placements } from '../prefs/placements'
+import type { PrefsStore } from '../prefs/prefs'
+
+const PREFIX = 'notification:'
+const CURSOR_KEY = 'notification-cursor'
+const WANTED_PAGE = 50
+
+export interface Notifier {
+  list(): Promise<Notification[]>
+  stillWanted(notification: Notification): Promise<boolean>
+  start(): Promise<void>
+  stop(): void
+}
+
+export interface NotifierDeps {
+  ctx: AdapterContext
+  folders: Folders
+  placements: Placements
+  prefs: PrefsStore
+  retentionMs: number
+  push: (frame: SocketFrame) => void
+  onCreated?: ((notification: Notification) => void) | undefined
+  now?: () => number
+}
+
+function silencedIn(all: Folder[], folderId: string | null): boolean {
+  const byId = new Map(all.map((folder) => [folder.id, folder]))
+  const seen = new Set<string>()
+  for (let cursor = folderId; cursor !== null && !seen.has(cursor);) {
+    seen.add(cursor)
+    const folder = byId.get(cursor)
+    if (folder === undefined) return false
+    if (folder.muted === true || folder.hidden === true) return true
+    cursor = folder.parentId
+  }
+  return false
+}
+
+function urgent(message: Message): boolean {
+  return message.notify || message.actions.some((row) => row.length > 0)
+}
+
+async function listAll(ctx: AdapterContext): Promise<Notification[]> {
+  const found: Notification[] = []
+  for (const entry of await ctx.kv.list(PREFIX)) {
+    const parsed = notificationSchema.safeParse(entry.value)
+    if (parsed.success) found.push(parsed.data)
+  }
+  return found.sort((a, b) => a.id.localeCompare(b.id))
+}
+
+async function unreadMessages(ctx: AdapterContext, entry: ReadStateEntry): Promise<Message[]> {
+  const found: Message[] = []
+  let beforeId: string | undefined
+  while (found.filter((message) => message.author.kind !== 'user' && message.deletedAt === undefined).length < entry.unread) {
+    const page = await ctx.messages(entry.conversationId, { ...(beforeId === undefined ? {} : { beforeId }), limit: entry.unread })
+    const fresh = page.filter((message) => entry.readUpTo === undefined || message.id > entry.readUpTo)
+    found.push(...fresh)
+    const oldest = page.at(0)
+    if (oldest === undefined || fresh.length < page.length) break
+    beforeId = oldest.id
+  }
+  return found.sort((a, b) => a.id.localeCompare(b.id))
+}
+
+async function build(deps: NotifierDeps, message: Message): Promise<Notification | undefined> {
+  const { ctx, folders, placements, prefs } = deps
+  if (message.author.kind === 'user' || message.deletedAt !== undefined) return undefined
+  const conversation = (await ctx.conversations()).find((item) => item.id === message.conversationId)
+  if (conversation === undefined) return undefined
+  const control = conversation.kind === 'control'
+  if (control && !urgent(message)) return undefined
+  const folderId = control ? null : ((await placements.all()).find((item) => item.conversationId === conversation.id)?.folderId ?? null)
+  if (!control && silencedIn(await folders.list(), folderId)) return undefined
+  const locale = (await prefs.get()).locale ?? ctx.locale
+  return {
+    id: message.id,
+    kind: control ? 'control_urgent' : 'reply',
+    conversationId: conversation.id,
+    folderId,
+    messageId: message.id,
+    title: conversation.title,
+    preview: previewOf(message, locale),
+    createdAt: message.createdAt,
+  }
+}
+
+async function unreadNotifications(deps: NotifierDeps, since: number): Promise<Notification[]> {
+  const found: Notification[] = []
+  for (const entry of await deps.ctx.readState()) {
+    if (entry.unread === 0) continue
+    for (const message of await unreadMessages(deps.ctx, entry)) {
+      const notification = message.createdAt < since ? undefined : await build(deps, message)
+      if (notification !== undefined) found.push(notification)
+    }
+  }
+  return found
+}
+
+export function createNotifier(deps: NotifierDeps): Notifier {
+  const { ctx, retentionMs, push, onCreated } = deps
+  const now = deps.now ?? Date.now
+  const run = { stopped: false, unsubscribe: undefined as (() => void) | undefined, queue: Promise.resolve() }
+
+  const halted = (): boolean => run.stopped
+
+  async function prune(): Promise<void> {
+    const limit = now() - retentionMs
+    for (const item of await listAll(ctx)) if (item.createdAt < limit) await ctx.kv.delete(`${PREFIX}${item.id}`)
+  }
+
+  async function list(): Promise<Notification[]> {
+    const merged = new Map((await listAll(ctx)).map((item) => [item.id, item]))
+    for (const item of await unreadNotifications(deps, now() - retentionMs)) if (!merged.has(item.id)) merged.set(item.id, item)
+    return [...merged.values()].sort((a, b) => a.id.localeCompare(b.id))
+  }
+
+  async function stillWanted(notification: Notification): Promise<boolean> {
+    const page = await ctx.messages(notification.conversationId, { limit: WANTED_PAGE })
+    const message = page.find((item) => item.id === notification.messageId)
+    if (message?.deletedAt !== undefined) return false
+    if (notification.kind === 'control_urgent') return true
+    const folderId = (await deps.placements.all()).find((item) => item.conversationId === notification.conversationId)?.folderId ?? null
+    return !silencedIn(await deps.folders.list(), folderId)
+  }
+
+  async function created(message: Message): Promise<void> {
+    if ((await ctx.kv.get(`${PREFIX}${message.id}`)) !== undefined) return
+    const notification = await build(deps, message)
+    if (notification === undefined) return
+    await ctx.kv.put(`${PREFIX}${notification.id}`, notification)
+    await prune()
+    push({ kind: 'notification', notification })
+    onCreated?.(notification)
+  }
+
+  async function handle(event: CoreEvent): Promise<void> {
+    if (event.type === 'message.created') await created(event.message)
+    if (event.type !== 'resync') await ctx.kv.put(CURSOR_KEY, { seq: event.seq })
+  }
+
+  return {
+    list,
+    stillWanted,
+    async start() {
+      run.stopped = false
+      await prune()
+      const saved = (await ctx.kv.get(CURSOR_KEY)) as { seq?: unknown } | undefined
+      const since = typeof saved?.seq === 'number' ? saved.seq : await ctx.lastSeq()
+      if (halted()) return
+      run.unsubscribe = ctx.subscribe(since, (event) => {
+        run.queue = run.queue
+          .then(() => handle(event))
+          .catch((error: unknown) => {
+            ctx.log({ level: 'error', message: 'notification failed', data: { error: String(error) } })
+          })
+        return run.queue
+      })
+    },
+    stop() {
+      run.stopped = true
+      run.unsubscribe?.()
+      run.unsubscribe = undefined
+    },
+  }
+}

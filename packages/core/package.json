@@ -1,0 +1,42 @@
+{
+  "name": "@scherff/core",
+  "private": true,
+  "description": "The Scherff hub: sessions, accounts and quota, alarms, shared memory and the adapter interface.",
+  "keywords": [
+    "scherff",
+    "claude-code",
+    "gemini",
+    "ai-agents",
+    "coding-agent",
+    "self-hosted",
+    "tmux",
+    "remote-control",
+    "multi-machine",
+    "telegram-bot",
+    "shared-memory"
+  ],
+  "homepage": "https://github.com/scherff-hq/scherff",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/scherff-hq/scherff.git",
+    "directory": "packages/core"
+  },
+  "bugs": {
+    "url": "https://github.com/scherff-hq/scherff/issues"
+  },
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@scherff/protocol": "workspace:*",
+    "@scherff/sdk": "workspace:*",
+    "croner": "^11",
+    "zod": "^4.6.7"
+  },
+  "version": "0.0.0",
+  "bin": {
+    "scherff-hub": "./bin/scherff-hub.ts"
+  }
+}

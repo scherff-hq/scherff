@@ -1,0 +1,15 @@
+[Unit]
+Description={{DESCRIPTION}}
+
+[Service]
+ExecStart={{EXEC}}
+WorkingDirectory={{ROOT}}
+Restart=always
+KillMode=process
+RestartSec=5
+{{ENV}}
+StandardOutput=append:{{LOG}}
+StandardError=append:{{LOG}}
+
+[Install]
+WantedBy=default.target

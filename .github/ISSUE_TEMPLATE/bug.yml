@@ -1,0 +1,48 @@
+name: Bug report
+description: Something does not work as documented
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Do not post tokens, passwords, domains or private conversations. For security problems use the private reporting link on the Security tab instead of an issue.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected and what you saw instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+    validations:
+      required: true
+  - type: dropdown
+    id: part
+    attributes:
+      label: Where does it happen
+      options:
+        - Hub
+        - Agent
+        - Web panel
+        - Desktop app
+        - Phone app
+        - Telegram
+        - Installer or documentation
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+  - type: input
+    id: system
+    attributes:
+      label: Operating system of the hub and of the agent machine
+      placeholder: Hub on Ubuntu 24.04 with Docker, agent on macOS 15
+  - type: textarea
+    id: logs
+    attributes:
+      label: Output of `scherff status` and relevant log lines
+      render: text

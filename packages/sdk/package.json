@@ -1,0 +1,39 @@
+{
+  "name": "@scherff/sdk",
+  "private": true,
+  "description": "SDK for writing Scherff hub and agent plugins and adapters.",
+  "keywords": [
+    "scherff",
+    "claude-code",
+    "gemini",
+    "ai-agents",
+    "coding-agent",
+    "self-hosted",
+    "tmux",
+    "remote-control",
+    "multi-machine",
+    "telegram-bot",
+    "shared-memory"
+  ],
+  "homepage": "https://github.com/scherff-hq/scherff",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/scherff-hq/scherff.git",
+    "directory": "packages/sdk"
+  },
+  "bugs": {
+    "url": "https://github.com/scherff-hq/scherff/issues"
+  },
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./browser": "./src/browser.ts",
+    "./testing": "./src/testing/index.ts"
+  },
+  "dependencies": {
+    "@scherff/protocol": "workspace:*",
+    "zod": "^4.6.7"
+  },
+  "version": "0.0.0"
+}

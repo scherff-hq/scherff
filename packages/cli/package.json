@@ -1,0 +1,40 @@
+{
+  "name": "@scherff/cli",
+  "private": true,
+  "description": "The scherff command line tool: install, pair and run the Scherff agent and hub.",
+  "keywords": [
+    "scherff",
+    "claude-code",
+    "gemini",
+    "ai-agents",
+    "coding-agent",
+    "self-hosted",
+    "tmux",
+    "remote-control",
+    "multi-machine",
+    "telegram-bot",
+    "shared-memory"
+  ],
+  "homepage": "https://github.com/scherff-hq/scherff",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/scherff-hq/scherff.git",
+    "directory": "packages/cli"
+  },
+  "bugs": {
+    "url": "https://github.com/scherff-hq/scherff/issues"
+  },
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/cli.ts"
+  },
+  "dependencies": {
+    "@scherff/agent": "workspace:*",
+    "@scherff/core": "workspace:*"
+  },
+  "version": "0.0.0",
+  "bin": {
+    "scherff": "./bin/scherff.ts"
+  }
+}

@@ -1,0 +1,33 @@
+@import '@xterm/xterm/css/xterm.css';
+
+html,
+body,
+#scherff-app {
+  height: 100%;
+  margin: 0;
+}
+#scherff-app {
+  display: flex;
+  height: 100dvh;
+}
+body.resizing {
+  cursor: col-resize;
+  user-select: none;
+}
+body.resizing * {
+  transition: none !important;
+}
+
+[data-testid='file-image'],
+[data-testid='file-image'] * {
+  cursor: -webkit-zoom-in;
+  cursor: zoom-in;
+}
+[role='button'],
+[role='link'],
+[role='tab'],
+[role='menuitem'],
+[role='switch'],
+[role='checkbox'] {
+  cursor: pointer;
+}

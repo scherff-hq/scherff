@@ -1,0 +1,40 @@
+{
+  "name": "@scherff/client",
+  "private": true,
+  "description": "Scherff client library: API client, socket, state and chat logic used by the web, desktop and phone apps.",
+  "keywords": [
+    "scherff",
+    "claude-code",
+    "gemini",
+    "ai-agents",
+    "coding-agent",
+    "self-hosted",
+    "tmux",
+    "remote-control",
+    "multi-machine",
+    "telegram-bot",
+    "shared-memory"
+  ],
+  "homepage": "https://github.com/scherff-hq/scherff",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/scherff-hq/scherff.git",
+    "directory": "packages/client"
+  },
+  "bugs": {
+    "url": "https://github.com/scherff-hq/scherff/issues"
+  },
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./schemas": "./src/api/schemas.ts"
+  },
+  "dependencies": {
+    "@scherff/protocol": "workspace:*",
+    "@scherff/sdk": "workspace:*",
+    "marked": "^18.4.0",
+    "zod": "^4.6.7"
+  },
+  "version": "0.0.0"
+}

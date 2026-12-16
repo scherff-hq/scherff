@@ -1,0 +1,165 @@
+import type { Account, CommandHandlers, Hello, ProviderAccount, SessionInfo } from '@scherff/protocol'
+import type { Action, CoreEvent, IntentResult, Message } from '@scherff/sdk'
+import { createControl, createMachineRegistry, createToolkitSecrets, createTranscripts } from '../../src/index'
+import type { Control, ControlConfig, HubRepo, Transcripts } from '../../src/index'
+import { snap } from '../flow/support'
+import { interactDefaults, interactRig } from '../interact/support'
+import type { InteractRig } from '../interact/support'
+import type { InputRigOptions } from '../input/support'
+import { defaults } from '../input/support'
+import { until } from '../support/helpers'
+import type { StoreEnv } from '../support/stores'
+
+export interface ControlRigOptions extends InputRigOptions {
+  config?: Partial<ControlConfig>
+  hubRepo?: HubRepo
+}
+
+export interface FakeHubRepo extends HubRepo {
+  ensured: number
+}
+
+export function fakeHubRepo(over: { gitAvailable?: boolean } = {}): FakeHubRepo {
+  let readOnly = false
+  let present = false
+  const repo: FakeHubRepo = {
+    gitAvailable: over.gitAvailable ?? true,
+    root: '/hub/git',
+    dir: '/hub/git/memory.git',
+    get readOnly() {
+      return readOnly
+    },
+    ensured: 0,
+    exists: () => present,
+    ensure() {
+      repo.ensured += 1
+      present = true
+      return Promise.resolve()
+    },
+    setReadOnly(on) {
+      readOnly = on
+    },
+    moveAside: () => '/hub/git/moved',
+  }
+  return repo
+}
+
+interface Up {
+  sessions?: SessionInfo[]
+  accounts?: Account[]
+  providerAccounts?: ProviderAccount[]
+  providers?: Hello['providers']
+  installable?: Hello['installable']
+  favorites?: Hello['favorites']
+  handlers?: CommandHandlers
+  memory?: true
+  toolkit?: true
+}
+
+export interface ControlRig extends InteractRig {
+  control: Control
+  transcripts: Transcripts
+  up(machineId: string, over?: Up): Promise<void>
+  act(action: Action): Promise<IntentResult>
+  control_(): Promise<Message[]>
+  notices(): Promise<{ code: string; params?: Record<string, string | number> }[]>
+  dashboards(): Promise<Extract<CoreEvent, { type: 'dashboard.updated' }>[]>
+  down(machineId: string): Promise<void>
+}
+
+export const ACCOUNTS: Account[] = [
+  { id: 'default', isDefault: true, email: 'me@x' },
+  { id: 'ab12cd34', isDefault: false, email: 'work@x' },
+]
+
+const defaultConfig: ControlConfig = { quota: { warnPercent: 80, criticalPercent: 95 }, agent: { path: '/agent' } }
+
+const controlDefaults: CommandHandlers = {
+  launch: () => ({ tag: 'new-tag' }),
+  resume: () => undefined,
+  stop: () => undefined,
+  isHosted: () => ({ hosted: true }),
+  isDetached: () => ({ detached: true }),
+  stopIfDetached: () => ({ stopped: true }),
+  pastSessions: () => ({ sessions: [] }),
+  loginStart: () => ({ started: true, key: 'k1' }),
+  loginCode: () => undefined,
+  loginCancel: () => ({ cancelled: true }),
+  providerLogin: () => undefined,
+  providerLoginCode: () => undefined,
+  accountRemove: () => ({ result: 'removed' }),
+  providerInstall: () => undefined,
+  repoAdd: (a) => ({ favorite: { label: a.label, path: `/repos/${a.label}` } }),
+}
+
+export async function controlRig(env: StoreEnv, options: ControlRigOptions = {}): Promise<ControlRig> {
+  const r = await interactRig(env, options)
+  const transcripts = createTranscripts({ home: env.home, store: r.store, links: r.links, clock: env.clock, log: () => (e) => r.logged.push(e) })
+  const control = createControl({
+    transcripts,
+    hubRepo: options.hubRepo ?? fakeHubRepo(),
+    toolkit: { secrets: createToolkitSecrets(env.home), allowLoopbackHttp: true },
+    store: r.store,
+    records: r.records,
+    directory: r.directory,
+    bus: r.bus,
+    clock: options.clock ?? env.clock,
+    flow: r.flow,
+    links: r.links,
+    user: r.input.user,
+    machines: () => Promise.resolve(r.machines),
+    registry: createMachineRegistry({ store: r.store, clock: options.clock ?? env.clock }),
+    config: { ...defaultConfig, ...options.config },
+    log: () => (e) => r.logged.push(e),
+  })
+  control.attach()
+  const all = { ...r.input.actions, ...r.interactions.actions, ...control.actions } as Record<string, (a: Action) => Promise<IntentResult>>
+  const controlMessages = async (): Promise<Message[]> => {
+    const conversation = (await r.store.conversations.list()).find((c) => c.kind === 'control')
+    return conversation === undefined ? [] : r.store.messages.page(conversation.id, { limit: 200 })
+  }
+  return {
+    ...r,
+    control,
+    transcripts,
+    control_: controlMessages,
+    act: (action) => {
+      const handler = all[action.type]
+      if (handler === undefined) throw new Error(`no handler for ${action.type}`)
+      return handler(action)
+    },
+    notices: async () =>
+      (await controlMessages())
+        .flatMap((m) => m.blocks)
+        .flatMap((b) => (b.type === 'notice' ? [b.params === undefined ? { code: b.code } : { code: b.code, params: b.params }] : [])),
+    dashboards: async () => {
+      const all = await r.store.events.after(0, 100_000)
+      return all.filter((e): e is Extract<CoreEvent, { type: 'dashboard.updated' }> => e.type === 'dashboard.updated')
+    },
+    async up(machineId, over = {}) {
+      const sessions = over.sessions ?? []
+      r.connect(
+        machineId,
+        sessions,
+        {
+          accounts: over.accounts ?? ACCOUNTS,
+          favorites: over.favorites ?? [{ label: 'demo', path: '/w/demo' }],
+          ...(over.providerAccounts === undefined ? {} : { providerAccounts: over.providerAccounts }),
+          ...(over.providers === undefined ? {} : { providers: over.providers }),
+          ...(over.installable === undefined ? {} : { installable: over.installable }),
+          ...(over.memory === undefined ? {} : { memory: over.memory }),
+          ...(over.toolkit === undefined ? {} : { toolkit: over.toolkit }),
+        },
+        { ...defaults, ...controlDefaults, ...interactDefaults, ...over.handlers },
+      )
+      await until(() => sessions.filter((s) => s.connected).every((s) => r.directory.get(`${s.tag}@${machineId}`)?.conversationId !== undefined))
+    },
+    async down(machineId) {
+      r.agents[machineId]?.side.close()
+      await until(() => !r.links.isOnline(machineId))
+      await r.flow.settled()
+    },
+  }
+}
+
+export const live = (tag: string, over: Partial<SessionInfo> = {}): SessionInfo => snap(tag, { sessionId: `sid-${tag}`, ...over })

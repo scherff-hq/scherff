@@ -1,0 +1,17 @@
+{
+  "status": "SUCCESS",
+  "command": {
+    "name": "usage",
+    "data": {
+      "groups": [
+        {
+          "name": "Gemini Models",
+          "description": "Models within this group: Gemini 4 Hydrogen",
+          "buckets": [
+            { "id": "gemini-weekly", "name": "Weekly Limit Remaining", "window": "weekly", "remaining_fraction": 0.00465, "reset_time": "2026-12-14T09:15:41Z" }
+          ]
+        }
+      ]
+    }
+  }
+}
