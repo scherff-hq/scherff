@@ -1,9 +1,9 @@
-const UNSAFE_CHARACTER = /[\p{Cc}\u200B-\u200F\u2028\u2029\u202A-\u202E\u2066-\u2069\uFEFF]/u
+const UNSAFE_TEXT = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]|\s{8}/u
 
 export type TerminalLine = { kind: 'run' | 'typed'; line: string } | { kind: 'empty' }
 
 export function isSingleLine(text: string): boolean {
-  return !UNSAFE_CHARACTER.test(text)
+  return !UNSAFE_TEXT.test(text)
 }
 
 export function terminalLineOf(text: string): TerminalLine | undefined {

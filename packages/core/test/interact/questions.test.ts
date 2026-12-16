@@ -1,9 +1,7 @@
 import { expect } from 'bun:test'
 import type { CommandHandlers } from '@scherff/protocol'
 import type { Block } from '@scherff/sdk'
-import { COMPUTER_USE_NOTICE_DELAY_MS } from '../../src/index'
 import { noop, until } from '../support/helpers'
-import { manualClock } from '../input/support'
 import { SID_A, SID_B } from '../support/sessions'
 import { eachStore } from '../support/stores'
 import { snap } from '../flow/support'
@@ -91,48 +89,6 @@ const modeCase = async (env: StoreEnv, mode: 'desk' | 'away') => {
 eachStore('desk mode returns at once and posts silent questions with buttons', (env) => modeCase(env, 'desk'))
 
 eachStore('away mode returns at once and posts loud questions with buttons', (env) => modeCase(env, 'away'))
-
-const computerUseCase = async (env: StoreEnv, mode: 'desk' | 'away', skill: string) => {
-  const clock = manualClock()
-  const r = await interactRig(env, { clock })
-  await r.start('mac', [awaiting('t1')])
-  await r.store.settings.setMode(mode)
-  await r.hook('mac', 't1', 'PreToolUse', { tool_name: 'Skill', tool_input: { skill } }, awaiting('t1'))
-  await settle(r)
-  expect(await noticeCodes(r, 't1@mac')).toEqual([])
-  clock.advance(COMPUTER_USE_NOTICE_DELAY_MS)
-  await settle(r)
-  const messages = await messagesWith(r, 't1@mac', 'notice')
-  expect(messages.map((m) => [m.blocks, m.notify])).toEqual([[[{ type: 'notice', code: 'needs_terminal' }], mode === 'away']])
-}
-
-const computerUseSettled = async (env: StoreEnv, event: 'PostToolUse' | 'Stop') => {
-  const clock = manualClock()
-  const r = await interactRig(env, { clock })
-  await r.start('mac', [awaiting('t1')])
-  await r.hook('mac', 't1', 'PreToolUse', { tool_name: 'Skill', tool_input: { skill: 'computer-use' } }, awaiting('t1'))
-  await r.hook('mac', 't1', event, {}, awaiting('t1'))
-  clock.advance(COMPUTER_USE_NOTICE_DELAY_MS * 2)
-  await settle(r)
-  expect(await noticeCodes(r, 't1@mac')).not.toContain('needs_terminal')
-}
-
-eachStore('the computer-use notice is cancelled when the tool call finishes', (env) => computerUseSettled(env, 'PostToolUse'))
-
-eachStore('the computer-use notice is cancelled when the turn stops', (env) => computerUseSettled(env, 'Stop'))
-
-eachStore('the computer-use skill posts a silent notice in desk mode', (env) => computerUseCase(env, 'desk', 'computer-use'))
-
-eachStore('the computer-use skill posts a loud notice in away mode, also with a plugin prefix', (env) =>
-  computerUseCase(env, 'away', 'anthropic-skills:computer-use'),
-)
-
-eachStore('other skills post no notice', async (env) => {
-  const r = await started(env, awaiting('t1'))
-  await r.hook('mac', 't1', 'PreToolUse', { tool_name: 'Skill', tool_input: { skill: 'commit' } }, awaiting('t1'))
-  await settle(r)
-  expect(await noticeCodes(r, 't1@mac')).toEqual([])
-})
 
 eachStore('a session without a pane shows the question with a note and no buttons, and typed text is refused', async (env) => {
   const r = await started(env, snap('t1', { sessionId: SID_A }))

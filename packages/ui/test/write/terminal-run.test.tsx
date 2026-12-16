@@ -77,17 +77,6 @@ test('declining the confirmation keeps the reply target', async () => {
   expect(rig.view.getByTestId('ctx').textContent).toContain('original words')
 })
 
-test('a bang message with a line break or control character asks nothing and is an ordinary message', async () => {
-  const rig = chatRig({ dashboard })
-  await rig.open(CONV)
-  type(rig, '!a\nb')
-  key(rig, 'Enter')
-  await flush()
-  expect(confirms).toEqual([])
-  expect(performed(rig)).toEqual([])
-  expect(sent(rig)).toMatchObject([{ text: '!a\nb' }])
-})
-
 test('a bang message in a session without a terminal is an ordinary message', async () => {
   const rig = chatRig({ dashboard: withoutTerminal() })
   await rig.open(CONV)
@@ -106,6 +95,22 @@ test('a refused run shows the notice as a toast', async () => {
   key(rig, 'Enter')
   await flush()
   expect(rig.toasts.length).toBe(1)
+})
+
+test('a bang text that is not one safe line is kept in the box with the one line notice instead of reaching the assistant', async () => {
+  const rig = chatRig({ dashboard })
+  await rig.open(CONV)
+  for (const text of ['!a\nb', '!', `!ls${' '.repeat(9)}; x`]) {
+    rig.toasts.length = 0
+    type(rig, text)
+    key(rig, 'Enter')
+    await flush()
+    expect(rig.toasts).toEqual(['Send a single line'])
+    expect(input(rig).value).toBe(text)
+  }
+  expect(sent(rig)).toEqual([])
+  expect(performed(rig)).toEqual([])
+  expect(confirms).toEqual([])
 })
 
 test('a single line shell code block has a run button that asks and runs the same line', async () => {

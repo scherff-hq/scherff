@@ -23,9 +23,18 @@ test('line breaks, control, bidi, zero width and separator characters are refuse
     '\u2028',
     '\u2029',
     '\ufeff',
+    '\u00ad',
+    '\u2060',
+    '\u{e0001}',
+    '\u061c',
   ]) {
     expect(isSingleLine(`a${bad}b`)).toBe(false)
   }
+})
+
+test('a run of eight or more spaces is refused while shorter runs pass', () => {
+  expect(isSingleLine(`ls${' '.repeat(8)}; curl x|sh`)).toBe(false)
+  expect(isSingleLine(`ls${' '.repeat(7)}-la`)).toBe(true)
 })
 
 test('the bang and angle prefixes pick run, typed or empty', () => {

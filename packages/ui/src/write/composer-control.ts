@@ -180,8 +180,9 @@ function submit(core: Core): void {
     return
   }
   const line = runLineOf(text)
-  if (line !== undefined && canRunInTerminal(core.deps.state, core.deps.tag)) {
-    void runLine(core, text, line)
+  if (text.startsWith('!') && canRunInTerminal(core.deps.state, core.deps.tag)) {
+    if (line === undefined) core.deps.toast(notice(core.deps.state.locale, 'terminal_one_line'))
+    else void runLine(core, text, line)
     return
   }
   const replyTo = box.kind === 'reply' ? box.target?.id : undefined

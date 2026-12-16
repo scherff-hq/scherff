@@ -26,8 +26,6 @@ const RESULT_NOTES: Record<string, NoticeCode> = {
   'no-pane': 'ask_no_pane',
 }
 
-const SETTLING_HOOKS: ReadonlySet<string> = new Set(['PostToolUse', 'Stop'])
-
 const SCREEN_RESULTS: ReadonlySet<string> = new Set(['stuck', 'missing', 'moved'])
 
 const isAsk = (hook: HookEvent): boolean => hook.hook_event_name === 'PreToolUse' && hook.tool_name === 'AskUserQuestion'
@@ -35,7 +33,7 @@ const isAsk = (hook: HookEvent): boolean => hook.hook_event_name === 'PreToolUse
 const isOfflineError = (e: unknown): boolean => e instanceof Error && e.message.endsWith('offline')
 
 export class Questions {
-  private readonly pendingNotices = new Map<string, unknown>()
+  private readonly pendingNotices = new Map<string, { handle: unknown; toolUseId: unknown }>()
 
   constructor(
     private readonly deps: InteractDeps,
@@ -44,8 +42,8 @@ export class Questions {
 
   async onAskHook(s: HubSession, hook: HookEvent): Promise<Record<string, unknown> | undefined> {
     if (isSubagentEvent(hook)) return undefined
-    if (SETTLING_HOOKS.has(hook.hook_event_name)) this.cancelNotice(s.key)
-    if (asksForComputerUse(hook)) this.scheduleNotice(s)
+    if (this.settlesNotice(s.key, hook)) this.cancelNotice(s.key)
+    if (asksForComputerUse(hook)) this.scheduleNotice(s, hook.tool_use_id)
     if (!isAsk(hook)) {
       if (CLOSING_HOOKS.has(hook.hook_event_name) && this.interactions.has(s.key)) await this.deps.serial(s.key, () => this.closeAll(s, 'answered_in_terminal'))
       return undefined
@@ -55,26 +53,30 @@ export class Questions {
     return {}
   }
 
+  private settlesNotice(key: string, hook: HookEvent): boolean {
+    if (hook.hook_event_name === 'Stop') return true
+    return hook.hook_event_name === 'PostToolUse' && hook.tool_name === 'Skill' && hook.tool_use_id === this.pendingNotices.get(key)?.toolUseId
+  }
+
   private cancelNotice(key: string): void {
-    const handle = this.pendingNotices.get(key)
-    if (handle === undefined) return
-    this.deps.clock.clearTimeout(handle)
+    const pending = this.pendingNotices.get(key)
+    if (pending === undefined) return
+    this.deps.clock.clearTimeout(pending.handle)
     this.pendingNotices.delete(key)
   }
 
-  private scheduleNotice(s: HubSession): void {
+  private scheduleNotice(s: HubSession, toolUseId: unknown): void {
     this.cancelNotice(s.key)
-    this.pendingNotices.set(
-      s.key,
-      this.deps.clock.setTimeout(() => {
-        this.pendingNotices.delete(s.key)
-        void this.deps.serial(s.key, () => this.needsTerminal(s))
-      }, COMPUTER_USE_NOTICE_DELAY_MS),
-    )
+    const handle = this.deps.clock.setTimeout(() => {
+      this.pendingNotices.delete(s.key)
+      void this.deps.serial(s.key, () => this.needsTerminal(s))
+    }, COMPUTER_USE_NOTICE_DELAY_MS)
+    this.pendingNotices.set(s.key, { handle, toolUseId })
   }
 
   private async needsTerminal(s: HubSession): Promise<void> {
-    if (s.conversationId === undefined || this.deps.directory.isStale(s)) return
+    const live = this.deps.directory.get(s.key)
+    if (s.conversationId === undefined || live?.connected !== true || live.status === 'ended' || this.deps.directory.isStale(s)) return
     await noticeIn(this.deps, s.conversationId, 'needs_terminal', [], await isLoud(this.deps))
   }
 

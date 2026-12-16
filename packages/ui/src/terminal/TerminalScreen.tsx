@@ -43,4 +43,4 @@ export function TerminalScreen({ onSlot, onResize }: { onSlot: (slot: ScreenSlot
   )
 }
 
-const boxStyle: React.CSSProperties = { flex: 1, minHeight: 0, overflow: 'auto', padding: 8, boxSizing: 'border-box' }
+const boxStyle: React.CSSProperties = { flex: 1, minHeight: 0, overflow: 'auto', scrollbarGutter: 'stable', padding: 8, boxSizing: 'border-box' }
