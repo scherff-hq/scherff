@@ -16,7 +16,7 @@ export function createTerminalControl(): TerminalControl {
   return {
     current: () => current,
     open: (conversationId) => {
-      if (current === undefined) change(conversationId)
+      change(conversationId)
     },
     close: () => {
       change(undefined)
