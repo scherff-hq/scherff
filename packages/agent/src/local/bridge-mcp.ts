@@ -1,11 +1,11 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js'
-import { FILE_OFFER_MAX_BYTES } from '@scherff/protocol'
 import { z } from 'zod'
 import { scherffHome } from '../config/home'
 import { nonEmpty } from '../util/text'
 import { alarmTool, callAlarmTool } from './alarm-tool'
+import { callSendFileTool, sendFileTool } from './send-file-tool'
 import { callJobTool, isJobTool, jobTools } from './job-tool'
 import { BridgeCore, parseSessionName, type WebSocketLike } from './bridge-core'
 import { localEndpoint } from './endpoint'
@@ -26,23 +26,7 @@ export const handoffTool = {
   },
 }
 
-export const bridgeTools = [
-  {
-    name: 'send_file',
-    description: `Send an image or file from this machine to the user (up to ${String(FILE_OFFER_MAX_BYTES / (1024 * 1024))} MB).`,
-    inputSchema: {
-      type: 'object',
-      properties: {
-        path: { type: 'string', description: 'Absolute path of the file to send' },
-        caption: { type: 'string', description: 'Optional short caption' },
-      },
-      required: ['path'],
-    },
-  },
-  handoffTool,
-  alarmTool,
-  ...jobTools,
-]
+export const bridgeTools = [sendFileTool, handoffTool, alarmTool, ...jobTools]
 
 export interface ToolResult {
   content: { type: 'text'; text: string }[]
@@ -52,7 +36,6 @@ export interface ToolResult {
 const text = (value: string): ToolResult => ({ content: [{ type: 'text', text: value }] })
 const failure = (value: string): ToolResult => ({ content: [{ type: 'text', text: value }], isError: true })
 
-const sendFileArgs = z.object({ path: z.string().min(1), caption: z.string().optional() })
 const handoffArgs = z.object({ note_path: z.string().min(1) })
 
 export async function runHandoffTool(args: unknown, run: (notePath: string) => Promise<HandoffResult>): Promise<ToolResult> {
@@ -66,11 +49,8 @@ export async function callBridgeTool(core: BridgeCore, name: string, args: unkno
   if (name === 'handoff') return runHandoffTool(args, (notePath) => core.handoff(notePath))
   if (name === 'alarm') return callAlarmTool((op) => core.alarm(op), args)
   if (isJobTool(name)) return callJobTool((op) => core.job(op), name, args)
-  if (name !== 'send_file') return failure(`unknown tool ${name}`)
-  const a = sendFileArgs.safeParse(args ?? {})
-  if (!a.success) return failure('path is required')
-  const r = await core.sendFile(a.data.path, a.data.caption)
-  return r.ok ? text('sent') : failure(`not sent: ${r.error ?? 'internal'}`)
+  if (name === 'send_file') return callSendFileTool((path, caption) => core.sendFile(path, caption), args)
+  return failure(`unknown tool ${name}`)
 }
 
 function readBranch(cwd: string): string | undefined {

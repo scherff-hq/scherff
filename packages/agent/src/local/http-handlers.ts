@@ -92,3 +92,16 @@ export async function handleJob(req: Request, events: LocalApiEvents): Promise<R
     return Response.json({ ok: false, error: { code: 'internal' } })
   }
 }
+
+const sendFileRequestBodySchema = z.object({ tag: z.string().min(1), path: z.string().min(1), caption: z.string().optional() }).strict()
+
+export async function handleSendFile(req: Request, events: LocalApiEvents): Promise<Response> {
+  const parsed = sendFileRequestBodySchema.safeParse(await readJson(req))
+  if (!parsed.success) return new Response('bad request', { status: 400 })
+  if (!events.onSendFile) return Response.json({ ok: false, error: 'not_implemented' })
+  try {
+    return Response.json(await events.onSendFile(parsed.data.tag, parsed.data.path, parsed.data.caption))
+  } catch {
+    return Response.json({ ok: false, error: 'internal' })
+  }
+}

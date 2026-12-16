@@ -15,7 +15,7 @@ import {
 import type { SessionTable } from '../sessions/session-table'
 import type { FileResult, HandoffResult } from './results'
 import { BridgeSockets, type SocketData } from './bridge-sockets'
-import { handleAlarm, handleHandoff, handleJob, handleHook, handleSync, handleTrust } from './http-handlers'
+import { handleAlarm, handleHandoff, handleJob, handleHook, handleSendFile, handleSync, handleTrust } from './http-handlers'
 
 export interface SessionListing {
   tag: string
@@ -109,6 +109,7 @@ export async function startLocalApi(opts: LocalApiOptions): Promise<LocalApi> {
       if (url.pathname === '/sync') return longRequest(srv, req, () => handleSync(req, events))
       if (url.pathname === '/handoff') return longRequest(srv, req, () => handleHandoff(req, events))
       if (url.pathname === '/alarm') return longRequest(srv, req, () => handleAlarm(req, events))
+      if (url.pathname === '/send_file') return longRequest(srv, req, () => handleSendFile(req, events))
       if (url.pathname === '/job') return longRequest(srv, req, () => handleJob(req, events))
       return new Response('not found', { status: 404 })
     },

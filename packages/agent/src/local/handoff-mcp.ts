@@ -6,10 +6,11 @@ import { z } from 'zod'
 import { alarmOutcomeSchema, jobOutcomeSchema } from '@scherff/protocol'
 import type { AlarmOp, AlarmOutcome, JobOp, JobOutcome } from '@scherff/protocol'
 import { alarmTool, callAlarmTool } from './alarm-tool'
+import { callSendFileTool, sendFileTool } from './send-file-tool'
 import { callJobTool, isJobTool, jobTools } from './job-tool'
 import type { ToolResult } from './bridge-mcp'
 import { localEndpoint } from './endpoint'
-import type { HandoffResult } from './results'
+import type { FileResult, HandoffResult } from './results'
 
 export interface HandoffBody {
   tag: string
@@ -28,8 +29,8 @@ export const noteHandoffTool = {
   },
 }
 
-export function handoffTools(tag: string | undefined): (typeof noteHandoffTool | typeof alarmTool | (typeof jobTools)[number])[] {
-  return tag ? [noteHandoffTool, alarmTool, ...jobTools] : []
+export function handoffTools(tag: string | undefined): (typeof noteHandoffTool | typeof sendFileTool | typeof alarmTool | (typeof jobTools)[number])[] {
+  return tag ? [noteHandoffTool, sendFileTool, alarmTool, ...jobTools] : []
 }
 
 const noteArgs = z.object({ note: z.string().min(1) })
@@ -51,6 +52,19 @@ export async function postJobOp(socketPath: string, tag: string | undefined, op:
     return jobOutcomeSchema.parse(await r.json())
   } catch {
     return { ok: false, error: { code: 'internal' } }
+  }
+}
+
+export async function postSendFile(socketPath: string, tag: string, path: string, caption?: string): Promise<FileResult> {
+  try {
+    const r = await fetch('http://localhost/send_file', {
+      method: 'POST',
+      body: JSON.stringify({ tag, path, ...(caption ? { caption } : {}) }),
+      unix: socketPath,
+    })
+    return (await r.json()) as FileResult
+  } catch {
+    return { ok: false, error: 'internal' }
   }
 }
 
@@ -79,6 +93,8 @@ export async function runHandoffMcp(env: Record<string, string | undefined>): Pr
   mcp.server.setRequestHandler(CallToolRequestSchema, async (req) => {
     if (tag && req.params.name === noteHandoffTool.name) return { ...(await callHandoff(post, tag, req.params.arguments)) }
     if (tag && req.params.name === alarmTool.name) return { ...(await callAlarmTool(postAlarm, req.params.arguments)) }
+    if (tag && req.params.name === sendFileTool.name)
+      return { ...(await callSendFileTool((path, caption) => postSendFile(socketPath, tag, path, caption), req.params.arguments)) }
     if (tag && isJobTool(req.params.name)) return { ...(await callJobTool(postJob, req.params.name, req.params.arguments)) }
     return { content: [{ type: 'text' as const, text: `unknown tool ${req.params.name}` }], isError: true }
   })
