@@ -1,4 +1,4 @@
-import { decodeEntities, isSafeHref, lexMarkdown } from '@scherff/client'
+import { codeRunLine, decodeEntities, isSafeHref, lexMarkdown } from '@scherff/client'
 import type { MarkdownToken, MarkdownTokens } from '@scherff/client'
 import { useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
@@ -6,6 +6,7 @@ import { StyleSheet, Text, View } from 'react-native'
 import { useHost } from '../host'
 import { tokens as theme } from '../theme/tokens'
 import { useBubble } from './bubble-context'
+import { CodeRun, RUN_INSET, useCodeRun } from './CodeRun'
 import { Pre, Table } from './Scrolling'
 import { headingSize, LINE_RATIO, place, tokenEdges } from './spacing'
 import { MONO, text } from './text-styles'
@@ -172,6 +173,18 @@ function Paragraph({ tokens }: { tokens: MarkdownToken[] }) {
   )
 }
 
+function Code({ code }: { code: MarkdownTokens.Code }) {
+  const press = useCodeRun(codeRunLine(code.lang, code.text))
+  return (
+    <View>
+      <Pre accent inset={press === undefined ? 0 : RUN_INSET}>
+        {code.text}
+      </Pre>
+      {press === undefined ? null : <CodeRun press={press} />}
+    </View>
+  )
+}
+
 function block(token: MarkdownToken, key: number): ReactNode {
   switch (token.type) {
     case 'paragraph':
@@ -186,11 +199,7 @@ function block(token: MarkdownToken, key: number): ReactNode {
     case 'list':
       return <List key={key} list={token as MarkdownTokens.List} />
     case 'code':
-      return (
-        <Pre accent key={key}>
-          {(token as MarkdownTokens.Code).text}
-        </Pre>
-      )
+      return <Code key={key} code={token as MarkdownTokens.Code} />
     case 'table':
       return <Grid key={token.raw} table={token as MarkdownTokens.Table} />
     case 'hr':

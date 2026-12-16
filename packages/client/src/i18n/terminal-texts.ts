@@ -11,6 +11,9 @@ export const TERMINAL_KEYS = [
   'term.key_right',
   'term.key_enter',
   'term.key_ctrlc',
+  'terminal.run',
+  'terminal.run_confirm',
+  'terminal.run_action',
 ] as const
 
 type TerminalKey = (typeof TERMINAL_KEYS)[number]
@@ -28,6 +31,9 @@ export const terminalEn: Record<TerminalKey, string> = {
   'term.key_right': '→',
   'term.key_enter': 'Enter',
   'term.key_ctrlc': 'Ctrl-C',
+  'terminal.run': 'Run in the terminal',
+  'terminal.run_confirm': 'Run in the terminal?\n{line}',
+  'terminal.run_action': 'Run',
 }
 
 export const terminalTr: Record<TerminalKey, string> = {
@@ -43,4 +49,7 @@ export const terminalTr: Record<TerminalKey, string> = {
   'term.key_right': '→',
   'term.key_enter': 'Enter',
   'term.key_ctrlc': 'Ctrl-C',
+  'terminal.run': 'Terminalde çalıştır',
+  'terminal.run_confirm': 'Terminalde çalıştırılsın mı?\n{line}',
+  'terminal.run_action': 'Çalıştır',
 }

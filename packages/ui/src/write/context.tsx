@@ -1,5 +1,7 @@
-import { createContext, useContext, useEffect, useMemo, useSyncExternalStore } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
+import { perform, runAction, ui } from '@scherff/client'
+import { AskProvider, useConfirm } from '../list/Ask'
 import { useSession } from '../session'
 import { createComposerControl } from './composer-control'
 import type { ComposerControl, ComposerSnapshot } from './composer-control'
@@ -9,16 +11,23 @@ import type { UploadControl, UploadSnapshot } from './upload-control'
 interface Write {
   composer: ComposerControl
   upload: UploadControl
+  run: (line: string) => Promise<boolean>
 }
 
 const WriteContext = createContext<Write | undefined>(undefined)
 
-export function WriteProvider({ tag, children }: { tag: string; children: ReactNode }): React.JSX.Element {
+function Provided({ tag, children }: { tag: string; children: ReactNode }): React.JSX.Element {
   const { state, api, toast, storage, outbox } = useSession()
+  const confirm = useConfirm()
+  const run = useCallback(
+    async (line: string): Promise<boolean> =>
+      (await confirm(ui('terminal.run_confirm', { line }), ui('terminal.run_action'))) && (await perform({ api, state, toast }, runAction(tag, line))),
+    [confirm, api, state, toast, tag],
+  )
   const write = useMemo<Write>(() => {
-    const composer = createComposerControl({ state, api, toast, storage, outbox, tag })
-    return { composer, upload: createUploadControl({ api, toast, state, tag, composer }) }
-  }, [state, api, toast, storage, outbox, tag])
+    const composer = createComposerControl({ state, api, toast, storage, outbox, tag, run })
+    return { composer, upload: createUploadControl({ api, toast, state, tag, composer }), run }
+  }, [state, api, toast, storage, outbox, tag, run])
   useEffect(
     () => () => {
       write.upload.dispose()
@@ -27,6 +36,14 @@ export function WriteProvider({ tag, children }: { tag: string; children: ReactN
     [write],
   )
   return <WriteContext.Provider value={write}>{children}</WriteContext.Provider>
+}
+
+export function WriteProvider({ tag, children }: { tag: string; children: ReactNode }): React.JSX.Element {
+  return (
+    <AskProvider>
+      <Provided tag={tag}>{children}</Provided>
+    </AskProvider>
+  )
 }
 
 function useWrite(): Write {
@@ -41,6 +58,10 @@ export function useComposerControl(): ComposerControl {
 
 export function useUploadControl(): UploadControl {
   return useWrite().upload
+}
+
+export function useRunLine(): (line: string) => Promise<boolean> {
+  return useWrite().run
 }
 
 export function useComposer(): ComposerSnapshot {

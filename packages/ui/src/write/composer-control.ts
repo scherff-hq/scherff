@@ -1,4 +1,17 @@
-import { ApiFailure, commandAction, commandInsert, commandsFor, draftOf, editableText, notice, perform, saveDraft, ui } from '@scherff/client'
+import {
+  ApiFailure,
+  canRunInTerminal,
+  commandAction,
+  commandInsert,
+  commandsFor,
+  draftOf,
+  editableText,
+  notice,
+  perform,
+  runLineOf,
+  saveDraft,
+  ui,
+} from '@scherff/client'
 import type { Command } from '@scherff/client'
 import type { Message } from '@scherff/sdk/browser'
 import type { Session } from '../session'
@@ -37,7 +50,7 @@ export interface ComposerControl {
 
 const SLASH_WORD = /^\/\S*$/
 
-type Deps = Pick<Session, 'state' | 'api' | 'toast' | 'storage' | 'outbox'> & { tag: string }
+type Deps = Pick<Session, 'state' | 'api' | 'toast' | 'storage' | 'outbox'> & { tag: string; run: (line: string) => Promise<boolean> }
 
 interface Box {
   text: string
@@ -141,12 +154,31 @@ function begin(core: Core, kind: 'reply' | 'edit', message: Message): void {
   core.focuser?.()
 }
 
+async function runLine(core: Core, text: string, line: string): Promise<void> {
+  const { box } = core
+  save(core, '')
+  reset(core)
+  box.text = ''
+  box.menuOpen = false
+  emit(core)
+  if (await core.deps.run(line)) return
+  if (!core.alive || box.text !== '' || box.kind === 'edit') return
+  box.text = text
+  save(core, text)
+  emit(core)
+}
+
 function submit(core: Core): void {
   const { box } = core
   const text = box.text.trim()
   if (text === '' || box.busy) return
   if (box.kind === 'edit') {
     void deliverEdit(core, text)
+    return
+  }
+  const line = runLineOf(text)
+  if (line !== undefined && canRunInTerminal(core.deps.state, core.deps.tag)) {
+    void runLine(core, text, line)
     return
   }
   const replyTo = box.kind === 'reply' ? box.target?.id : undefined

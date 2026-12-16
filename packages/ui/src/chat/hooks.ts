@@ -7,6 +7,7 @@ export interface ChatHooks {
   edit: (message: Message) => void
   openImage: (message: Message, block: Extract<Block, { type: 'file' }>, from?: Box) => void
   jump: (id: string) => void
+  run: ((line: string) => void) | undefined
   flashed: string | undefined
 }
 
@@ -15,6 +16,7 @@ export const noHooks: ChatHooks = {
   edit: () => undefined,
   openImage: () => undefined,
   jump: () => undefined,
+  run: undefined,
   flashed: undefined,
 }
 

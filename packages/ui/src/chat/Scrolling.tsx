@@ -14,11 +14,11 @@ function Sideways({ children, style }: { children: ReactNode; style?: StyleProp<
   )
 }
 
-export function Pre({ children, accent = false }: { children: string; accent?: boolean }) {
+export function Pre({ children, accent = false, inset = 0 }: { children: string; accent?: boolean; inset?: number }) {
   const { own } = useBubble()
   const bar = accent ? { borderLeftWidth: 3, borderLeftColor: own ? tokens.color.quoteBarOut : tokens.color.accentL } : null
   return (
-    <View style={[styles.pre, bar]}>
+    <View style={[styles.pre, bar, inset === 0 ? null : { paddingRight: inset }]}>
       <Sideways>
         <Text selectable style={[text.mono, own && { color: tokens.color.onSel }]}>
           {children}
