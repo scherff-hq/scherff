@@ -106,7 +106,10 @@ function useTerminalSession(sessionId: string, onExit: (() => void) | undefined)
   const refit = useCallback(() => {
     session.current?.refit()
   }, [])
-  return { phase, viewOnly, onSlot, press, refit }
+  const focus = useCallback(() => {
+    session.current?.focus()
+  }, [])
+  return { phase, viewOnly, onSlot, press, refit, focus }
 }
 
 function HeadButton({ testID, label, name, onPress }: { testID: string; label: string; name: IconName; onPress: () => void }): React.JSX.Element {
@@ -188,7 +191,11 @@ function KeyBar({ press }: { press: (key: TerminalKey) => void }): React.JSX.Ele
 export function TerminalView({ sessionId, onExit, chrome }: TerminalViewProps): React.JSX.Element {
   useAppState((current) => current.locale)
   const title = useAppState((current) => current.conversations.get(sessionId)?.title ?? '')
-  const { phase, viewOnly, onSlot, press, refit } = useTerminalSession(sessionId, onExit)
+  const { phase, viewOnly, onSlot, press, refit, focus } = useTerminalSession(sessionId, onExit)
+  const expanded = chrome?.expanded
+  useEffect(() => {
+    focus()
+  }, [expanded, focus])
   const safe = useSafeInsets()
   useBack(onExit !== undefined, () => {
     onExit?.()

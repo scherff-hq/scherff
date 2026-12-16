@@ -3,11 +3,19 @@ import type { Screen, ScreenFactory } from './screen'
 const FONT = 'ui-monospace, SFMono-Regular, Menlo, monospace'
 const FONT_SIZE = 14
 const FONT_MIN = 9
+const FONT_MAX = 24
 const SCROLLBACK = 5000
 const LINE_HEIGHT = 1.2
 const PADDING = 16
 const MIN_COLS = 24
 const MIN_ROWS = 6
+
+export function fitFont(width: number, height: number | undefined, box: { width: number; height: number }, size: { cols: number; rows: number }): number {
+  const byWidth = Math.floor((FONT_SIZE * (width - PADDING)) / (box.width * size.cols))
+  if (byWidth <= FONT_SIZE) return Math.max(FONT_MIN, byWidth)
+  const byHeight = height === undefined ? FONT_SIZE : Math.floor((FONT_SIZE * (height - PADDING)) / (box.height * size.rows))
+  return Math.max(FONT_SIZE, Math.min(FONT_MAX, byWidth, byHeight))
+}
 
 function charBox(host: HTMLElement, fontSize: number): { width: number; height: number } | undefined {
   const probe = host.ownerDocument.createElement('canvas').getContext('2d')
@@ -39,13 +47,11 @@ export function xtermScreen(host: HTMLElement): ScreenFactory {
       resize: (cols, rows) => {
         term.resize(cols, rows)
       },
-      fit: (width) => {
+      fit: (width, height) => {
         const box = charBox(host, FONT_SIZE)
         if (box === undefined) return
-        const wide = box.width * term.cols
-        if (wide === 0) return
-        const room = width - PADDING
-        const fontSize = Math.max(FONT_MIN, Math.min(FONT_SIZE, Math.floor((FONT_SIZE * room) / wide)))
+        if (box.width * term.cols === 0) return
+        const fontSize = fitFont(width, height, box, term)
         if (term.options.fontSize !== fontSize) term.options.fontSize = fontSize
       },
       reflow: (width, height) => {

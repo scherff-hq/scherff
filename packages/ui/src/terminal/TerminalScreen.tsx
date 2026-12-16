@@ -25,11 +25,14 @@ export function TerminalScreen({ onSlot, onResize }: { onSlot: (slot: ScreenSlot
   useEffect(() => {
     const target = box.current
     if (target === null || typeof ResizeObserver === 'undefined') return undefined
+    let frame = 0
     const watcher = new ResizeObserver(() => {
-      onResize()
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(onResize)
     })
     watcher.observe(target)
     return () => {
+      cancelAnimationFrame(frame)
       watcher.disconnect()
     }
   }, [onResize])

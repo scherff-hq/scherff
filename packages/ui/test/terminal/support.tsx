@@ -23,6 +23,7 @@ export interface FakeScreen extends Screen {
   resets: number
   resizes: [number, number][]
   fits: number[]
+  fitted: [number, number | undefined][]
   reflows: [number, number][]
   frozen: boolean
   disposed: boolean
@@ -39,6 +40,7 @@ export function fakeScreen(size: { cols: number; rows: number }): FakeScreen {
     resets: 0,
     resizes: [],
     fits: [],
+    fitted: [],
     reflows: [],
     frozen: false,
     disposed: false,
@@ -52,7 +54,10 @@ export function fakeScreen(size: { cols: number; rows: number }): FakeScreen {
       screen.resets += 1
     },
     resize: (cols, rows) => screen.resizes.push([cols, rows]),
-    fit: (width) => screen.fits.push(width),
+    fit: (width, height) => {
+      screen.fits.push(width)
+      screen.fitted.push([width, height])
+    },
     reflow: (width, height) => screen.reflows.push([width, height]),
     onData: (next) => {
       listener = next

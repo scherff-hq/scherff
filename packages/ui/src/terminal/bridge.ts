@@ -5,7 +5,7 @@ export type ToPage =
   | { type: 'write'; data: string }
   | { type: 'reset' }
   | { type: 'resize'; cols: number; rows: number }
-  | { type: 'fit'; width: number }
+  | { type: 'fit'; width: number; height?: number }
   | { type: 'reflow'; width: number; height: number }
   | { type: 'focus' }
   | { type: 'scrollEnd' }
@@ -55,7 +55,7 @@ export function pagePort(post: (message: FromPage) => void, factory: ScreenFacto
     if (message.type === 'write') target.write(message.data, announce)
     else if (message.type === 'reset') target.reset()
     else if (message.type === 'resize') target.resize(message.cols, message.rows)
-    else if (message.type === 'fit') target.fit(message.width)
+    else if (message.type === 'fit') target.fit(message.width, message.height)
     else if (message.type === 'reflow') target.reflow(message.width, message.height)
     else if (message.type === 'focus') target.focus()
     else if (message.type === 'exit') target.freeze()
@@ -111,8 +111,8 @@ export async function proxyScreen(link: ProxyLink, size: ScreenSize): Promise<Sc
     resize: (cols, rows) => {
       link.post({ type: 'resize', cols, rows })
     },
-    fit: (width) => {
-      link.post({ type: 'fit', width })
+    fit: (width, height) => {
+      link.post({ type: 'fit', width, ...(height === undefined ? {} : { height }) })
     },
     reflow: (width, height) => {
       link.post({ type: 'reflow', width, height })

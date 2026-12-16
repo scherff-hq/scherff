@@ -38,6 +38,7 @@ export interface Session {
   event(event: TermEvent): void
   press(key: TerminalKey): void
   refit(): void
+  focus(): void
   close(): void
 }
 
@@ -83,8 +84,16 @@ class StreamSession implements Session {
     screen.focus()
   }
 
+  focus(): void {
+    if (this.isLive() && !this.readOnly) this.screen?.focus()
+  }
+
   refit(): void {
-    if (this.screen !== undefined && this.readOnly) this.screen.reflow(this.view.slot.width(), this.view.slot.height())
+    const screen = this.screen
+    if (screen === undefined) return
+    const { slot } = this.view
+    if (this.readOnly) screen.reflow(slot.width(), slot.height())
+    else screen.fit(slot.width(), slot.height())
   }
 
   close(): void {
@@ -147,7 +156,7 @@ class StreamSession implements Session {
       this.drop()
       screen.reset()
       screen.resize(event.view.cols, event.view.rows)
-      screen.fit(this.view.slot.width())
+      screen.fit(this.view.slot.width(), this.view.slot.height())
       paint(screen, event.view)
       this.view.slot.scrollEnd()
     } else this.finish('ended')
@@ -226,7 +235,7 @@ class StreamSession implements Session {
     screen.onData((typed) => {
       if (this.isLive()) this.batcher?.push(typed)
     })
-    screen.fit(this.view.slot.width())
+    screen.fit(this.view.slot.width(), this.view.slot.height())
   }
 }
 

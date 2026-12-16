@@ -7,7 +7,7 @@ export interface Screen {
   write(data: string, done?: () => void): void
   reset(): void
   resize(cols: number, rows: number): void
-  fit(width: number): void
+  fit(width: number, height?: number): void
   reflow(width: number, height: number): void
   onData(listener: (data: string) => void): void
   applicationCursor(): boolean
