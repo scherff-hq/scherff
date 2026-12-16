@@ -143,6 +143,74 @@ describe('background agents', () => {
     expect(readSubagents(f.transcript, limits, 0).runningCount).toBe(1)
   })
 
+  const queued = (id: string) =>
+    `${JSON.stringify({ type: 'attachment', attachment: { type: 'queued_command', prompt: `<task-notification>\n<task-id>${id}</task-id>\n<tool-use-id>toolu_x</tool-use-id>\n<status>completed</status>\n</task-notification>` } })}\n`
+  const handBack = (id: string) =>
+    `${JSON.stringify({ type: 'user', message: { role: 'user', content: `Another Claude session sent a message:\n<agent-message from="${id}">\n[Subagent hand-back] report\n</agent-message>` } })}\n`
+  const resumed = (id: string) =>
+    `${JSON.stringify({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: `toolu_send_${id}`, content: [{ type: 'text', text: JSON.stringify({ success: true, resumedAgentId: id }) }] }] }, toolUseResult: { success: true, resumedAgentId: id } })}\n`
+  const turnEnd = (pending?: number) =>
+    `${JSON.stringify({ type: 'system', subtype: 'turn_duration', durationMs: 1, ...(pending === undefined ? {} : { pendingBackgroundAgentCount: pending }) })}\n`
+  const blob = (body: string) => `${JSON.stringify({ type: 'api-request-blob', body })}\n`
+  const background = (f: ReturnType<typeof fixture>, id: string) => {
+    f.add(id, meta({ toolUseId: `toolu_${id}`, requestShape: 'background' }), assistant('Edit'), 2000)
+  }
+
+  test('finishes on a notification written only as a queued command', () => {
+    const f = fixture()
+    background(f, 'bg3')
+    writeFileSync(f.transcript, `${launched('toolu_bg3')}${queued('bg3')}`)
+    expect(readSubagents(f.transcript, limits, 0).runningCount).toBe(0)
+  })
+
+  test('finishes on its hand-back message', () => {
+    const f = fixture()
+    background(f, 'bg4')
+    writeFileSync(f.transcript, `${launched('toolu_bg4')}${handBack('bg4')}`)
+    expect(readSubagents(f.transcript, limits, 0).runningCount).toBe(0)
+  })
+
+  test('runs again after a resume until a later notification', () => {
+    const f = fixture()
+    background(f, 'bg5')
+    writeFileSync(f.transcript, `${launched('toolu_bg5')}${queued('bg5')}${resumed('bg5')}`)
+    expect(readSubagents(f.transcript, limits, 0).runningCount).toBe(1)
+    appendFileSync(f.transcript, queued('bg5'))
+    expect(readSubagents(f.transcript, limits, 0).runningCount).toBe(0)
+  })
+
+  test('request echoes do not move its start or end', () => {
+    const f = fixture()
+    background(f, 'bg6')
+    writeFileSync(f.transcript, `${launched('toolu_bg6')}${resumed('bg6')}${queued('bg6')}${blob(resumed('bg6'))}`)
+    expect(readSubagents(f.transcript, limits, 0).runningCount).toBe(0)
+    background(f, 'bg7')
+    appendFileSync(f.transcript, `${launched('toolu_bg7')}${blob(queued('bg7'))}`)
+    expect(readSubagents(f.transcript, limits, 0).runningCount).toBe(1)
+  })
+
+  test('finishes once a later turn reports no pending background agents', () => {
+    const f = fixture()
+    background(f, 'bg8')
+    writeFileSync(f.transcript, `${launched('toolu_bg8')}${turnEnd(1)}`)
+    expect(readSubagents(f.transcript, limits, 0).runningCount).toBe(1)
+    appendFileSync(f.transcript, turnEnd())
+    expect(readSubagents(f.transcript, limits, 0).runningCount).toBe(0)
+  })
+
+  test('a turn end counts only when the transcript reports pending agents and only for earlier launches', () => {
+    const f = fixture()
+    background(f, 'bg9')
+    writeFileSync(f.transcript, `${launched('toolu_bg9')}${turnEnd()}`)
+    expect(readSubagents(f.transcript, limits, 0).runningCount).toBe(1)
+    appendFileSync(f.transcript, `${turnEnd(1)}${turnEnd()}`)
+    background(f, 'bg10')
+    appendFileSync(f.transcript, launched('toolu_bg10'))
+    expect(readSubagents(f.transcript, limits, 0).runningCount).toBe(1)
+    background(f, 'bg11')
+    expect(readSubagents(f.transcript, limits, 0).runningCount).toBe(2)
+  })
+
   test('foreground agents still finish on their tool result', () => {
     const f = fixture()
     f.add('fg', meta({ toolUseId: 'toolu_fg', requestShape: 'foreground' }), assistant('Read'), 2000)

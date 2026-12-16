@@ -14,7 +14,10 @@ type SubagentEntry = SubagentSnapshot['running'][number]
 
 export interface DoneIds {
   toolUses: Set<string>
-  tasks: Set<string>
+  launchedAt: Map<string, number>
+  resumedAt: Map<string, number>
+  endedAt: Map<string, number>
+  settledAt: number
 }
 
 const META_SUFFIX = '.meta.json'
@@ -22,18 +25,44 @@ const TRANSCRIPT_SUFFIX = '.jsonl'
 
 const text = (value: unknown): string | undefined => (typeof value === 'string' && value !== '' ? value : undefined)
 
+const NOTIFIED = /"(?:content|prompt)":"<task-notification>\\n<task-id>([^<]+)<\/task-id>/g
+const HANDED_BACK = /<agent-message from=\\"([^"\\]+)\\">\\n\[Subagent hand-back\]/g
+const RESUMED = /"resumedAgentId":"([^"]+)"/g
+const TOOL_RESULT = /"tool_use_id":"([^"]+)"/g
+const BLOB = '{"type":"api-request-blob"'
+const TURN_END = '"subtype":"turn_duration"'
+const PENDING = '"pendingBackgroundAgentCount":'
+
+const emptyDone = (): DoneIds => ({ toolUses: new Set(), launchedAt: new Map(), resumedAt: new Map(), endedAt: new Map(), settledAt: -1 })
+
+function mark(map: Map<string, number>, line: string, pattern: RegExp, at: number): void {
+  for (const m of line.matchAll(pattern)) map.set(m[1] ?? '', at)
+}
+
 export function doneIds(transcriptPath: string): DoneIds {
   let raw: string
   try {
     raw = readFileSync(transcriptPath, 'utf8')
   } catch {
-    return { toolUses: new Set(), tasks: new Set() }
+    return emptyDone()
   }
-  const toolUses = new Set<string>()
-  for (const m of raw.matchAll(/"tool_use_id":"([^"]+)"/g)) toolUses.add(m[1] ?? '')
-  const tasks = new Set<string>()
-  for (const m of raw.matchAll(/"content":"<task-notification>\\n<task-id>([^<]+)<\/task-id>/g)) tasks.add(m[1] ?? '')
-  return { toolUses, tasks }
+  const done = emptyDone()
+  let pendingReported = false
+  raw.split('\n').forEach((line, at) => {
+    if (line.startsWith(BLOB)) return
+    for (const m of line.matchAll(TOOL_RESULT)) {
+      const id = m[1] ?? ''
+      done.toolUses.add(id)
+      if (!done.launchedAt.has(id)) done.launchedAt.set(id, at)
+    }
+    mark(done.resumedAt, line, RESUMED, at)
+    mark(done.endedAt, line, NOTIFIED, at)
+    mark(done.endedAt, line, HANDED_BACK, at)
+    if (!line.includes(TURN_END)) return
+    if (line.includes(PENDING)) pendingReported = true
+    else if (pendingReported) done.settledAt = at
+  })
+  return done
 }
 
 export function subagentsDir(transcriptPath: string): string {
@@ -73,10 +102,17 @@ function lastToolOfFile(path: string, bytes: number): string | undefined {
   }
 }
 
+function backgroundFinished(agentId: string, toolUseId: string | undefined, done: DoneIds): boolean {
+  const launched = toolUseId === undefined ? undefined : done.launchedAt.get(toolUseId)
+  const started = Math.max(launched ?? -1, done.resumedAt.get(agentId) ?? -1)
+  if ((done.endedAt.get(agentId) ?? -1) > started) return true
+  return started >= 0 && done.settledAt > started
+}
+
 function isFinished(meta: Record<string, unknown>, agentId: string, done: DoneIds): boolean {
   if (meta.finished === true) return true
-  if (meta.requestShape === 'background') return done.tasks.has(agentId)
   const toolUseId = text(meta.toolUseId)
+  if (meta.requestShape === 'background') return backgroundFinished(agentId, toolUseId, done)
   return toolUseId !== undefined && done.toolUses.has(toolUseId)
 }
 
