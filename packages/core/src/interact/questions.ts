@@ -1,5 +1,5 @@
 import type { HookEvent } from '@scherff/protocol'
-import { isSubagentEvent } from '@scherff/protocol'
+import { asksForComputerUse, isSubagentEvent } from '@scherff/protocol'
 import type { ActionButton, IntentResult, NoticeCode } from '@scherff/sdk'
 import { OK, refuse } from '../input/common'
 import { hubKey } from '../sessions/directory'
@@ -38,6 +38,7 @@ export class Questions {
 
   async onAskHook(s: HubSession, hook: HookEvent): Promise<Record<string, unknown> | undefined> {
     if (isSubagentEvent(hook)) return undefined
+    if (asksForComputerUse(hook)) void this.deps.serial(s.key, () => this.needsTerminal(s))
     if (!isAsk(hook)) {
       if (CLOSING_HOOKS.has(hook.hook_event_name) && this.interactions.has(s.key)) await this.deps.serial(s.key, () => this.closeAll(s, 'answered_in_terminal'))
       return undefined
@@ -45,6 +46,11 @@ export class Questions {
     const parsed = parseQuestions(hook.tool_input)
     if (parsed !== undefined) void this.deps.serial(s.key, () => this.open(s, parsed))
     return {}
+  }
+
+  private async needsTerminal(s: HubSession): Promise<void> {
+    if (s.conversationId === undefined || this.deps.directory.isStale(s)) return
+    await noticeIn(this.deps, s.conversationId, 'needs_terminal', [], await isLoud(this.deps))
   }
 
   pick(askId: string, index: number, option: number): Promise<IntentResult> {

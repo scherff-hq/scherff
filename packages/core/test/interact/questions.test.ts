@@ -90,6 +90,28 @@ eachStore('desk mode returns at once and posts silent questions with buttons', (
 
 eachStore('away mode returns at once and posts loud questions with buttons', (env) => modeCase(env, 'away'))
 
+const computerUseCase = async (env: StoreEnv, mode: 'desk' | 'away', skill: string) => {
+  const r = await started(env, awaiting('t1'))
+  await r.store.settings.setMode(mode)
+  await r.hook('mac', 't1', 'PreToolUse', { tool_name: 'Skill', tool_input: { skill } }, awaiting('t1'))
+  await settle(r)
+  const messages = await messagesWith(r, 't1@mac', 'notice')
+  expect(messages.map((m) => [m.blocks, m.notify])).toEqual([[[{ type: 'notice', code: 'needs_terminal' }], mode === 'away']])
+}
+
+eachStore('the computer-use skill posts a silent notice in desk mode', (env) => computerUseCase(env, 'desk', 'computer-use'))
+
+eachStore('the computer-use skill posts a loud notice in away mode, also with a plugin prefix', (env) =>
+  computerUseCase(env, 'away', 'anthropic-skills:computer-use'),
+)
+
+eachStore('other skills post no notice', async (env) => {
+  const r = await started(env, awaiting('t1'))
+  await r.hook('mac', 't1', 'PreToolUse', { tool_name: 'Skill', tool_input: { skill: 'commit' } }, awaiting('t1'))
+  await settle(r)
+  expect(await noticeCodes(r, 't1@mac')).toEqual([])
+})
+
 eachStore('a session without a pane shows the question with a note and no buttons, and typed text is refused', async (env) => {
   const r = await started(env, snap('t1', { sessionId: SID_A }))
   expect(await askHook(r, 't1', [single], { session: snap('t1', { sessionId: SID_A, status: 'awaiting_answer' }) })).toEqual({})

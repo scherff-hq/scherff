@@ -104,6 +104,7 @@ const OWN_CODES = [
   'answered_remotely',
   'allowed',
   'denied',
+  'needs_terminal',
   'ask_no_pane',
   'ask_typing',
   'ask_not_delivered',

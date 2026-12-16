@@ -1,3 +1,4 @@
+import { asksForComputerUse } from '@scherff/protocol'
 import type { HookEvent, SessionInfo } from '@scherff/protocol'
 
 type SessionStatus = SessionInfo['status']
@@ -13,7 +14,7 @@ export function statusAfterHook(ev: HookEvent): SessionStatus | undefined {
     case 'PostToolUse':
       return 'busy'
     case 'PreToolUse':
-      return ev.tool_name === 'AskUserQuestion' ? 'awaiting_answer' : 'busy'
+      return ev.tool_name === 'AskUserQuestion' || asksForComputerUse(ev) ? 'awaiting_answer' : 'busy'
     case 'PermissionRequest':
       return 'awaiting_permission'
     case 'SessionEnd':

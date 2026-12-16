@@ -34,6 +34,6 @@ export async function sessionMessage(deps: InteractDeps, conversationId: string,
   return message.id
 }
 
-export async function noticeIn(deps: InteractDeps, conversationId: string, code: NoticeCode, actions: ActionButton[][] = []): Promise<void> {
-  await deps.records.createMessage({ conversationId, author: { kind: 'system' }, blocks: [{ type: 'notice', code }], actions, notify: false })
+export async function noticeIn(deps: InteractDeps, conversationId: string, code: NoticeCode, actions: ActionButton[][] = [], notify = false): Promise<void> {
+  await deps.records.createMessage({ conversationId, author: { kind: 'system' }, blocks: [{ type: 'notice', code }], actions, notify })
 }
