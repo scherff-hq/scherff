@@ -1,4 +1,3 @@
-import { afterEach } from 'bun:test'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -156,10 +155,12 @@ export function trackSpawns(real: SpawnChild): TrackedSpawn {
   return t
 }
 
-afterEach(() => {
+function cleanupAcp(): void {
   const pids = tracked.splice(0).flatMap((t) => t.pids())
   const leaked = pids.filter(pidAlive)
   for (const pid of leaked) process.kill(pid, 'SIGKILL')
   for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true })
   if (leaked.length > 0) throw new Error(`orphan acp child processes: ${leaked.join(',')}`)
-})
+}
+
+;((globalThis as Record<symbol, Set<() => void> | undefined>)[Symbol.for('scherff.afterEachCleanups')] ??= new Set()).add(cleanupAcp)

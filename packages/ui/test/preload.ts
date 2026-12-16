@@ -16,6 +16,8 @@ beforeEach(() => {
   globalThis.setTimeout = tracked as unknown as typeof setTimeout
 })
 
+const sharedCleanups = ((globalThis as Record<symbol, Set<() => void> | undefined>)[Symbol.for('scherff.afterEachCleanups')] ??= new Set())
+
 afterEach(async () => {
   if (domInstalled()) {
     ;(await import('@testing-library/react')).cleanup()
@@ -28,6 +30,7 @@ afterEach(async () => {
   setUiLocale('en')
   setSystemTime()
   uninstallDom()
+  for (const cleanup of sharedCleanups) cleanup()
 })
 
 plugin({
