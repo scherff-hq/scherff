@@ -45,7 +45,7 @@ function AgentGroup({ snapshot, state }: { snapshot: SubagentSnapshot; state: 'r
   if (agents.length === 0) return null
   return (
     <View testID="agent-section" {...data({ section: state })}>
-      <Foldable testID="agent-fold" title={`${ui(`session.agents_${state}`)} (${String(agents.length)})`} defaultOpen={state === 'running'}>
+      <Foldable testID="agent-fold" kind="section" title={`${ui(`session.agents_${state}`)} (${String(agents.length)})`} defaultOpen={state === 'running'}>
         {agents.map((agent) => (
           <AgentRow
             key={`${state}${agent.description}${String(agent.startedAt)}`}

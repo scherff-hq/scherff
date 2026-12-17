@@ -200,11 +200,13 @@ function Fold({
 
 export function Foldable({
   title,
+  kind,
   defaultOpen,
   children,
   testID,
 }: {
   title: string
+  kind: 'archive' | 'section'
   defaultOpen: boolean
   children: ReactNode
   testID: string
@@ -214,7 +216,7 @@ export function Foldable({
     <Fold
       testID={testID}
       title={title}
-      label={ui(open ? 'archive.collapse' : 'archive.expand')}
+      label={ui(`${kind}.${open ? 'collapse' : 'expand'}`)}
       open={open}
       onToggle={() => {
         setOpen(!open)

@@ -137,14 +137,14 @@ test('running jobs, active alarms and subagents start open while finished jobs a
   expect(rig.view.queryAllByTestId('alarm-title').map((node) => node.textContent)).toEqual(['Alarm 1'])
 })
 
-test('a section toggles with the archive labels, keeps its count while collapsed and hides its rows', async () => {
+test('a section toggles with the section labels, keeps its count while collapsed and hides its rows', async () => {
   const rig = await sheet()
   const alarms = toggleOf(rig, 'alarm-fold')
-  expect(alarms.getAttribute('aria-label')).toBe(en['archive.collapse'])
+  expect(alarms.getAttribute('aria-label')).toBe(en['section.collapse'])
   expect(alarms.getAttribute('aria-expanded')).toBe('true')
   click(alarms)
   expect(rig.view.queryAllByTestId('alarm-title').length).toBe(0)
-  expect(toggleOf(rig, 'alarm-fold').getAttribute('aria-label')).toBe(en['archive.expand'])
+  expect(toggleOf(rig, 'alarm-fold').getAttribute('aria-label')).toBe(en['section.expand'])
   expect(toggleOf(rig, 'alarm-fold').textContent).toContain(`${en['session.alarms_active']} (1)`.toLocaleUpperCase('en'))
   click(toggleOf(rig, 'alarm-fold'))
   expect(rig.view.queryAllByTestId('alarm-title').length).toBe(1)

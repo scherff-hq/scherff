@@ -115,7 +115,7 @@ function Group({ name, alarms, scoped }: { name: 'active' | 'paused' | 'finished
   return (
     <View testID="alarm-section" {...data({ section: name })}>
       {scoped ? (
-        <Foldable testID="alarm-fold" title={title} defaultOpen={name === 'active'}>
+        <Foldable testID="alarm-fold" kind="section" title={title} defaultOpen={name === 'active'}>
           {rows}
         </Foldable>
       ) : (
@@ -131,6 +131,7 @@ function ArchivedGroup({ alarms, scoped }: { alarms: AlarmEntry[]; scoped: boole
   return (
     <Foldable
       testID="alarm-archive-section"
+      kind="archive"
       title={`${ui(scoped ? 'session.alarms_archive' : 'archive.section')} (${String(alarms.length)})`}
       defaultOpen={false}
     >

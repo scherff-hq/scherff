@@ -102,7 +102,7 @@ function Group({ name, jobs, scoped }: { name: 'running' | 'ended'; jobs: JobEnt
   return (
     <View testID="job-section" {...data({ section: name })}>
       {scoped ? (
-        <Foldable testID="job-fold" title={title} defaultOpen={name === 'running'}>
+        <Foldable testID="job-fold" kind="section" title={title} defaultOpen={name === 'running'}>
           {rows}
         </Foldable>
       ) : (
@@ -115,7 +115,12 @@ function Group({ name, jobs, scoped }: { name: 'running' | 'ended'; jobs: JobEnt
 function ArchivedGroup({ jobs, scoped }: { jobs: JobEntry[]; scoped: boolean }): React.JSX.Element | null {
   if (jobs.length === 0) return null
   return (
-    <Foldable testID="job-archive-section" title={`${ui(scoped ? 'session.jobs_archive' : 'archive.section')} (${String(jobs.length)})`} defaultOpen={false}>
+    <Foldable
+      testID="job-archive-section"
+      kind="archive"
+      title={`${ui(scoped ? 'session.jobs_archive' : 'archive.section')} (${String(jobs.length)})`}
+      defaultOpen={false}
+    >
       {jobs.map((job) => (
         <Row key={`${job.machineId}/${job.id}`} job={job} />
       ))}
