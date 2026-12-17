@@ -15,6 +15,7 @@ export function fakeHost(over: Partial<UiHost> = {}): UiHost {
     pickFiles: () => Promise.resolve([]),
     copy: () => Promise.resolve(),
     fileUrl: (fileId) => Promise.resolve(`http://127.0.0.1/api/files/${fileId}`),
+    posterUrl: (fileId) => Promise.resolve(`http://127.0.0.1/api/files/${fileId}/poster`),
     download: () => Promise.resolve(),
     TerminalView,
     hub: { origin: 'http://127.0.0.1', auth: 'cookie' },

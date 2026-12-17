@@ -55,6 +55,7 @@ export interface UiHost {
   pickFiles(opts: { multiple: boolean }): Promise<PickedFile[]>
   copy(text: string): Promise<void>
   fileUrl(fileId: string): Promise<string>
+  posterUrl(fileId: string): Promise<string>
   download(fileId: string, name: string): Promise<void>
   files?: LocalFiles
   TerminalView: ComponentType<TerminalViewProps>

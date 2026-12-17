@@ -71,6 +71,7 @@ export function webHost(base: string = hubBase()): UiHost {
     pickFiles,
     copy: (text) => navigator.clipboard.writeText(text),
     fileUrl: (fileId) => Promise.resolve(`${hubOrigin(base)}/api/files/${fileId}`),
+    posterUrl: (fileId) => Promise.resolve(`${hubOrigin(base)}/api/files/${fileId}/poster`),
     download: async (fileId, name) => {
       const response = await fetch(`${hubOrigin(base)}/api/files/${fileId}`, { credentials: 'include' })
       if (!response.ok) throw new Error(`download ${String(response.status)}`)

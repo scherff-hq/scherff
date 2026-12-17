@@ -1,11 +1,12 @@
 import { fileSize, ui } from '@scherff/client'
-import { Pressable, StyleSheet, View } from 'react-native'
+import { Image, Pressable, StyleSheet, View } from 'react-native'
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { useHost } from '../host'
 import { tokens } from '../theme/tokens'
 import { Icon } from '../ui/Icon'
 import { Txt } from '../ui/Txt'
+import { usePosterUrl } from '../ui/usePosterUrl'
 import { useFileActions } from './actions'
 import type { FileActions } from './actions'
 import { FileMenu } from './FileMenu'
@@ -18,6 +19,7 @@ import type { Transfer } from './transfers'
 import type { FileBlock } from './types'
 
 const BADGE = 46
+const POSTER_BLUR = 16
 
 function progressOf(state: Transfer, size: number): number {
   if (state.status !== 'loading') return 0
@@ -86,6 +88,12 @@ function Overlays({ block, ready, player, menu, actions, onPlayer, onMenu }: Ove
   )
 }
 
+function Poster({ fileId, ready }: { fileId: string; ready: boolean }): React.JSX.Element | null {
+  const uri = usePosterUrl(fileId)
+  if (uri === undefined) return null
+  return <Image testID="video-poster" source={{ uri }} resizeMode="cover" {...(ready ? {} : { blurRadius: POSTER_BLUR })} style={StyleSheet.absoluteFill} />
+}
+
 export function LocalFile({ block, own, caption }: { block: FileBlock; own: boolean; caption: ReactNode }): React.JSX.Element {
   const kind = kindOf(block.mime)
   const state = useTransfer(block.fileId)
@@ -124,6 +132,7 @@ export function LocalFile({ block, own, caption }: { block: FileBlock; own: bool
       >
         {kind === 'video' ? (
           <>
+            <Poster fileId={block.fileId} ready={state.status === 'ready'} />
             <View style={styles.tileBadge}>{glyph}</View>
             <Txt style={styles.tileSub}>{subOf(state, block)}</Txt>
           </>

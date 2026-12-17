@@ -22,6 +22,13 @@ export function desktopHost(input: DesktopHostInput): UiHost {
     if (!response.ok) throw new Error(`file ${String(response.status)}`)
     return URL.createObjectURL(await response.blob())
   }
+  const posterUrl = async (fileId: string): Promise<string> => {
+    const response = await input.fetcher(`${input.credentials.origin}/api/files/${fileId}/poster`, {
+      headers: { authorization: `Bearer ${input.credentials.token}` },
+    })
+    if (!response.ok) throw new Error(`poster ${String(response.status)}`)
+    return URL.createObjectURL(await response.blob())
+  }
   const web = webHost('/')
   return {
     ...web,
@@ -36,6 +43,7 @@ export function desktopHost(input: DesktopHostInput): UiHost {
     hub: { origin: input.credentials.origin, auth: { bearer: input.credentials.token } },
     socketFactory: input.socketFactory,
     fileUrl,
+    posterUrl,
     checkForUpdates: input.checkForUpdates,
     download: async (fileId, name) => {
       const url = await fileUrl(fileId)

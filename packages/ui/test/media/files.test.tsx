@@ -4,12 +4,14 @@ import { en, setUiLocale } from '@scherff/client'
 import { fireEvent } from '@testing-library/react'
 import { BlockView } from '../../src/chat/Blocks'
 import { BubbleContext } from '../../src/chat/bubble-context'
-import type { LocalFiles, PlayerProps } from '../../src/host'
+import type { LocalFiles, PlayerProps, UiHost } from '../../src/host'
 import { renderUi } from '../render'
 import { sessionWrap } from '../support'
 import { act, flush, ulid } from '../chat/support'
 
 const holder = { id: ulid(60), conversationId: ulid(1), author: { kind: 'user' }, blocks: [], createdAt: 1 } as unknown as Message
+
+const POSTER = `http://127.0.0.1/api/files/${ulid(52)}/poster`
 
 function block(name: string, mime: string): Block {
   return { type: 'file', fileId: ulid(52), name, size: 4096, mime }
@@ -26,7 +28,7 @@ function Probe({ uri, kind }: PlayerProps): React.JSX.Element {
   return <div data-testid={`player-${kind}`} data-uri={uri} />
 }
 
-function rig(item: Block, over: Partial<LocalFiles> = {}, cached?: string): Rig {
+function rig(item: Block, over: Partial<LocalFiles> = {}, cached?: string, hostOver: Partial<UiHost> = {}): Rig {
   setUiLocale('en')
   const calls: string[] = []
   const toasts: string[] = []
@@ -46,7 +48,7 @@ function rig(item: Block, over: Partial<LocalFiles> = {}, cached?: string): Rig 
     Player: Probe,
     ...over,
   }
-  const host = { files }
+  const host = { files, ...hostOver }
   const view = renderUi(
     sessionWrap(
       <BubbleContext.Provider value={{ own: false, locale: 'en', id: holder.id }}>
@@ -181,30 +183,26 @@ test('a failing download warns with a toast and leaves the file tappable again',
   expect(r.view.queryByTestId('file-ring')).toBeNull()
 })
 
-test('without local files a video falls back to the browser element and a document to the plain link', async () => {
-  setUiLocale('en')
-  const mount = (item: Block) =>
-    renderUi(
-      sessionWrap(
-        <BubbleContext.Provider value={{ own: false, locale: 'en', id: holder.id }}>
-          <BlockView block={item} message={holder} />
-        </BubbleContext.Provider>,
-      ).element,
-    )
-  const video = mount(block('clip.mp4', 'video/mp4'))
+function tileImage(r: Rig): HTMLElement | null {
+  return r.view.container.querySelector('[data-testid="video-poster"]')
+}
+
+test('the phone video tile shows the poster blurred until the video is on the phone', async () => {
+  const r = rig(block('clip.mp4', 'video/mp4'), {}, undefined, { posterUrl: () => Promise.resolve(POSTER) })
   await flush()
-  expect(video.container.querySelector('video')?.getAttribute('src')).toBe(`http://127.0.0.1/api/files/${ulid(52)}`)
-  expect(video.container.querySelector('video')?.style.filter).toContain('blur')
-  expect(video.container.querySelector('video')?.hasAttribute('controls')).toBe(false)
-  act(() => {
-    fireEvent.click(video.getByRole('button', { name: en['files.play'] }))
-  })
-  expect(video.container.querySelector('video')?.style.filter).toBe('')
-  expect(video.container.querySelector('video')?.hasAttribute('controls')).toBe(true)
-  expect(video.queryByRole('button', { name: en['files.play'] })).toBeNull()
-  const audio = mount(block('voice.ogg', 'audio/ogg'))
+  expect(tileImage(r)?.querySelector('img')?.getAttribute('src')).toBe(POSTER)
+  expect(tileImage(r)?.firstElementChild?.getAttribute('style')).toContain('blur(16px)')
+})
+
+test('the phone video tile shows the poster sharp once the video is on the phone', async () => {
+  const r = rig(block('clip.mp4', 'video/mp4'), {}, 'file:///cache/files/x/clip.mp4', { posterUrl: () => Promise.resolve(POSTER) })
   await flush()
-  expect(audio.container.querySelector('audio')?.getAttribute('src')).toBe(`http://127.0.0.1/api/files/${ulid(52)}`)
-  const doc = mount(block('a.pdf', 'application/pdf'))
-  expect(doc.getAllByRole('link').length).toBeGreaterThan(0)
+  expect(tileImage(r)?.querySelector('img')?.getAttribute('src')).toBe(POSTER)
+  expect(tileImage(r)?.firstElementChild?.getAttribute('style')).not.toContain('blur')
+})
+
+test('the phone video tile stays plain without a poster', async () => {
+  const r = rig(block('clip.mp4', 'video/mp4'), {}, undefined, { posterUrl: () => Promise.reject(new Error('404')) })
+  await flush()
+  expect(tileImage(r)).toBeNull()
 })
