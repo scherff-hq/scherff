@@ -61,12 +61,31 @@ export function uploadRoute(ctx: AdapterContext): Route {
   }
 }
 
+const POSTER_SUFFIX = '/poster'
+
+async function posterResponse(ctx: AdapterContext, id: string): Promise<Response> {
+  if (!ULID_PATTERN.test(id)) return fail(404, { code: 'bad_request' })
+  const bytes = await ctx.files.poster(id)
+  if (bytes === undefined) return fail(404, { code: 'action_stale' })
+  return new Response(new Blob([bytes as BlobPart]), {
+    headers: {
+      'content-type': 'image/jpeg',
+      'content-disposition': 'inline',
+      'content-security-policy': "default-src 'none'; sandbox",
+      'x-content-type-options': 'nosniff',
+      'cache-control': 'private, no-store',
+    },
+  })
+}
+
 export function downloadRoute(ctx: AdapterContext): Route {
   return {
     method: 'GET',
     prefix: FILE_PREFIX,
     async handle(call) {
       const id = call.rest.slice(FILE_PREFIX.length)
+      const slash = id.indexOf('/')
+      if (slash !== -1) return id.slice(slash) === POSTER_SUFFIX ? posterResponse(ctx, id.slice(0, slash)) : fail(404, { code: 'bad_request' })
       if (!ULID_PATTERN.test(id)) return fail(404, { code: 'bad_request' })
       const content = await ctx.files.read(id)
       if (content === undefined) return fail(404, { code: 'action_stale' })
