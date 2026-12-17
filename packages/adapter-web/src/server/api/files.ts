@@ -1,11 +1,31 @@
 import { FILE_PUT_MAX_BYTES } from '@scherff/protocol'
-import { sniffImage, ULID_PATTERN, ulidSchema } from '@scherff/sdk'
+import { playableMedia, sniffImage, ULID_PATTERN, ulidSchema } from '@scherff/sdk'
 import type { AdapterContext } from '@scherff/sdk'
 import { CAPTION_MAX } from '@scherff/client/schemas'
 import { answer, badRequest, fail } from './http'
 import type { Route } from './routes'
 
 const FILE_PREFIX = 'api/files/'
+
+function span(range: string, size: number): { start: number; end: number } | undefined {
+  const match = /^bytes=(\d*)-(\d*)$/.exec(range)
+  if (match === null || (match[1] === '' && match[2] === '')) return undefined
+  const first = match[1] === '' ? Math.max(0, size - Number(match[2])) : Number(match[1])
+  const last = match[1] === '' || match[2] === '' ? size - 1 : Number(match[2])
+  if (first < 0 || first >= size || last < first) return undefined
+  return { start: first, end: Math.min(last, size - 1) }
+}
+
+function ranged(bytes: Uint8Array, range: string | null, headers: Record<string, string>): Response {
+  if (range === null) return new Response(new Blob([bytes as BlobPart]), { headers })
+  const found = span(range, bytes.length)
+  if (found === undefined) return new Response(null, { status: 416, headers: { ...headers, 'content-range': `bytes */${String(bytes.length)}` } })
+  const part = bytes.subarray(found.start, found.end + 1)
+  return new Response(new Blob([part as BlobPart]), {
+    status: 206,
+    headers: { ...headers, 'content-range': `bytes ${String(found.start)}-${String(found.end)}/${String(bytes.length)}` },
+  })
+}
 
 function encodeName(name: string): string {
   return encodeURIComponent(name).replace(/['()*]/g, (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`)
@@ -51,16 +71,17 @@ export function downloadRoute(ctx: AdapterContext): Route {
       const content = await ctx.files.read(id)
       if (content === undefined) return fail(404, { code: 'action_stale' })
       const image = sniffImage(content.bytes)
-      const disposition = `${image === undefined ? 'attachment' : 'inline'}; filename*=UTF-8''${encodeName(content.name)}`
-      return new Response(new Blob([content.bytes as BlobPart]), {
-        headers: {
-          'content-type': image === undefined ? 'application/octet-stream' : `image/${image}`,
-          'content-disposition': disposition,
-          'content-security-policy': "default-src 'none'; sandbox",
-          'x-content-type-options': 'nosniff',
-          'cache-control': 'private, no-store',
-        },
-      })
+      const media = image === undefined && playableMedia(content.mime) !== undefined ? content.mime : undefined
+      const inline = image !== undefined || media !== undefined
+      const headers: Record<string, string> = {
+        'content-type': image === undefined ? (media ?? 'application/octet-stream') : `image/${image}`,
+        'content-disposition': `${inline ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeName(content.name)}`,
+        'content-security-policy': "default-src 'none'; sandbox",
+        'x-content-type-options': 'nosniff',
+        'cache-control': 'private, no-store',
+      }
+      if (media === undefined) return new Response(new Blob([content.bytes as BlobPart]), { headers })
+      return ranged(content.bytes, call.request.headers.get('range'), { ...headers, 'accept-ranges': 'bytes' })
     },
   }
 }

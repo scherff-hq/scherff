@@ -3,6 +3,7 @@ import { memoryEn } from './memory-texts'
 import { toolkitEn } from './toolkit-texts'
 import { jobsEn } from './jobs-texts'
 import { tickEn } from './tick-texts'
+import { filesEn } from './files-texts'
 import { notifyEn } from './notify-texts'
 import { terminalEn } from './terminal-texts'
 
@@ -378,6 +379,7 @@ export const en: Record<WebKey, string> = {
   ...toolkitEn,
   ...jobsEn,
   ...tickEn,
+  ...filesEn,
   ...notifyEn,
   ...terminalEn,
 }

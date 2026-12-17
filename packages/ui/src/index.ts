@@ -1,6 +1,6 @@
 export { ScherffApp } from './App'
 export { HostContext, useHost } from './host'
-export type { KeyValue, PickedFile, TerminalViewProps, UiHost } from './host'
+export type { FetchOptions, KeyValue, LocalFiles, PickedFile, PlayerProps, TerminalViewProps, UiHost } from './host'
 export { useLayout } from './layout'
 export type { Layout } from './layout'
 export { motion } from './theme/motion'

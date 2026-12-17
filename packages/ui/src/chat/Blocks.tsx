@@ -1,16 +1,15 @@
-import { fileSize, notice, ui } from '@scherff/client'
+import { notice, ui } from '@scherff/client'
 import { formatContext } from '@scherff/sdk/browser'
 import type { Block, Message } from '@scherff/sdk/browser'
 import { useRef } from 'react'
 import type { ComponentRef } from 'react'
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native'
 import type { ImageLoadEvent } from 'react-native'
-import { useDownload } from '../viewer/use-download'
+import { Attachment } from '../media/Attachment'
 import { useChatHooks } from './hooks'
 import { tokens } from '../theme/tokens'
 import { Animate } from '../ui/Animate'
 import { data } from '../ui/data'
-import { Icon } from '../ui/Icon'
 import { useFileUrl } from '../ui/useFileUrl'
 import { useBubble } from './bubble-context'
 import { HeldBlock, PermissionBlock, QuestionBlock, SubagentsBlock } from './BlocksLive'
@@ -88,32 +87,8 @@ function Picture({ block, message }: { block: Of<'file'>; message: Message }) {
 
 function File({ block, message }: { block: Of<'file'>; message: Message }) {
   const { own } = useBubble()
-  const download = useDownload()
   if (RASTER.has(block.mime)) return <Picture block={block} message={message} />
-  return (
-    <View testID="file-link">
-      <Pressable
-        accessibilityLabel={block.name}
-        aria-label={block.name}
-        role="link"
-        onPress={() => {
-          download(block.fileId, block.name)
-        }}
-        style={styles.file}
-      >
-        <View style={[styles.fileIcon, { backgroundColor: own ? tokens.color.glass : tokens.color.accent }]}>
-          <Icon color={tokens.color.text} name="file" size={26} width={1.6} />
-        </View>
-        <View style={styles.grow}>
-          <Text selectable style={[text.body, text.bold, own && { color: tokens.color.onSel }]}>
-            {block.name}
-          </Text>
-          <Text style={styles.fileSize}>{fileSize(block.size)}</Text>
-        </View>
-      </Pressable>
-      <Caption block={block} own={own} />
-    </View>
-  )
+  return <Attachment block={block} own={own} caption={<Caption block={block} own={own} />} />
 }
 
 function Context({ block }: { block: Of<'context'> }) {
@@ -182,9 +157,6 @@ export function BlockView({ block, message }: { block: Block; message: Message }
 const styles = StyleSheet.create({
   grow: { flexGrow: 1, flexShrink: 1, minWidth: 0 },
   call: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
-  file: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  fileIcon: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center' },
-  fileSize: { color: tokens.color.fileSub, fontFamily: tokens.font.family, fontSize: 13, lineHeight: 17 },
   caption: { marginTop: 4 },
   picture: { maxWidth: 320, width: '100%', height: 320, borderRadius: 8, backgroundColor: tokens.color.imgBg, overflow: 'hidden', cursor: 'zoom-in' } as never,
   image: { width: '100%', height: '100%' },

@@ -3,6 +3,7 @@ import { memoryTr } from './memory-texts'
 import { toolkitTr } from './toolkit-texts'
 import { jobsTr } from './jobs-texts'
 import { tickTr } from './tick-texts'
+import { filesTr } from './files-texts'
 import { notifyTr } from './notify-texts'
 import { terminalTr } from './terminal-texts'
 
@@ -378,6 +379,7 @@ export const tr: Record<WebKey, string> = {
   ...toolkitTr,
   ...jobsTr,
   ...tickTr,
+  ...filesTr,
   ...notifyTr,
   ...terminalTr,
 }

@@ -1,6 +1,7 @@
 import { MEMORY_KEYS } from './memory-texts'
 import { JOB_KEYS } from './jobs-texts'
 import { TICK_KEYS } from './tick-texts'
+import { FILE_KEYS } from './files-texts'
 import { NOTIFY_KEYS } from './notify-texts'
 import { TERMINAL_KEYS } from './terminal-texts'
 import { TOOLKIT_KEYS } from './toolkit-texts'
@@ -375,6 +376,7 @@ export const WEB_KEYS = [
   ...TOOLKIT_KEYS,
   ...JOB_KEYS,
   ...TICK_KEYS,
+  ...FILE_KEYS,
   ...NOTIFY_KEYS,
   ...TERMINAL_KEYS,
 ] as const

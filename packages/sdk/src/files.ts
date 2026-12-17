@@ -16,3 +16,29 @@ const MAGIC: { kind: ImageKind; test: (bytes: Uint8Array) => boolean }[] = [
 export function sniffImage(bytes: Uint8Array): ImageKind | undefined {
   return MAGIC.find((entry) => entry.test(bytes))?.kind
 }
+
+export type MediaKind = 'video' | 'audio'
+
+const PLAYABLE = new Set([
+  'video/mp4',
+  'video/webm',
+  'video/ogg',
+  'video/quicktime',
+  'video/x-m4v',
+  'audio/mpeg',
+  'audio/mp4',
+  'audio/x-m4a',
+  'audio/aac',
+  'audio/x-aac',
+  'audio/ogg',
+  'audio/webm',
+  'audio/wav',
+  'audio/x-wav',
+  'audio/flac',
+  'audio/x-flac',
+])
+
+export function playableMedia(mime: string): MediaKind | undefined {
+  if (!PLAYABLE.has(mime)) return undefined
+  return mime.startsWith('video/') ? 'video' : 'audio'
+}

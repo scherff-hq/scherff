@@ -10,7 +10,7 @@ test('conversation.read is a core event with the conversation and the message', 
   expect(coreEventSchema.safeParse({ ...event, messageId: 'x' }).success).toBe(false)
 })
 
-test('the browser entry exposes only catalogs, formatters, the provider label helper and model types', () => {
+test('the browser entry exposes only catalogs, formatters, the provider label and playable media helpers and model types', () => {
   expect(Object.keys(browser).sort()).toEqual(
     [
       'ALARM_LIMIT_KEYS',
@@ -22,6 +22,7 @@ test('the browser entry exposes only catalogs, formatters, the provider label he
       'formatDuration',
       'formatReset',
       'formatUsage',
+      'playableMedia',
       'providerLabelOf',
       'tr',
       't',

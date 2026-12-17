@@ -8,9 +8,14 @@ export function useDownload(): (fileId: string, name: string) => void {
   const { toast } = useSession()
   return useCallback(
     (fileId, name) => {
-      host.download(fileId, name).catch(() => {
-        toast(ui('download.failed'))
-      })
+      host
+        .download(fileId, name)
+        .then(() => {
+          if (host.files !== undefined) toast(ui('files.saved'))
+        })
+        .catch(() => {
+          toast(ui('download.failed'))
+        })
     },
     [host, toast],
   )

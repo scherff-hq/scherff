@@ -30,6 +30,7 @@ export const ICONS = {
   sliders: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4',
   pause: 'M8.5 5v14M15.5 5v14',
   play: 'M8 5l11 7-11 7z',
+  share: 'M12 15V4M8 8l4-4 4 4M5 13v6h14v-6',
   stop: 'M12 4a8 8 0 1 0 .01 0M6.3 6.3l11.4 11.4',
   archive: 'M4 5h16v4H4zM5.5 9v10h13V9M10 13h4',
   restore: 'M4 12a8 8 0 1 0 2.4-5.7M4 4v4.5h4.5',

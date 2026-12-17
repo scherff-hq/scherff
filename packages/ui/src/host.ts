@@ -29,6 +29,25 @@ export interface TerminalViewProps {
   chrome?: TerminalChrome
 }
 
+export interface FetchOptions {
+  onProgress: (received: number, total: number) => void
+  signal: AbortSignal
+}
+
+export interface PlayerProps {
+  uri: string
+  kind: 'video' | 'audio'
+}
+
+export interface LocalFiles {
+  cached(fileId: string): Promise<string | undefined>
+  fetch(fileId: string, name: string, options: FetchOptions): Promise<string>
+  open(uri: string, name: string, mime: string): Promise<void>
+  share(uri: string, name: string, mime: string): Promise<void>
+  save(uri: string, name: string, mime: string): Promise<void>
+  Player: ComponentType<PlayerProps>
+}
+
 export interface UiHost {
   platform: 'web' | 'android' | 'ios' | 'desktop'
   storage: KeyValue
@@ -37,6 +56,7 @@ export interface UiHost {
   copy(text: string): Promise<void>
   fileUrl(fileId: string): Promise<string>
   download(fileId: string, name: string): Promise<void>
+  files?: LocalFiles
   TerminalView: ComponentType<TerminalViewProps>
   popOut?: (sessionId: string) => boolean
   popout?: { sessionId: string; close: () => void }
