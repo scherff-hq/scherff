@@ -96,6 +96,23 @@ test('the menu uses the old card: 200 px wide at least, 12 px corners, pops in, 
   expect(css(menuItem(r, en['conversation.pin'])).fontSize).toBe('15px')
 })
 
+test('a menu opened near the right edge is placed by its untransformed width, 6 px inside the screen', () => {
+  const r = rig({ conversations: [conversation(1)] })
+  const proto = window.HTMLElement.prototype
+  const real = Object.getOwnPropertyDescriptor(proto, 'offsetWidth')
+  const screen = window.innerWidth
+  Object.defineProperty(proto, 'offsetWidth', { configurable: true, get: () => 200 })
+  Object.assign(window, { innerWidth: 390 })
+  try {
+    fireEvent.contextMenu(must(rowOf(r, 1)), { clientX: 380, clientY: 1 })
+    expect(css(r.view.getByTestId('menu')).left).toBe('184px')
+  } finally {
+    Object.assign(window, { innerWidth: screen })
+    if (real === undefined) Reflect.deleteProperty(proto, 'offsetWidth')
+    else Object.defineProperty(proto, 'offsetWidth', real)
+  }
+})
+
 test('a menu closes on Escape, on an outside click and when a plain item runs, and Move keeps one open', async () => {
   const r = rig({ conversations: [conversation(1)], folders: [folder('a', 'A')] })
   fireEvent.contextMenu(must(rowOf(r, 1)))

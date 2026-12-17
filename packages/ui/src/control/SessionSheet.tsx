@@ -16,6 +16,7 @@ import { Txt } from '../ui/Txt'
 import { anywhere } from '../chat/text-styles'
 import { Alarms } from './Alarms'
 import { useControl } from './context'
+import { frameStyles } from './Dashboard'
 import { Jobs } from './Jobs'
 import { None, Section, listStyles } from './parts'
 import { Close, santralStyles, useSheetClose } from './Santral'
@@ -70,6 +71,7 @@ export function useSubagents(id: string, enabled: boolean): void {
 
 function Body({ id }: { id: string }): React.JSX.Element {
   const { sessionSheet } = useControl()
+  const narrow = compact(useLayout(), NARROW_MAX)
   const dashboard = useAppState((state) => state.dashboard)
   const conversations = useAppState((state) => state.conversations)
   const entry = dashboard?.sessions.find((item) => item.conversationId === id)
@@ -79,7 +81,7 @@ function Body({ id }: { id: string }): React.JSX.Element {
   const links = sessionLinks(dashboard, conversations, id)
   const scoped = { ...dashboard, jobs: links.jobs, alarms: links.alarms }
   return (
-    <View testID="session-sheet-body" style={styles.body}>
+    <View testID="session-sheet-body" style={[frameStyles.control, narrow && frameStyles.narrow]}>
       <Jobs dashboard={scoped} scoped />
       <Alarms dashboard={scoped} scoped />
       {agents ? <Agents snapshot={sessionSheet.agents[id]} /> : null}
@@ -137,6 +139,5 @@ export function SessionSheet(): React.JSX.Element | null {
 const sheet = sheetStyles(1000)
 
 const styles = StyleSheet.create({
-  body: { flexDirection: 'column', gap: 16, paddingHorizontal: 16 },
   dim: { color: tokens.color.dim, fontSize: 12, lineHeight: 16 },
 })

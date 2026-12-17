@@ -4,8 +4,6 @@ import type { Shown } from '@scherff/client'
 import { tokens } from '../theme/tokens'
 import { Animate } from '../ui/Animate'
 import { motion } from '../theme/motion'
-import { isStill } from '../ui/animation'
-import { useReducedMotion } from '../ui/useReducedMotion'
 import type { MenuApi, MenuItem, MenuOptions } from './menuTypes'
 import { useMenuState } from './menuState'
 import type { Point } from './press'
@@ -27,12 +25,12 @@ export function useMenu(): MenuApi {
   return api
 }
 
-function usePlace(ref: RefObject<HTMLDivElement | null>, open: Open, start: number): Point | undefined {
+function usePlace(ref: RefObject<HTMLDivElement | null>, open: Open): Point | undefined {
   const [place, setPlace] = useState<Point | undefined>(undefined)
   useLayoutEffect(() => {
-    const fit = (scale: number): void => {
-      const box = ref.current?.getBoundingClientRect()
-      const rect = box === undefined ? undefined : { width: box.width * scale, height: box.height * scale }
+    const fit = (): void => {
+      const node = ref.current
+      const rect = node === null ? undefined : { width: node.offsetWidth, height: node.offsetHeight }
       const width = window.innerWidth
       const height = window.innerHeight
       setPlace({
@@ -40,23 +38,18 @@ function usePlace(ref: RefObject<HTMLDivElement | null>, open: Open, start: numb
         y: Math.max(MENU_EDGE, Math.min(open.at.y, height - (rect?.height ?? 0) - MENU_EDGE)),
       })
     }
-    fit(start)
-    const refit = (): void => {
-      fit(1)
-    }
-    window.addEventListener('resize', refit)
+    fit()
+    window.addEventListener('resize', fit)
     return () => {
-      window.removeEventListener('resize', refit)
+      window.removeEventListener('resize', fit)
     }
-  }, [ref, open, start])
+  }, [ref, open])
   return place
 }
 
 function Popup({ open, close }: { open: Open; close: () => void }): React.JSX.Element {
   const ref = useRef<HTMLDivElement>(null)
-  const reduced = useReducedMotion()
-  const start = isStill('menuPop', reduced) ? 1 : (motion.keyframes.pop?.from?.scale ?? 1)
-  const place = usePlace(ref, open, start)
+  const place = usePlace(ref, open)
   return (
     <div
       ref={ref}

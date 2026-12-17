@@ -151,7 +151,7 @@ export function Dashboard({ leave, view, setView }: { leave: () => void; view: S
   })
   useEffect(() => quota.dispose, [quota])
   return (
-    <Animate name="controlRise" testID="control" style={[styles.control, narrow && styles.narrow]}>
+    <Animate name="controlRise" testID="control" style={[frameStyles.control, narrow && frameStyles.narrow]}>
       {dashboard === undefined ? <DashboardSkeleton /> : null}
       {dashboard !== undefined && view === 'cards' ? <ActionBar dashboard={dashboard} /> : null}
       <Feed
@@ -173,9 +173,12 @@ export function Dashboard({ leave, view, setView }: { leave: () => void; view: S
   )
 }
 
-const styles = StyleSheet.create({
+export const frameStyles = StyleSheet.create({
   control: { flexDirection: 'column', gap: 12, width: '100%', maxWidth: 960, alignSelf: 'center', marginBottom: 8, paddingTop: 4, paddingHorizontal: 12 },
   narrow: { paddingHorizontal: 8 },
+})
+
+const styles = StyleSheet.create({
   hidden: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 9, paddingHorizontal: 8, marginHorizontal: -8, borderRadius: 10 },
   mid: { flex: 1, minWidth: 0 },
   title: { fontWeight: '500', color: tokens.color.text },
