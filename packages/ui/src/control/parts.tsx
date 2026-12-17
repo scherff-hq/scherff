@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 import type { StyleProp, ViewStyle } from 'react-native'
@@ -6,6 +7,7 @@ import { fade, focusedOf, hoveredOf, slopFor } from '../list/touch'
 import { Spinner, useBusy, useLate } from '../shell/Loader'
 import { motion } from '../theme/motion'
 import { tokens } from '../theme/tokens'
+import { ui } from '@scherff/client'
 import type { IconName } from '@scherff/client'
 import { Icon } from '../ui/Icon'
 import { useAppState } from '../session'
@@ -156,7 +158,7 @@ export function Section({ title, children, testID }: { title?: string | undefine
   )
 }
 
-export function Fold({
+function Fold({
   title,
   open,
   onToggle,
@@ -193,6 +195,33 @@ export function Fold({
       </Pressable>
       {open ? <View style={styles.foldBody}>{children}</View> : null}
     </View>
+  )
+}
+
+export function Foldable({
+  title,
+  defaultOpen,
+  children,
+  testID,
+}: {
+  title: string
+  defaultOpen: boolean
+  children: ReactNode
+  testID: string
+}): React.JSX.Element {
+  const [open, setOpen] = useState(defaultOpen)
+  return (
+    <Fold
+      testID={testID}
+      title={title}
+      label={ui(open ? 'archive.collapse' : 'archive.expand')}
+      open={open}
+      onToggle={() => {
+        setOpen(!open)
+      }}
+    >
+      {children}
+    </Fold>
   )
 }
 

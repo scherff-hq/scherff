@@ -13,41 +13,64 @@ import { framePadding } from '../ui/edges'
 import { useSafeInsets } from '../ui/safe'
 import { useBack } from '../ui/useBack'
 import { Txt } from '../ui/Txt'
+import { data } from '../ui/data'
 import { anywhere } from '../chat/text-styles'
 import { Alarms } from './Alarms'
 import { useControl } from './context'
 import { frameStyles } from './Dashboard'
 import { Jobs } from './Jobs'
-import { None, Section, listStyles } from './parts'
+import { Foldable, None, Section, listStyles } from './parts'
 import { Close, santralStyles, useSheetClose } from './Santral'
 
 const NARROW_MAX = 760
 
 type Agent = SubagentSnapshot['running'][number]
 
-function AgentRow({ agent, ms }: { agent: Agent; ms: number }): React.JSX.Element {
-  const locale = useAppState((state) => state.locale)
+function AgentRow({ agent, ms, state }: { agent: Agent; ms: number; state: 'running' | 'finished' }): React.JSX.Element {
+  const locale = useAppState((value) => value.locale)
   const detail = [agent.agentType, agent.model, agent.tool, formatDuration(ms, locale)].filter((part) => part !== undefined && part !== '').join(' · ')
   return (
-    <View testID="agent" style={listStyles.row}>
+    <View testID="agent" {...data({ state })} style={listStyles.row}>
       <Txt style={[listStyles.title, anywhere]}>{agent.description}</Txt>
+      <Txt testID="agent-state" style={styles.state}>
+        {ui(`jobs.state_${state}`)}
+      </Txt>
       <Txt style={styles.dim}>{detail}</Txt>
     </View>
   )
 }
 
-function Agents({ snapshot }: { snapshot: SubagentSnapshot | undefined }): React.JSX.Element {
-  const empty = snapshot === undefined || (snapshot.running.length === 0 && snapshot.finished.length === 0)
+function AgentGroup({ snapshot, state }: { snapshot: SubagentSnapshot; state: 'running' | 'finished' }): React.JSX.Element | null {
+  const agents = snapshot[state]
+  if (agents.length === 0) return null
   return (
-    <Section testID="session-agents" title={ui('session.agents')}>
-      {snapshot === undefined || empty ? <None>{ui('subagents.none')}</None> : null}
-      {snapshot?.running.map((agent) => (
-        <AgentRow key={`r${agent.description}${String(agent.startedAt)}`} agent={agent} ms={snapshot.now - agent.startedAt} />
-      ))}
-      {snapshot?.finished.map((agent) => (
-        <AgentRow key={`f${agent.description}${String(agent.startedAt)}`} agent={agent} ms={agent.lastActivityAt - agent.startedAt} />
-      ))}
-    </Section>
+    <View testID="agent-section" {...data({ section: state })}>
+      <Foldable testID="agent-fold" title={`${ui(`session.agents_${state}`)} (${String(agents.length)})`} defaultOpen={state === 'running'}>
+        {agents.map((agent) => (
+          <AgentRow
+            key={`${state}${agent.description}${String(agent.startedAt)}`}
+            agent={agent}
+            state={state}
+            ms={state === 'running' ? snapshot.now - agent.startedAt : agent.lastActivityAt - agent.startedAt}
+          />
+        ))}
+      </Foldable>
+    </View>
+  )
+}
+
+function Agents({ snapshot }: { snapshot: SubagentSnapshot | undefined }): React.JSX.Element {
+  if (snapshot === undefined || (snapshot.running.length === 0 && snapshot.finished.length === 0))
+    return (
+      <Section testID="session-agents" title={ui('session.agents')}>
+        <None>{ui('subagents.none')}</None>
+      </Section>
+    )
+  return (
+    <View testID="session-agents" style={listStyles.page}>
+      <AgentGroup snapshot={snapshot} state="running" />
+      <AgentGroup snapshot={snapshot} state="finished" />
+    </View>
   )
 }
 
@@ -140,4 +163,5 @@ const sheet = sheetStyles(1000)
 
 const styles = StyleSheet.create({
   dim: { color: tokens.color.dim, fontSize: 12, lineHeight: 16 },
+  state: { fontSize: 12, lineHeight: 16, color: tokens.color.live },
 })

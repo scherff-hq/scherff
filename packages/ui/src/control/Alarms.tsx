@@ -1,5 +1,4 @@
 import { StyleSheet, View } from 'react-native'
-import { useState } from 'react'
 import { alarmSections, creatorText, data as shown, finishedBadge, lastRun, nextRunText, perform, recurrenceText, ui } from '@scherff/client'
 import type { RunTone } from '@scherff/client'
 import type { AlarmEntry, DashboardState } from '@scherff/client/schemas'
@@ -9,7 +8,7 @@ import { tokens } from '../theme/tokens'
 import { Txt } from '../ui/Txt'
 import { data } from '../ui/data'
 import { AlarmSettings } from './AlarmSettings'
-import { Dbtn, Fold, IconBtn, None, Section, listStyles } from './parts'
+import { Dbtn, Foldable, IconBtn, None, Section, listStyles } from './parts'
 
 const TONE_COLOR: Record<RunTone, string | undefined> = {
   ok: tokens.color.live,
@@ -111,35 +110,34 @@ function Row({ alarm, zone }: { alarm: AlarmEntry; zone: string }): React.JSX.El
 function Group({ name, alarms, scoped }: { name: 'active' | 'paused' | 'finished'; alarms: AlarmEntry[]; scoped: boolean }): React.JSX.Element | null {
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
   if (alarms.length === 0) return null
+  const title = `${ui(scoped ? `session.alarms_${name}` : `alarms.section_${name}`)} (${String(alarms.length)})`
+  const rows = alarms.map((alarm) => <Row key={alarm.id} alarm={alarm} zone={zone} />)
   return (
     <View testID="alarm-section" {...data({ section: name })}>
-      <Section title={`${ui(scoped ? `session.alarms_${name}` : `alarms.section_${name}`)} (${String(alarms.length)})`}>
-        {alarms.map((alarm) => (
-          <Row key={alarm.id} alarm={alarm} zone={zone} />
-        ))}
-      </Section>
+      {scoped ? (
+        <Foldable testID="alarm-fold" title={title} defaultOpen={name === 'active'}>
+          {rows}
+        </Foldable>
+      ) : (
+        <Section title={title}>{rows}</Section>
+      )}
     </View>
   )
 }
 
 function ArchivedGroup({ alarms, scoped }: { alarms: AlarmEntry[]; scoped: boolean }): React.JSX.Element | null {
-  const [open, setOpen] = useState(false)
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
   if (alarms.length === 0) return null
   return (
-    <Fold
+    <Foldable
       testID="alarm-archive-section"
       title={`${ui(scoped ? 'session.alarms_archive' : 'archive.section')} (${String(alarms.length)})`}
-      label={ui(open ? 'archive.collapse' : 'archive.expand')}
-      open={open}
-      onToggle={() => {
-        setOpen(!open)
-      }}
+      defaultOpen={false}
     >
       {alarms.map((alarm) => (
         <Row key={alarm.id} alarm={alarm} zone={zone} />
       ))}
-    </Fold>
+    </Foldable>
   )
 }
 

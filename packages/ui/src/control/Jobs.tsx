@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { data as shown, jobProgress, jobSections, jobState, jobUpdated, perform, ui } from '@scherff/client'
 import type { RunTone } from '@scherff/client'
@@ -9,7 +8,7 @@ import { tokens } from '../theme/tokens'
 import { Txt } from '../ui/Txt'
 import { data } from '../ui/data'
 import { anywhere } from '../chat/text-styles'
-import { Dbtn, Fold, IconBtn, None, Section, listStyles } from './parts'
+import { Dbtn, Foldable, IconBtn, None, Section, listStyles } from './parts'
 
 const TONE_COLOR: Record<RunTone, string | undefined> = {
   ok: tokens.color.live,
@@ -98,34 +97,29 @@ function Row({ job }: { job: JobEntry }): React.JSX.Element {
 
 function Group({ name, jobs, scoped }: { name: 'running' | 'ended'; jobs: JobEntry[]; scoped: boolean }): React.JSX.Element | null {
   if (jobs.length === 0) return null
+  const title = `${ui(scoped ? `session.jobs_${name}` : `jobs.section_${name}`)} (${String(jobs.length)})`
+  const rows = jobs.map((job) => <Row key={`${job.machineId}/${job.id}`} job={job} />)
   return (
     <View testID="job-section" {...data({ section: name })}>
-      <Section title={`${ui(scoped ? `session.jobs_${name}` : `jobs.section_${name}`)} (${String(jobs.length)})`}>
-        {jobs.map((job) => (
-          <Row key={`${job.machineId}/${job.id}`} job={job} />
-        ))}
-      </Section>
+      {scoped ? (
+        <Foldable testID="job-fold" title={title} defaultOpen={name === 'running'}>
+          {rows}
+        </Foldable>
+      ) : (
+        <Section title={title}>{rows}</Section>
+      )}
     </View>
   )
 }
 
 function ArchivedGroup({ jobs, scoped }: { jobs: JobEntry[]; scoped: boolean }): React.JSX.Element | null {
-  const [open, setOpen] = useState(false)
   if (jobs.length === 0) return null
   return (
-    <Fold
-      testID="job-archive-section"
-      title={`${ui(scoped ? 'session.jobs_archive' : 'archive.section')} (${String(jobs.length)})`}
-      label={ui(open ? 'archive.collapse' : 'archive.expand')}
-      open={open}
-      onToggle={() => {
-        setOpen(!open)
-      }}
-    >
+    <Foldable testID="job-archive-section" title={`${ui(scoped ? 'session.jobs_archive' : 'archive.section')} (${String(jobs.length)})`} defaultOpen={false}>
       {jobs.map((job) => (
         <Row key={`${job.machineId}/${job.id}`} job={job} />
       ))}
-    </Fold>
+    </Foldable>
   )
 }
 
