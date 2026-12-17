@@ -11,7 +11,7 @@
 
 **Scherff, tüm makinelerinizdeki yapay zekâ kodlama ajanları için kendi sunucunuzda çalışan, açık kaynaklı bir kontrol merkezidir.** Claude Code'u ve Gemini'yi (Google'ın Antigravity CLI'ı üzerinden) kendi bilgisayarlarınızda ve sunucularınızda `tmux` oturumları olarak çalıştırır; yeni ajanlar planlanıyor (sırada OpenAI Codex var). Oturumları uzaktan bir web paneli, masaüstü uygulaması, Android telefon uygulaması (iPhone planlanıyor) ya da Telegram üzerinden izler ve yanıtlarsınız; ayrıca ortak hafıza, hesaplar arası oturum devri, çok hesaplı kota takibi ve dosya aktarımı gelir. Hub'ı kendiniz barındırırsınız; konuşmalarınız, dosyalarınız ve token'larınız kendi sunucularınızda kalır.
 
-![Masaüstünde oturum listesi ve bir sohbet](../images/desktop-chat.webp)
+![Masaüstünde oturum listesi ve bir sohbet](../images/tr/desktop-chat.webp)
 
 ## Neden var
 
@@ -27,20 +27,20 @@ Scherff'i önce kendim için yaptım. Aynı anda birkaç makinede kodlama ajanı
 - **İstemciler:** web paneli (her modern tarayıcı), macOS masaüstü uygulaması, Android uygulaması (kaynaktan derlenir), Telegram. iPhone uygulaması planlanıyor.
 - Hub ve agent için küçük bir SDK ile **eklentiler**.
 
-|                                                              |                                                                             |
-| ------------------------------------------------------------ | --------------------------------------------------------------------------- |
-| ![Telefon: oturum listesi](../images/phone-list.webp)        | ![Telefon: markdown, kod ve tablo içeren sohbet](../images/phone-chat.webp) |
-| ![Masaüstü: canlı terminal](../images/desktop-terminal.webp) | ![Masaüstü: Santral](../images/desktop-control.webp)                        |
+|                                                                 |                                                                                |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| ![Telefon: oturum listesi](../images/tr/phone-list.webp)        | ![Telefon: markdown, kod ve tablo içeren sohbet](../images/tr/phone-chat.webp) |
+| ![Masaüstü: canlı terminal](../images/tr/desktop-terminal.webp) | ![Masaüstü: Santral](../images/tr/desktop-control.webp)                        |
 
 Ekran görüntüleri uydurma örnek veriler gösterir.
 
 Telefonda ve masaüstünde iş kartları, alarmlar ve Araç takımı:
 
-|                                                                                 |                                                                                    |
-| ------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| ![Telefon: çalışan, biten ve hata veren iş kartları](../images/jobs-phone.webp) | ![Masaüstü: çalışan, biten ve hata veren iş kartları](../images/jobs-desktop.webp) |
-| ![Telefon: alarm listesi](../images/alarms-phone.webp)                          | ![Masaüstü: alarm listesi](../images/alarms-desktop.webp)                          |
-| ![Telefon: Araç takımı MCP sunucu kartları](../images/toolkit-phone.webp)       | ![Masaüstü: Araç takımı MCP sunucu kartları](../images/toolkit-desktop.webp)       |
+|                                                                                    |                                                                                       |
+| ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| ![Telefon: çalışan, biten ve hata veren iş kartları](../images/tr/jobs-phone.webp) | ![Masaüstü: çalışan, biten ve hata veren iş kartları](../images/tr/jobs-desktop.webp) |
+| ![Telefon: alarm listesi](../images/tr/alarms-phone.webp)                          | ![Masaüstü: alarm listesi](../images/tr/alarms-desktop.webp)                          |
+| ![Telefon: Araç takımı MCP sunucu kartları](../images/tr/toolkit-phone.webp)       | ![Masaüstü: Araç takımı MCP sunucu kartları](../images/tr/toolkit-desktop.webp)       |
 
 ## Onu farklı kılan ne
 

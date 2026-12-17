@@ -8,10 +8,10 @@ Alarm çaldığında ya var olan bir oturuma istemini yazar ya da bir klasörde 
 
 Alarm iki yolla kurulur: `/alarm` sohbet komutu ve oturumun çağırabildiği `alarm` aracı. Santral alarmları yalnızca gösterir ve yönetir; alarm oluşturma formu yoktur.
 
-|                                                                       |                                                                          |
-| --------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| ![Telefon: alarm listesi](../images/alarms-phone.webp)                | ![Masaüstü: alarm listesi](../images/alarms-desktop.webp)                |
-| ![Telefon: arşivlenmiş alarmlar](../images/alarms-archive-phone.webp) | ![Masaüstü: arşivlenmiş alarmlar](../images/alarms-archive-desktop.webp) |
+|                                                                          |                                                                             |
+| ------------------------------------------------------------------------ | --------------------------------------------------------------------------- |
+| ![Telefon: alarm listesi](../images/tr/alarms-phone.webp)                | ![Masaüstü: alarm listesi](../images/tr/alarms-desktop.webp)                |
+| ![Telefon: arşivlenmiş alarmlar](../images/tr/alarms-archive-phone.webp) | ![Masaüstü: arşivlenmiş alarmlar](../images/tr/alarms-archive-desktop.webp) |
 
 Telefonda (solda) ve masaüstünde (sağda) alarmlar: tek seferlik ve yinelenen alarmlar, duraklatılmış bir alarm ve arşiv. Ekran görüntüleri uydurma demo verisi gösterir.
 

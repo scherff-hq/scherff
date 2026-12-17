@@ -4,10 +4,10 @@
 
 Bir oturum çoğu zaman uzun bir iş başlatır (toplu işlem, render, eğitim) ve bitene kadar söyleyecek bir şeyi olmaz. İş kartı bu işi görünür kılar: Santral işin nereye geldiğini, kaç öğenin hata verdiğini, şu an neyle uğraştığını ve hâlâ yaşayıp yaşamadığını, kimse oturuma sormadan gösterir.
 
-|                                                                                 |                                                                                    |
-| ------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| ![Telefon: çalışan, biten ve hata veren iş kartları](../images/jobs-phone.webp) | ![Masaüstü: çalışan, biten ve hata veren iş kartları](../images/jobs-desktop.webp) |
-| ![Telefon: biten işlerin arşivi](../images/jobs-archive-phone.webp)             | ![Masaüstü: biten işlerin arşivi](../images/jobs-archive-desktop.webp)             |
+|                                                                                    |                                                                                       |
+| ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| ![Telefon: çalışan, biten ve hata veren iş kartları](../images/tr/jobs-phone.webp) | ![Masaüstü: çalışan, biten ve hata veren iş kartları](../images/tr/jobs-desktop.webp) |
+| ![Telefon: biten işlerin arşivi](../images/tr/jobs-archive-phone.webp)             | ![Masaüstü: biten işlerin arşivi](../images/tr/jobs-archive-desktop.webp)             |
 
 Telefonda (solda) ve masaüstünde (sağda) iş kartları: ilerlemesi ve şu anki adımıyla çalışan işler, biten bir iş, hata veren bir iş ve biten işlerin arşivi. Ekran görüntüleri uydurma demo verisi gösterir.
 

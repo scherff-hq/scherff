@@ -4,9 +4,9 @@
 
 Her makinedeki her yapay zekâ sağlayıcısının kendi MCP sunucu listesi ve her listede kendi anahtarları vardır. Araç takımı tek listeyi hub'da tutar ve her makinede Claude, Codex, Gemini ve Antigravity ayarlarına yazar. Santral'i, sonra Araç takımı'nı açın.
 
-|                                                                           |                                                                              |
-| ------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| ![Telefon: Araç takımı MCP sunucu kartları](../images/toolkit-phone.webp) | ![Masaüstü: Araç takımı MCP sunucu kartları](../images/toolkit-desktop.webp) |
+|                                                                              |                                                                                 |
+| ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| ![Telefon: Araç takımı MCP sunucu kartları](../images/tr/toolkit-phone.webp) | ![Masaüstü: Araç takımı MCP sunucu kartları](../images/tr/toolkit-desktop.webp) |
 
 Telefonda (solda) ve masaüstünde (sağda) Araç takımı: her MCP sunucusu için bir kart, sırları ve yazıldığı makineler. Ekran görüntüleri uydurma demo verisi gösterir.
 
