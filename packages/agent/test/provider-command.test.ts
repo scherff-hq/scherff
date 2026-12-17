@@ -13,7 +13,7 @@ const accounts: Account[] = [
 function setup(env: Record<string, string | undefined>, withBin = true) {
   const home = shortDir()
   if (withBin) writeFileSync(join(home, 'claude-path'), process.execPath)
-  return { home, command: providerCommandOf({ home, accounts: () => accounts, env: () => env }) }
+  return { home, command: providerCommandOf({ home, accounts: () => accounts, env: () => env, userHome: shortDir() }) }
 }
 
 describe('providerCommand', () => {

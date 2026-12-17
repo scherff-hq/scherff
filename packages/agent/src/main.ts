@@ -18,9 +18,10 @@ export function createUsageProbe(
   selfPath: string,
   probe: Probe = probeUsage,
   which?: (name: string) => string | null,
+  userHome?: string,
 ): (account: Account) => ReturnType<typeof probeUsage> {
   return async (account) => {
-    const found = resolveClaude(home, selfPath, which)
+    const found = resolveClaude(home, selfPath, which, userHome)
     if ('error' in found) return undefined
     return probe(account, found.path, probeCwd(home))
   }

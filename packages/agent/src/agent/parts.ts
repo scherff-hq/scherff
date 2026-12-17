@@ -216,7 +216,7 @@ export function buildParts(createOptions: CreateAgentOptions, core: () => AgentC
     clock,
     scherffHome: home,
     home: userHome,
-    bin: () => claudeBin(home),
+    bin: () => claudeBin(home, userHome),
     tmuxPrefix: config.tmuxPrefix,
     onError: failure('accounts'),
     knownIds: () => providerAccounts.ids(),

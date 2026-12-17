@@ -15,9 +15,9 @@ function configuredClaude(home: string): string | undefined {
   }
 }
 
-export function resolveClaude(home: string, selfPath: string, which: (name: string) => string | null = Bun.which): ClaudeLookup {
+export function resolveClaude(home: string, selfPath: string, which: (name: string) => string | null = Bun.which, userHome: string = homedir()): ClaudeLookup {
   const configured = join(home, 'claude-path')
-  const path = configuredClaude(home) ?? which('claude') ?? findBinary('claude', { userHome: homedir(), envPath: '' }) ?? ''
+  const path = configuredClaude(home) ?? which('claude') ?? findBinary('claude', { userHome, envPath: '' }) ?? ''
   if (path === '') return { error: t('wrapper.claudeNotFound', { path: configured }) }
   if (isSelf(path, selfPath)) return { error: t('wrapper.claudeIsSelf', { claude: path, path: configured }) }
   return { path }

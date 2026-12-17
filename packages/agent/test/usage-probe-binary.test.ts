@@ -55,6 +55,7 @@ describe('usage probe binary', () => {
         return Promise.resolve(undefined)
       },
       () => null,
+      tempDir(),
     )
     expect(await probe(account)).toBeUndefined()
     expect(called).toBe(false)

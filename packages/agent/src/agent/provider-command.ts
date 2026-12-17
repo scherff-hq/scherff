@@ -7,6 +7,7 @@ export interface ProviderCommandOptions {
   home: string
   accounts(): Account[]
   env(): Env
+  userHome?: string
 }
 
 const SESSION_VARIABLES = ['SCHERFF_TAG', 'SCHERFF_ACCOUNT']
@@ -21,6 +22,6 @@ export function providerCommandOf(options: ProviderCommandOptions): (provider: s
     for (const [key, value] of Object.entries({ ...options.env(), ...overrides })) {
       if (value !== undefined && !SESSION_VARIABLES.includes(key)) env[key] = value
     }
-    return { cmd: [claudeBin(options.home)], env }
+    return { cmd: [claudeBin(options.home, options.userHome)], env }
   }
 }
