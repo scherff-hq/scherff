@@ -4,6 +4,12 @@
 
 Every AI provider on every machine has its own list of MCP servers, and each list holds its own keys. The Toolkit keeps one list on the hub and writes it into the settings of Claude, Codex, Gemini and Antigravity on each machine. Open Control, then Toolkit.
 
+|                                                               |                                                                   |
+| ------------------------------------------------------------- | ----------------------------------------------------------------- |
+| ![Phone: Toolkit MCP server cards](images/toolkit-phone.webp) | ![Desktop: Toolkit MCP server cards](images/toolkit-desktop.webp) |
+
+The Toolkit on the phone (left) and the desktop (right): one card per MCP server, with its secrets and the machines it is written to. The screenshots show made-up demo data.
+
 ## The list
 
 Each entry has a name and one of two kinds:

@@ -34,6 +34,14 @@ I built Scherff for myself. I run coding agents on several machines at once, and
 
 The screenshots show made-up demo data.
 
+Job cards, alarms and the Toolkit, on the phone and on the desktop:
+
+|                                                                                |                                                                                    |
+| ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------- |
+| ![Phone: job cards, running, finished and failed](docs/images/jobs-phone.webp) | ![Desktop: job cards, running, finished and failed](docs/images/jobs-desktop.webp) |
+| ![Phone: alarm list](docs/images/alarms-phone.webp)                            | ![Desktop: alarm list](docs/images/alarms-desktop.webp)                            |
+| ![Phone: Toolkit MCP server cards](docs/images/toolkit-phone.webp)             | ![Desktop: Toolkit MCP server cards](docs/images/toolkit-desktop.webp)             |
+
 ## What makes it different
 
 - **Shared memory across machines.** Scherff can turn `~/.claude` on every machine into one git repository (kept by the hub, or your own) so that `CLAUDE.md`, `GEMINI.md`, runbooks, skills and project memory follow you from machine to machine. Secrets and session transcripts are never shared. It is optional; see [docs/shared-memory.md](docs/shared-memory.md).

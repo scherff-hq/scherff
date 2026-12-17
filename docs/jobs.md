@@ -4,6 +4,13 @@
 
 A session often starts a long job (a batch, a render, a training run) and then has nothing to say until it ends. A job card makes that job visible: the Santral shows how far it is, how many items failed, what it is working on now, and whether it is still alive, without anyone asking the session.
 
+|                                                                           |                                                                               |
+| ------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| ![Phone: job cards, running, finished and failed](images/jobs-phone.webp) | ![Desktop: job cards, running, finished and failed](images/jobs-desktop.webp) |
+| ![Phone: archive of finished jobs](images/jobs-archive-phone.webp)        | ![Desktop: archive of finished jobs](images/jobs-archive-desktop.webp)        |
+
+Job cards on the phone (left) and the desktop (right): running jobs with progress and the current step, a finished job, a failed one, and the archive of finished jobs. The screenshots show made-up demo data.
+
 ## Registering a job
 
 The session calls the `watch_job` tool once, right after it starts the job. The tool is available to every session Scherff launches.

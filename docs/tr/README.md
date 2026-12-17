@@ -34,6 +34,14 @@ Scherff'i önce kendim için yaptım. Aynı anda birkaç makinede kodlama ajanı
 
 Ekran görüntüleri uydurma örnek veriler gösterir.
 
+Telefonda ve masaüstünde iş kartları, alarmlar ve Araç takımı:
+
+|                                                                                 |                                                                                    |
+| ------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| ![Telefon: çalışan, biten ve hata veren iş kartları](../images/jobs-phone.webp) | ![Masaüstü: çalışan, biten ve hata veren iş kartları](../images/jobs-desktop.webp) |
+| ![Telefon: alarm listesi](../images/alarms-phone.webp)                          | ![Masaüstü: alarm listesi](../images/alarms-desktop.webp)                          |
+| ![Telefon: Araç takımı MCP sunucu kartları](../images/toolkit-phone.webp)       | ![Masaüstü: Araç takımı MCP sunucu kartları](../images/toolkit-desktop.webp)       |
+
 ## Onu farklı kılan ne
 
 - **Makineler arası ortak hafıza.** Scherff her makinedeki `~/.claude` klasörünü tek bir git deposuna çevirebilir (depoyu hub tutar ya da kendi deponuz olur); böylece `CLAUDE.md`, `GEMINI.md`, runbook'lar, skill'ler ve proje hafızası makineden makineye sizinle gelir. Sırlar ve oturum kayıtları asla paylaşılmaz. İsteğe bağlıdır; bkz. [shared-memory.md](shared-memory.md).

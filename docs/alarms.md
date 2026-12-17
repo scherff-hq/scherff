@@ -8,6 +8,13 @@ When an alarm fires it either writes its prompt into a session you already have,
 
 You can make alarms in two ways: the `/alarm` chat command, and the `alarm` tool that a session can call. The Santral only shows and manages alarms; it has no form to create one.
 
+|                                                             |                                                                 |
+| ----------------------------------------------------------- | --------------------------------------------------------------- |
+| ![Phone: alarm list](images/alarms-phone.webp)              | ![Desktop: alarm list](images/alarms-desktop.webp)              |
+| ![Phone: archived alarms](images/alarms-archive-phone.webp) | ![Desktop: archived alarms](images/alarms-archive-desktop.webp) |
+
+Alarms on the phone (left) and the desktop (right): one-shot and recurring alarms, a paused one, and the archive. The screenshots show made-up demo data.
+
 ## The `/alarm` command
 
 Type it in a session's conversation or in the control conversation, from the web panel, the phone app or Telegram. In Telegram `/alarm@yourbot list` works too. The hub reads the command itself, so it behaves the same everywhere.
