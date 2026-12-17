@@ -55,12 +55,14 @@ function accountEntry(
   usage: Usage | undefined,
   last: string | undefined,
   removable: boolean,
+  usageMissing: boolean,
 ): Machines[number]['accounts'][string][number] {
   return {
     id: account.id,
     label: accountLabel(account),
     isDefault: account.isDefault,
     ...(usage === undefined ? {} : { usage }),
+    ...(usage === undefined && usageMissing ? { usageMissing: true as const } : {}),
     removable: removable && !account.isDefault,
     ...(account.loggedIn === false ? { loggedOut: true as const } : {}),
     ...(account.loggedIn === true && account.email === undefined ? { loggedIn: true as const } : {}),
@@ -242,7 +244,9 @@ export class Dashboard {
           const byAccount = links.usage(machine.id, provider)
           const removable = links.capabilitiesOf(machine.id, provider).accounts
           const lastId = await lastAccount(this.deps, machine.id, provider)
-          accounts[provider] = links.accounts(machine.id, provider).map((a) => accountEntry(a, byAccount.get(a.id), lastId, removable))
+          accounts[provider] = links
+            .accounts(machine.id, provider)
+            .map((a) => accountEntry(a, byAccount.get(a.id), lastId, removable, links.usageMissing(machine.id, provider, a.id)))
           usages.set(provider, [...(usages.get(provider) ?? []), ...[...byAccount.values()].filter((u) => u !== undefined)])
         }
       }

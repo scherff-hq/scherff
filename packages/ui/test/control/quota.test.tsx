@@ -102,6 +102,19 @@ test('a quota still missing after the wait replaces the skeleton with one short 
   expect(MISSING(rig, 'b1').length).toBe(1)
 })
 
+test('an account the agent already probed without usage shows the line at once and starts no wait', async () => {
+  const next = machines()
+  const claude = next[0]?.accounts.claude
+  const second = claude?.[1]
+  if (claude === undefined || second === undefined) throw new Error('missing')
+  claude[1] = { ...second, usageMissing: true }
+  const rig = await controlRig()
+  update(rig, next)
+  expect(SKELETON(rig).length).toBe(0)
+  expect(MISSING(rig)[0]?.textContent).toBe('Quota unavailable')
+  expect(PENDING_B1(rig).length).toBe(2)
+})
+
 test('the line follows the panel language', async () => {
   const rig = await controlRig({ locale: 'tr' })
   fire(rig)

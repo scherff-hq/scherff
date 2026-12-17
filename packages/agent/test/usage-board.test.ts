@@ -55,7 +55,21 @@ describe('usage board', () => {
     board.refresh(true)
     await board.settled()
     expect(providerAccounts.list()[0]?.loggedIn).toBe(false)
-    expect(board.entries()).toEqual([{ provider: 'gemini', accountId: 'default' }])
+    expect(board.entries()).toEqual([{ provider: 'gemini', accountId: 'default', missing: true }])
+  })
+
+  test('an account is flagged missing only after a probe finished without usage and not once usage arrives', async () => {
+    const probe: { usage?: Usage } = {}
+    const { board } = boardWith({ claude: () => Promise.resolve(probe.usage) })
+    expect(board.entries()[0]).toEqual({ accountId: 'default' })
+    board.refresh(true)
+    await board.settled()
+    expect(board.entries()[0]).toEqual({ accountId: 'default', missing: true })
+    const usage = { sevenDay: { utilization: 5 } }
+    probe.usage = usage
+    board.refresh(true)
+    await board.settled()
+    expect(board.entries()[0]).toEqual({ accountId: 'default', usage })
   })
 
   test('a logged-in probe marks the account and reports a change once', async () => {

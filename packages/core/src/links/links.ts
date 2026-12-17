@@ -43,6 +43,7 @@ export interface Links extends ProviderLookup {
   transcriptOffsets(machineId: string, offsets: TranscriptOffsets['offsets']): boolean
   accounts(machineId: string, provider: string): ProviderAccount[]
   usage(machineId: string, provider: string): ReadonlyMap<string, Usage | undefined>
+  usageMissing(machineId: string, provider: string, accountId: string): boolean
   favorites(machineId: string): MachineFavorite[]
   providerLabelsOf(machineId: string): Record<string, string>
   installableOf(machineId: string): InstallableProvider[]
@@ -197,6 +198,10 @@ class HubLinks implements Links {
     return provider === DEFAULT_PROVIDER ? link.usage : (link.providerUsage.get(provider) ?? noUsage)
   }
 
+  usageMissing(machineId: string, provider: string, accountId: string): boolean {
+    return this.links.get(machineId)?.usageMissing.has(`${provider}/${accountId}`) ?? false
+  }
+
   favorites(machineId: string): MachineFavorite[] {
     return this.links.get(machineId)?.favorites ?? this.lastFavorites.get(machineId) ?? []
   }
@@ -328,6 +333,10 @@ class HubLinks implements Links {
       case 'usage':
         link.usage = new Map(msg.entries.map((e) => [e.accountId, e.usage]))
         link.providerUsage = providerUsageOf(msg.providerEntries ?? [])
+        link.usageMissing = new Set([
+          ...msg.entries.filter((e) => e.missing === true).map((e) => `${DEFAULT_PROVIDER}/${e.accountId}`),
+          ...(msg.providerEntries ?? []).filter((e) => e.missing === true).map((e) => `${e.provider}/${e.accountId}`),
+        ])
         break
       default:
         keepStatus(link, msg)

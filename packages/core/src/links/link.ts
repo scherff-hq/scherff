@@ -11,6 +11,7 @@ export class Link {
   readonly rpc: RpcClient
   accounts: ProviderAccount[]
   usage = new Map<string, Usage | undefined>()
+  usageMissing = new Set<string>()
   providerAccounts: ProviderAccount[]
   providerUsage = new Map<string, Map<string, Usage | undefined>>()
   favorites: MachineFavorite[]

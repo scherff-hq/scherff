@@ -77,7 +77,7 @@ describe('announcing to the hub', () => {
     expect(hello?.providerAccounts).toMatchObject([{ provider: 'gemini', id: 'default', isDefault: true }])
     await waitFor(() => h.connections[0]?.of('accounts').at(-1)?.providerAccounts?.[0]?.loggedIn === false)
     expect(calls).toEqual([['agy', 'usage', '--json']])
-    expect(h.connections[0]?.of('usage').at(-1)?.providerEntries).toEqual([{ provider: 'gemini', accountId: 'default' }])
+    expect(h.connections[0]?.of('usage').at(-1)?.providerEntries).toEqual([{ provider: 'gemini', accountId: 'default', missing: true }])
   })
 })
 

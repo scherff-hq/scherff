@@ -41,6 +41,11 @@ export class UsageMonitor {
     return this.cache.get(accountId)?.usage
   }
 
+  missing(accountId: string): boolean {
+    const entry = this.cache.get(accountId)
+    return entry !== undefined && entry.usage === undefined
+  }
+
   probed(accountId: string): boolean {
     return this.cache.has(accountId)
   }

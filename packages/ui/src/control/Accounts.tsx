@@ -42,7 +42,8 @@ function AccountUsage({ machine, provider, account, quota }: { machine: Machine;
   const locale = useAppState((state) => state.locale)
   const now = useNow()
   if (!quotaPending(machine, provider, account)) return <UsageBars usage={account.usage} locale={locale} now={now} />
-  if (quota.status(`${machine.id}/${provider}/${account.id}`) === 'waiting') return <UsageBars usage={account.usage} locale={locale} now={now} waiting />
+  if (account.usageMissing !== true && quota.status(`${machine.id}/${provider}/${account.id}`) === 'waiting')
+    return <UsageBars usage={account.usage} locale={locale} now={now} waiting />
   return (
     <Txt testID="quota-missing" style={styles.missing}>
       {ui('control.usage_missing')}

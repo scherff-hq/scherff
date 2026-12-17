@@ -33,6 +33,21 @@ eachStore('the dashboard lists every machine with its state, favorites, accounts
   expect(state.mirror).toBe('summary')
 })
 
+eachStore('an account the agent probed without usage carries the missing flag to the dashboard', async (env) => {
+  const r = await controlRig(env)
+  await r.up('mac')
+  r.agents.mac?.send({
+    type: 'usage',
+    entries: [
+      { accountId: 'default', usage: { fiveHour: { utilization: 9 } } },
+      { accountId: 'ab12cd34', missing: true },
+    ],
+  } as never)
+  await until(() => r.links.usageMissing('mac', 'claude', 'ab12cd34'))
+  const accounts = (await r.control.dashboard.state()).machines[0]?.accounts.claude
+  expect(accounts?.map((a) => a.usageMissing)).toEqual([undefined, true])
+})
+
 eachStore('an offline machine keeps its last known favorites and shows no accounts', async (env) => {
   const r = await controlRig(env)
   await r.up('mac')

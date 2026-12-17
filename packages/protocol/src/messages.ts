@@ -93,9 +93,9 @@ export const transcriptOffsetsSchema = z.object({
 
 export const usageMessageSchema = z.object({
   type: z.literal('usage'),
-  entries: z.array(z.object({ accountId: z.string().min(1), usage: usageSchema.optional() })),
+  entries: z.array(z.object({ accountId: z.string().min(1), usage: usageSchema.optional(), missing: z.literal(true).optional() })),
   providerEntries: z
-    .array(z.object({ provider: z.string().min(1), accountId: z.string().min(1), usage: usageSchema.optional() }))
+    .array(z.object({ provider: z.string().min(1), accountId: z.string().min(1), usage: usageSchema.optional(), missing: z.literal(true).optional() }))
     .max(MAX_PROVIDER_ACCOUNTS)
     .optional(),
 })

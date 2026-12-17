@@ -20,6 +20,7 @@ const accountSchema = z.object({
   label: z.string(),
   isDefault: z.boolean(),
   usage: usageSchema.optional(),
+  usageMissing: z.literal(true).optional(),
   removable: z.boolean(),
   loggedOut: z.literal(true).optional(),
   loggedIn: z.literal(true).optional(),

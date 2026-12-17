@@ -149,6 +149,7 @@ export interface UsageEntry {
   provider?: string
   accountId: string
   usage?: Usage
+  missing?: true
 }
 
 export interface SyncPick {

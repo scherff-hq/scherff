@@ -48,6 +48,10 @@ export class UsageBoard {
     return this.monitors.get(provider)?.get(accountId)
   }
 
+  private missing(provider: string, accountId: string): boolean {
+    return this.monitors.get(provider)?.missing(accountId) ?? false
+  }
+
   entries(): UsageEntry[] {
     const out: UsageEntry[] = []
     if (this.monitors.has(CLAUDE)) {
@@ -82,6 +86,7 @@ export class UsageBoard {
       ...(provider === undefined ? {} : { provider }),
       accountId,
       ...(usage === undefined ? {} : { usage }),
+      ...(this.missing(provider ?? CLAUDE, accountId) ? { missing: true as const } : {}),
     }
   }
 

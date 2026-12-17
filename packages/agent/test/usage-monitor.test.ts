@@ -27,6 +27,19 @@ describe('UsageMonitor', () => {
     expect(m.get('default')).toEqual(ok)
   })
 
+  test('missing is true only after a probe finished without usage', async () => {
+    const probe: { value?: Usage } = {}
+    const { m } = monitor(() => Promise.resolve(probe.value))
+    expect(m.missing('default')).toBe(false)
+    m.refresh([DEFAULT])
+    await m.settled()
+    expect(m.missing('default')).toBe(true)
+    probe.value = ok
+    m.refresh([DEFAULT], true)
+    await m.settled()
+    expect(m.missing('default')).toBe(false)
+  })
+
   test('notifies only when the usage visibly changes; force bypasses the cache', async () => {
     let value: Usage = ok
     const calls: string[] = []
