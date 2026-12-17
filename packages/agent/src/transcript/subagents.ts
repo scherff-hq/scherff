@@ -92,14 +92,46 @@ export function lastToolName(tail: string, truncated: boolean): string | undefin
   return undefined
 }
 
-function lastToolOfFile(path: string, bytes: number): string | undefined {
+function tailOfFile(path: string, bytes: number): { tool: string | undefined; activity: string | undefined } {
   const fd = openSync(path, 'r')
   try {
     const tail = readTailText(fd, fstatSync(fd).size, bytes)
-    return lastToolName(tail.text, tail.truncated)
+    return { tool: lastToolName(tail.text, tail.truncated), activity: lastActivity(tail.text, tail.truncated) }
   } finally {
     closeSync(fd)
   }
+}
+
+const ACTIVITY_MAX = 120
+const FIRST_SENTENCE = /^.*?[.!?](?=\s|$)/
+
+function tidy(value: string): string {
+  const flat = value.replace(/\s+/g, ' ').trim()
+  return flat.length > ACTIVITY_MAX ? `${flat.slice(0, ACTIVITY_MAX - 1)}…` : flat
+}
+
+function activityOf(content: unknown[]): string | undefined {
+  const tool = content.findLast((block): block is Record<string, unknown> => isObject(block) && block.type === 'tool_use')
+  const input = tool && isObject(tool.input) ? tool.input : {}
+  const described = text(input.description)
+  if (described) return tidy(described)
+  const said = content.map((block) => (isObject(block) && block.type === 'text' ? text(block.text)?.trim() : undefined)).find((value) => value)
+  if (said) return tidy(FIRST_SENTENCE.exec(said.replace(/\s+/g, ' '))?.[0] ?? said)
+  const name = text(tool?.name)
+  if (!name) return undefined
+  const target = text(input.file_path) ?? text(input.path) ?? text(input.pattern)
+  return tidy(target ? `${name} ${basename(target)}` : name)
+}
+
+export function lastActivity(tail: string, truncated: boolean): string | undefined {
+  const lines = tailLines({ text: tail, truncated })
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const obj = parseObject(lines[i] ?? '')
+    const content = obj?.type === 'assistant' && isObject(obj.message) ? obj.message.content : undefined
+    const found = Array.isArray(content) ? activityOf(content as unknown[]) : undefined
+    if (found) return found
+  }
+  return undefined
 }
 
 function backgroundFinished(agentId: string, toolUseId: string | undefined, done: DoneIds): boolean {
@@ -144,8 +176,9 @@ function readEntry(dir: string, metaFile: string, limits: SubagentLimits, done: 
   if (agentType) entry.agentType = agentType
   if (!finished) {
     try {
-      const tool = lastToolOfFile(transcript, limits.tailBytes)
+      const { tool, activity } = tailOfFile(transcript, limits.tailBytes)
       if (tool) entry.tool = tool
+      if (activity) entry.activity = activity
     } catch {
       return { entry, finished }
     }

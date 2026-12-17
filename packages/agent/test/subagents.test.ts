@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from 'bun:test'
 import { appendFileSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { lastToolName, readSubagentContexts, readSubagents, subagentsDir } from '../src/index'
+import { lastActivity, lastToolName, readSubagentContexts, readSubagents, subagentsDir } from '../src/index'
 
 const limits = { maxListed: 2, tailBytes: 512 }
 
@@ -53,7 +53,44 @@ describe('lastToolName', () => {
   })
 })
 
+const turn = (...content: Record<string, unknown>[]) => `${JSON.stringify({ type: 'assistant', message: { content } })}\n`
+const use = (name: string, input: Record<string, unknown>) => ({ type: 'tool_use', name, input })
+const said = (value: string) => ({ type: 'text', text: value })
+
+describe('lastActivity', () => {
+  test('prefers the description of the last tool call', () => {
+    expect(lastActivity(turn(said('Looking.'), use('Bash', { description: 'Run the\n  unit tests', command: 'bun test' })), false)).toBe('Run the unit tests')
+  })
+
+  test('falls back to the first sentence of the message text', () => {
+    expect(lastActivity(turn(said('Checking the parser.  Then the rest.'), use('Read', { file_path: '/a/b.ts' })), false)).toBe('Checking the parser.')
+    expect(lastActivity(turn(said('no full stop here'), use('Bash', { description: '' })), false)).toBe('no full stop here')
+  })
+
+  test('falls back to the tool name with the basename of its target', () => {
+    expect(lastActivity(turn(use('Read', { file_path: '/src/deep/files.ts' })), false)).toBe('Read files.ts')
+    expect(lastActivity(turn(use('Grep', { path: '/src/lib', pattern: 'x' })), false)).toBe('Grep lib')
+    expect(lastActivity(turn(use('Glob', { pattern: '**/*.ts' })), false)).toBe('Glob *.ts')
+    expect(lastActivity(turn(use('Task', {})), false)).toBe('Task')
+  })
+
+  test('cuts at 120 characters with an ellipsis and uses the newest assistant entry', () => {
+    const out = lastActivity(`${turn(said('Old one.'))}${turn(use('Bash', { description: 'x'.repeat(200) }))}`, false)
+    expect(out).toBe(`${'x'.repeat(119)}…`)
+    expect(lastActivity(JSON.stringify({ type: 'user', message: { content: [said('u')] } }), false)).toBeUndefined()
+  })
+})
+
 describe('readSubagents', () => {
+  test('fills the activity of running agents only', () => {
+    const f = fixture()
+    f.add('a', meta({ description: 'A' }), turn(use('Read', { file_path: '/x/files.ts' })), 1000)
+    f.add('b', meta({ description: 'B', finished: true }), turn(use('Read', { file_path: '/x/files.ts' })), 2000)
+    const snap = readSubagents(f.transcript, limits, 9)
+    expect(snap.running[0]?.activity).toBe('Read files.ts')
+    expect(snap.finished[0]?.activity).toBeUndefined()
+  })
+
   test('splits running from finished, sorts them, caps the lists and keeps the totals', () => {
     const f = fixture()
     f.add('a', meta({ description: 'A' }), assistant('Read'), 1000)

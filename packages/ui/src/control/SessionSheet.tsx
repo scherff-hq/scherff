@@ -35,6 +35,11 @@ function AgentRow({ agent, ms, state }: { agent: Agent; ms: number; state: 'runn
       <Txt testID="agent-state" style={styles.state}>
         {ui(`jobs.state_${state}`)}
       </Txt>
+      {state === 'running' && agent.activity ? (
+        <Txt testID="agent-activity" style={[styles.activity, anywhere]}>
+          {agent.activity}
+        </Txt>
+      ) : null}
       <Txt style={styles.dim}>{detail}</Txt>
     </View>
   )
@@ -163,5 +168,6 @@ const sheet = sheetStyles(1000)
 
 const styles = StyleSheet.create({
   dim: { color: tokens.color.dim, fontSize: 12, lineHeight: 16 },
+  activity: { color: tokens.color.text, fontSize: 12, lineHeight: 16 },
   state: { fontSize: 12, lineHeight: 16, color: tokens.color.live },
 })

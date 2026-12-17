@@ -33,10 +33,10 @@ const SNAPSHOT = {
   runningCount: 2,
   finishedCount: 1,
   running: [
-    { description: 'Sweep the logs', agentType: 'explore', startedAt: 0, lastActivityAt: 500_000 },
+    { description: 'Sweep the logs', agentType: 'explore', startedAt: 0, lastActivityAt: 500_000, activity: 'Reading the log index' },
     { description: 'Check the tests', startedAt: 100_000, lastActivityAt: 500_000 },
   ],
-  finished: [{ description: 'Read the docs', startedAt: 0, lastActivityAt: 60_000 }],
+  finished: [{ description: 'Read the docs', startedAt: 0, lastActivityAt: 60_000, activity: 'Stale words' }],
 }
 
 const JOBS: JobEntry[] = [
@@ -73,7 +73,7 @@ async function sheet(extra: Parameters<typeof session>[1] = {}) {
 
 test('the chip counts the jobs and alarms of the chain only, with zeros kept', async () => {
   const rig = await opened({ capabilities: { ...CAPS, subagents: false } })
-  expect(chipOf(rig).textContent).toBe(en['session.chip_short'].replace('{jobs}', '2').replace('{alarms}', '1'))
+  expect(chipOf(rig).textContent).toBe(en['session.chip_short'].replace('{jobs}', '1').replace('{alarms}', '1'))
   cleanup()
   const empty = chatRig({ dashboard: dashboard({ sessions: [session(1, { capabilities: { ...CAPS, subagents: false } })] }) })
   await empty.open(1)
@@ -173,7 +173,7 @@ test('the chip fetches the agent count when it mounts and shows it without the s
   await flush()
   expect(rig.view.queryAllByTestId('session-sheet-body').length).toBe(0)
   expect(rig.snapshots().length).toBe(1)
-  expect(chipOf(rig).textContent).toBe(en['session.chip'].replace('{jobs}', '2').replace('{alarms}', '1').replace('{agents}', '2'))
+  expect(chipOf(rig).textContent).toBe(en['session.chip'].replace('{jobs}', '1').replace('{alarms}', '1').replace('{agents}', '2'))
 })
 
 test('opening the sheet fetches the subagents quietly, lists them and puts their number on the chip', async () => {
@@ -183,7 +183,14 @@ test('opening the sheet fetches the subagents quietly, lists them and puts their
   const agents = rig.view.getByTestId('session-agents')
   expect(agents.textContent).toContain('Sweep the logs')
   expect(agents.textContent).toContain('Check the tests')
-  expect(chipOf(rig).textContent).toBe(en['session.chip'].replace('{jobs}', '2').replace('{alarms}', '1').replace('{agents}', '2'))
+  expect(chipOf(rig).textContent).toBe(en['session.chip'].replace('{jobs}', '1').replace('{alarms}', '1').replace('{agents}', '2'))
+})
+
+test('a running agent shows its activity on its own line and a finished one does not', async () => {
+  const rig = await sheet()
+  const lines = rig.view.queryAllByTestId('agent-activity').map((node) => node.textContent)
+  expect(lines).toEqual(['Reading the log index'])
+  expect(rig.view.getByTestId('session-agents').textContent).not.toContain('Stale words')
 })
 
 test('a session whose provider has no subagents gets no agents section and no request', async () => {

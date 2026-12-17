@@ -123,6 +123,7 @@ const subagentEntrySchema = z.object({
   startedAt: z.number(),
   lastActivityAt: z.number(),
   tool: z.string().optional(),
+  activity: z.string().optional(),
 })
 
 export const subagentSnapshotSchema = z.object({
