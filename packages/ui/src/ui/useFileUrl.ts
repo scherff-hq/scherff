@@ -52,5 +52,5 @@ export function useFileUrl(fileId: string, wanted = true, onFail?: () => void): 
       live = false
     }
   }, [host, cache, fileId, wanted, onFail])
-  return cache.get(fileId)
+  return wanted ? cache.get(fileId) : undefined
 }

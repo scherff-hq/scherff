@@ -206,6 +206,24 @@ test('two tiles of one file and a remount share a single download', async () => 
   expect(urls.length).toBe(1)
 })
 
+test('a video played before does not start again when its tile mounts anew', async () => {
+  const host = fakeHost({ fileUrl: (id) => Promise.resolve(`http://127.0.0.1/api/files/${id}`) })
+  const tile = () => (
+    <HostContext.Provider value={host}>
+      <InlineMedia kind="video" fileId={ulid(52)} name="clip.mp4" />
+    </HostContext.Provider>
+  )
+  const first = renderUi(tile(), { host })
+  await flush()
+  await startVideo(first)
+  expect(first.getByLabelText('clip.mp4').getAttribute('src')).toBe(`http://127.0.0.1/api/files/${ulid(52)}`)
+  first.unmount()
+  const second = renderUi(tile(), { host })
+  await flush()
+  expect(second.getByLabelText('clip.mp4').getAttribute('src')).toBeNull()
+  expect(second.getByRole('button', { name: en['files.play'] })).toBeTruthy()
+})
+
 test('the seek slider answers the arrow, home and end keys', async () => {
   const view = mountWeb(block('clip.mp4', 'video/mp4'))
   await flush()
