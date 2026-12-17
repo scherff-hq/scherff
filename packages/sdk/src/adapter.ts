@@ -68,7 +68,7 @@ export interface AdapterContext {
   dataDir: string
   readState(): Promise<ReadStateEntry[]>
   lastSeq(): Promise<number>
-  files: { read(fileId: Ulid): Promise<FileContent | undefined> }
+  files: { read(fileId: Ulid): Promise<FileContent | undefined>; poster(fileId: Ulid): Promise<Uint8Array | undefined> }
   term: AdapterTerm
   log(entry: AdapterLogEntry): void
 }

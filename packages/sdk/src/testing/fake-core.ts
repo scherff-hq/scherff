@@ -28,6 +28,7 @@ export interface FakeCore {
   readState: ReadStateEntry[]
   dashboard: DashboardState
   files: Map<Ulid, FileContent>
+  posters: Map<Ulid, Uint8Array>
   sent: Intent[]
   reply: (intent: Intent) => IntentResult
   pastSessions: { sessionId: string; cwd: string; title: string; mtime: number }[]
@@ -51,6 +52,7 @@ export function fakeCore(): FakeCore {
     readState: [],
     dashboard: emptyDashboard,
     files: new Map(),
+    posters: new Map(),
     sent: [],
     reply: () => ({ ok: true }),
     pastSessions: [],
@@ -104,7 +106,7 @@ function wire(core: FakeCore): void {
     core.pastCalls.push(provider === undefined ? [machineId, cwd, limit] : [machineId, cwd, limit, provider])
     return Promise.resolve(core.pastSessions)
   }
-  ctx.files = { read: (fileId) => Promise.resolve(core.files.get(fileId)) }
+  ctx.files = { read: (fileId) => Promise.resolve(core.files.get(fileId)), poster: (fileId) => Promise.resolve(core.posters.get(fileId)) }
   ctx.term = {
     open: (conversationId) => {
       core.term.opened.push(conversationId)

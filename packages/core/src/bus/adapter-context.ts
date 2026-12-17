@@ -71,7 +71,7 @@ export function createAdapterContext(options: AdapterContextOptions): ScopedCont
     dataDir,
     readState: () => store.readState(),
     lastSeq: () => store.events.last(),
-    files: { read: (fileId) => store.files.read(fileId) },
+    files: { read: (fileId) => store.files.read(fileId), poster: (fileId) => store.files.poster(fileId) },
     term: backend.term,
     log: (entry) => {
       log(entry)
