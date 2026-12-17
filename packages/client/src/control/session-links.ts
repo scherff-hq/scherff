@@ -28,8 +28,8 @@ export function sessionLinks(dashboard: DashboardState | undefined, conversation
 }
 
 export function linksChip(links: SessionLinks, agents: number | null | undefined): string {
-  const jobs = links.jobs.filter((job) => job.archivedAt === undefined).length
-  const alarms = links.alarms.filter((alarm) => alarm.archivedAt === undefined).length
+  const jobs = links.jobs.filter((job) => job.state === 'running').length
+  const alarms = links.alarms.filter((alarm) => alarm.status === 'active').length
   if (agents === undefined) return ui('session.chip_short', { jobs, alarms })
   return agents === null ? ui('session.chip_pending', { jobs, alarms }) : ui('session.chip', { jobs, alarms, agents })
 }

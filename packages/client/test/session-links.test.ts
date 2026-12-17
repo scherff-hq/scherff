@@ -77,8 +77,15 @@ test('only jobs and alarms of the chain are kept, and entries without a conversa
   expect(sessionLinks(undefined, all, id(2))).toEqual({ jobs: [], alarms: [] })
 })
 
-test('the chip counts live entries only, shows zeros, and leaves the agents out until they are known', () => {
-  const links = sessionLinks(dash([job(1, id(1)), job(2, id(1), { archivedAt: 5 })], [alarm(1, id(1))]), conversations([[1, undefined]]), id(1))
+test('the chip counts running jobs and active alarms only, shows zeros, and leaves the agents out until they are known', () => {
+  const links = sessionLinks(
+    dash(
+      [job(1, id(1)), job(2, id(1), { state: 'finished' }), job(3, id(1), { archivedAt: 5, state: 'failed' })],
+      [alarm(1, id(1)), alarm(2, id(1), { status: 'done' })],
+    ),
+    conversations([[1, undefined]]),
+    id(1),
+  )
   expect(linksChip(links, undefined)).toBe(en['session.chip_short'].replace('{jobs}', '1').replace('{alarms}', '1'))
   expect(linksChip(links, null)).toBe(en['session.chip_pending'].replace('{jobs}', '1').replace('{alarms}', '1'))
   expect(linksChip(links, 3)).toBe(en['session.chip'].replace('{jobs}', '1').replace('{alarms}', '1').replace('{agents}', '3'))
