@@ -1,7 +1,6 @@
 import { View } from 'react-native'
 import type { ReactNode } from 'react'
 import { useHost } from '../host'
-import { useFileUrl } from '../ui/useFileUrl'
 import { canInline, InlineMedia } from './Inline'
 import { kindOf } from './kind'
 import { LocalFile } from './LocalFile'
@@ -9,10 +8,9 @@ import { PlainFile } from './PlainFile'
 import type { FileBlock } from './types'
 
 function WebMedia({ block, caption }: { block: FileBlock; caption: ReactNode }): React.JSX.Element {
-  const url = useFileUrl(block.fileId, true)
   return (
     <View testID="file-media">
-      <InlineMedia kind={kindOf(block.mime)} url={url} name={block.name} />
+      <InlineMedia kind={kindOf(block.mime)} fileId={block.fileId} name={block.name} />
       {caption}
     </View>
   )
