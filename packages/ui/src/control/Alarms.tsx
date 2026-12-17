@@ -108,12 +108,12 @@ function Row({ alarm, zone }: { alarm: AlarmEntry; zone: string }): React.JSX.El
   )
 }
 
-function Group({ name, alarms }: { name: 'active' | 'paused' | 'finished'; alarms: AlarmEntry[] }): React.JSX.Element | null {
+function Group({ name, alarms, scoped }: { name: 'active' | 'paused' | 'finished'; alarms: AlarmEntry[]; scoped: boolean }): React.JSX.Element | null {
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
   if (alarms.length === 0) return null
   return (
     <View testID="alarm-section" {...data({ section: name })}>
-      <Section title={`${ui(`alarms.section_${name}`)} (${String(alarms.length)})`}>
+      <Section title={`${ui(scoped ? `session.alarms_${name}` : `alarms.section_${name}`)} (${String(alarms.length)})`}>
         {alarms.map((alarm) => (
           <Row key={alarm.id} alarm={alarm} zone={zone} />
         ))}
@@ -122,14 +122,14 @@ function Group({ name, alarms }: { name: 'active' | 'paused' | 'finished'; alarm
   )
 }
 
-function ArchivedGroup({ alarms }: { alarms: AlarmEntry[] }): React.JSX.Element | null {
+function ArchivedGroup({ alarms, scoped }: { alarms: AlarmEntry[]; scoped: boolean }): React.JSX.Element | null {
   const [open, setOpen] = useState(false)
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
   if (alarms.length === 0) return null
   return (
     <Fold
       testID="alarm-archive-section"
-      title={`${ui('archive.section')} (${String(alarms.length)})`}
+      title={`${ui(scoped ? 'session.alarms_archive' : 'archive.section')} (${String(alarms.length)})`}
       label={ui(open ? 'archive.collapse' : 'archive.expand')}
       open={open}
       onToggle={() => {
@@ -143,27 +143,27 @@ function ArchivedGroup({ alarms }: { alarms: AlarmEntry[] }): React.JSX.Element 
   )
 }
 
-export function Alarms({ dashboard }: { dashboard: DashboardState }): React.JSX.Element {
+export function Alarms({ dashboard, scoped = false }: { dashboard: DashboardState; scoped?: boolean }): React.JSX.Element {
   const session = useSession()
   const sections = alarmSections(dashboard.alarms)
   const spent = sections.finished.some((alarm) => alarm.status === 'done' && alarm.schedule.kind === 'once')
   return (
     <View testID="alarms" style={listStyles.page}>
-      {spent ? (
+      {spent && !scoped ? (
         <View style={styles.bulk}>
           <Dbtn small testID="alarms-archive-finished" label={ui('archive.finished')} onPress={() => perform(session, { type: 'alarm.archiveFinished' })} />
         </View>
       ) : null}
       {dashboard.alarms.length === 0 ? (
         <Section>
-          <None>{ui('alarms.empty')}</None>
+          <None>{ui(scoped ? 'session.empty_alarms' : 'alarms.empty')}</None>
         </Section>
       ) : null}
-      <Group name="active" alarms={sections.active} />
-      <Group name="paused" alarms={sections.paused} />
-      <Group name="finished" alarms={sections.finished} />
-      <ArchivedGroup alarms={sections.archived} />
-      {dashboard.alarmSettings === undefined ? null : <AlarmSettings settings={dashboard.alarmSettings} />}
+      <Group name="active" alarms={sections.active} scoped={scoped} />
+      <Group name="paused" alarms={sections.paused} scoped={scoped} />
+      <Group name="finished" alarms={sections.finished} scoped={scoped} />
+      <ArchivedGroup alarms={sections.archived} scoped={scoped} />
+      {scoped || dashboard.alarmSettings === undefined ? null : <AlarmSettings settings={dashboard.alarmSettings} />}
     </View>
   )
 }

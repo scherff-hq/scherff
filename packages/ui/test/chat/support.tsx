@@ -5,6 +5,8 @@ import type { Boot } from '@scherff/client'
 import type { UiHost } from '../../src/host'
 import type { Session } from '../../src/session'
 import type { Message } from '@scherff/sdk/browser'
+import { ControlProvider } from '../../src/control/context'
+import { SessionSheet } from '../../src/control/SessionSheet'
 import { ChatScreen } from '../../src/screens'
 import { InsetsOverrideContext } from '../../src/ui/safe'
 import type { Insets } from '../../src/ui/safe'
@@ -47,6 +49,12 @@ export function listProp(node: Element, name: string): unknown {
   throw new Error(`no list prop ${name}`)
 }
 
+const isSnapshot = (call: { method: string; path: string; body?: unknown }): boolean =>
+  call.method === 'POST' &&
+  call.path === 'intent' &&
+  (call.body as { action?: { type?: string; quiet?: boolean } }).action?.type === 'session.subagents' &&
+  (call.body as { action: { quiet?: boolean } }).action.quiet === true
+
 export function chatRig(options: RigOptions = {}) {
   const locale = options.locale ?? 'en'
   setUiLocale(locale)
@@ -57,31 +65,37 @@ export function chatRig(options: RigOptions = {}) {
   const result = { value: { ok: true } as unknown, status: 200 }
   const uploads: FormData[] = []
   const gate: { wait: Promise<void> | undefined } = { wait: undefined }
-  const wrap = sessionWrap(<ChatScreen />, {
-    ...(options.host === undefined ? {} : { host: options.host }),
-    ...(options.storage === undefined ? {} : { storage: options.storage }),
-    wrapFetch: (inner) =>
-      ((input: Parameters<typeof fetch>[0], init?: RequestInit) => {
-        if (init?.body instanceof FormData) {
-          uploads.push(init.body)
-          const answer = (): Response => Response.json(result.value, { status: result.status })
-          return gate.wait === undefined ? Promise.resolve(answer()) : gate.wait.then(answer)
-        }
-        return inner(input, init)
-      }) as typeof fetch,
-    boot: {
-      ...(options.dashboard === undefined ? {} : { dashboard: options.dashboard }),
-      locale,
-      conversations: [conversation(1), conversation(2)],
-      readState: Object.entries(options.unread ?? {}).map(([n, unread]) => ({ conversationId: ulid(Number(n)), unread })),
+  const wrap = sessionWrap(
+    <ControlProvider>
+      <ChatScreen />
+      <SessionSheet />
+    </ControlProvider>,
+    {
+      ...(options.host === undefined ? {} : { host: options.host }),
+      ...(options.storage === undefined ? {} : { storage: options.storage }),
+      wrapFetch: (inner) =>
+        ((input: Parameters<typeof fetch>[0], init?: RequestInit) => {
+          if (init?.body instanceof FormData) {
+            uploads.push(init.body)
+            const answer = (): Response => Response.json(result.value, { status: result.status })
+            return gate.wait === undefined ? Promise.resolve(answer()) : gate.wait.then(answer)
+          }
+          return inner(input, init)
+        }) as typeof fetch,
+      boot: {
+        ...(options.dashboard === undefined ? {} : { dashboard: options.dashboard }),
+        locale,
+        conversations: [conversation(1), conversation(2)],
+        readState: Object.entries(options.unread ?? {}).map(([n, unread]) => ({ conversationId: ulid(Number(n)), unread })),
+      },
+      toast: (text) => void toasts.push(String(text)),
+      away: () => away.value,
+      setup: (fake) => {
+        for (const id of [ulid(1), ulid(2)]) fake.on('GET', `messages?conversation=${id}`, () => ({ body: { messages: history.get(id) ?? [] } }))
+        fake.on('POST', 'intent', () => ({ status: result.status, body: result.value }))
+      },
     },
-    toast: (text) => void toasts.push(String(text)),
-    away: () => away.value,
-    setup: (fake) => {
-      for (const id of [ulid(1), ulid(2)]) fake.on('GET', `messages?conversation=${id}`, () => ({ body: { messages: history.get(id) ?? [] } }))
-      fake.on('POST', 'intent', () => ({ status: result.status, body: result.value }))
-    },
-  })
+  )
   const view = renderUi(
     options.insets === undefined ? wrap.element : <InsetsOverrideContext.Provider value={options.insets}>{wrap.element}</InsetsOverrideContext.Provider>,
     { width: options.width ?? 1280, ...(options.fontScale === undefined ? {} : { fontScale: options.fontScale }) },
@@ -153,7 +167,8 @@ export function chatRig(options: RigOptions = {}) {
         ;(listProp(rig.view.getByTestId('scroller'), 'onEndReached') as () => void)()
       })
     },
-    intents: () => wrap.fake.calls.filter((call) => call.method === 'POST' && call.path === 'intent'),
+    intents: () => wrap.fake.calls.filter((call) => call.method === 'POST' && call.path === 'intent' && !isSnapshot(call)),
+    snapshots: () => wrap.fake.calls.filter(isSnapshot),
     marks: () => wrap.fake.calls.filter((call) => call.method === 'POST' && call.path.startsWith('read')),
   }
   return rig

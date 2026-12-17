@@ -1,44 +1,22 @@
 import { useRef } from 'react'
 import type { ComponentRef } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
-import { choicesOf, ui } from '@scherff/client'
-import type { Entry, SessionChoice } from '@scherff/client'
+import { choicesOf, linksChip, sessionLinks, ui } from '@scherff/client'
+import type { SessionChoice } from '@scherff/client'
 import { useMenu } from '../list/Menu'
 import { useStateVersion } from '../list/useVersion'
-import { Spinner, useBusy, useLate } from '../shell/Loader'
 import { useAppState, useSession } from '../session'
 import { motion } from '../theme/motion'
 import { tokens } from '../theme/tokens'
 import { Txt } from '../ui/Txt'
 import { data } from '../ui/data'
+import { useControl } from './context'
 import { controlFade, instant } from './parts'
+import { useSubagents } from './SessionSheet'
 import { growing } from '../list/touch'
 
-const VISIBLE_CHIPS = 3
 const MENU_GAP = 4
 const MORE_OWNER = 'head-more'
-
-function Chip({ kind, label, onPress }: { kind: string; label: React.ReactNode; onPress: () => unknown }): React.JSX.Element {
-  const { busy, run } = useBusy()
-  const late = useLate(busy)
-  return (
-    <Pressable
-      testID="head-chip"
-      role="button"
-      {...data({ kind })}
-      accessibilityState={{ disabled: busy, busy }}
-      disabled={busy}
-      {...instant}
-      onPress={() => {
-        void run(() => Promise.resolve(onPress()))
-      }}
-      style={(state) => [styles.chip, state.pressed && { transform: [{ scale: motion.pressScale }] }, controlFade, busy && { opacity: 0.75 }]}
-    >
-      <Txt style={[styles.text, busy && late && { opacity: 0 }]}>{label}</Txt>
-      {busy ? <Spinner color={tokens.color.text} style={styles.center} /> : null}
-    </Pressable>
-  )
-}
 
 function More({ rest }: { rest: SessionChoice[] }): React.JSX.Element {
   const menu = useMenu()
@@ -76,23 +54,41 @@ function More({ rest }: { rest: SessionChoice[] }): React.JSX.Element {
   )
 }
 
-function chipsOf(session: ReturnType<typeof useSession>, entry: Entry): React.JSX.Element[] {
-  const all = choicesOf(session, entry)
-  const shown = all.filter((choice) => choice.primary).slice(0, VISIBLE_CHIPS)
-  const rest = all.filter((choice) => !shown.includes(choice))
-  const chips = shown.map((choice) => <Chip key={choice.kind} kind={choice.kind} label={choice.label} onPress={choice.run} />)
-  return rest.length === 0 ? chips : [...chips, <More key="more" rest={rest} />]
+function LinksChip({ id }: { id: string }): React.JSX.Element {
+  const session = useSession()
+  const { sessionSheet } = useControl()
+  const dashboard = useAppState((state) => state.dashboard)
+  const snapshot = sessionSheet.agents[id]
+  const counted = dashboard?.sessions.find((item) => item.conversationId === id)?.capabilities.subagents === true
+  useSubagents(id, counted)
+  const agents = counted ? (snapshot?.runningCount ?? null) : undefined
+  const label = linksChip(sessionLinks(dashboard, session.state.conversations, id), agents)
+  return (
+    <Pressable
+      testID="head-chip"
+      role="button"
+      {...data({ kind: 'links' })}
+      {...instant}
+      onPress={() => {
+        sessionSheet.open(id)
+      }}
+      style={(state) => [styles.chip, state.pressed && { transform: [{ scale: motion.pressScale }] }, controlFade]}
+    >
+      <Txt style={styles.text}>{label}</Txt>
+    </Pressable>
+  )
 }
 
-export function HeaderActions({ id }: { id: string }): React.JSX.Element | null {
+export function HeaderActions({ id }: { id: string }): React.JSX.Element {
   const session = useSession()
   useStateVersion()
   useAppState((state) => state.locale)
   const entry = session.state.dashboard?.sessions.find((item) => item.conversationId === id)
-  if (entry === undefined) return null
+  const rest = entry === undefined ? [] : choicesOf(session, entry)
   return (
     <View testID="head-actions" style={styles.row}>
-      {chipsOf(session, entry)}
+      <LinksChip id={id} />
+      {rest.length === 0 ? null : <More rest={rest} />}
     </View>
   )
 }
@@ -110,5 +106,4 @@ const styles = StyleSheet.create({
     position: 'relative',
   },
   text: { fontSize: 13, lineHeight: 17.0625 },
-  center: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center' },
 })

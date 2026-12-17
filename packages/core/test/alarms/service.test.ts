@@ -340,6 +340,16 @@ eachStore('a title is trimmed and a longest title still parses as a dashboard en
   for (const entry of entries) expect(alarmEntrySchema.safeParse(entry).success).toBe(true)
 })
 
+eachStore('an entry carries the conversation that created the alarm, else the one it targets', async (env) => {
+  const { r, service, session } = await setup(env)
+  const byUser = ok(await service.create(user, { ...conversationAlarm(session, 'p1'), title: 'by user' }))
+  const bySession = ok(await service.create({ kind: 'session', conversationId: session }, { when: once, prompt: 'p2', target: { kind: 'self' } }))
+  const entries = await alarmEntries(r.store, r.machines, () => true)
+  expect(entries.find((entry) => entry.id === byUser.id)?.conversationId).toBe(session)
+  expect(entries.find((entry) => entry.id === bySession.id)?.conversationId).toBe(session)
+  for (const entry of entries) expect(alarmEntrySchema.safeParse(entry).success).toBe(true)
+})
+
 eachStore('two creates at once cannot both pass a cap of one', async (env) => {
   const { r, service, session } = await setup(env, { maxActive: 1, maxActivePerSession: 1 })
   const results = await Promise.all([service.create(user, conversationAlarm(session, 'p1')), service.create(user, conversationAlarm(session, 'p2'))])

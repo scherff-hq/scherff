@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test'
 import { fireEvent } from '@testing-library/react'
 import { applyBoot, en, MESSAGES_DEFAULT_LIMIT } from '@scherff/client'
+import { ControlProvider } from '../../src/control/context'
 import { ChatScreen } from '../../src/screens'
 import type { PickedFile } from '../../src/host'
 import { bootPayload } from '../support'
@@ -103,7 +104,14 @@ test('loading older messages shows a small spinner pill that does not move the s
 })
 
 test('hovering or pressing a conversation row fetches its newest page once so the later open needs no wait', async () => {
-  const rig = listRig({ conversations: [conversation(1), conversation(2)], extra: <ChatScreen /> })
+  const rig = listRig({
+    conversations: [conversation(1), conversation(2)],
+    extra: (
+      <ControlProvider>
+        <ChatScreen />
+      </ControlProvider>
+    ),
+  })
   const path = `messages?conversation=${ulid(2)}`
   const gate = rig.fake.hold('GET', path)
   rig.fake.on('GET', path, () => ({ body: { messages: [message(2, ulid(2))] } }))
@@ -124,7 +132,14 @@ test('hovering or pressing a conversation row fetches its newest page once so th
 })
 
 test('a conversation row on screen fetches its newest page by itself so the open needs no wait', async () => {
-  const rig = listRig({ conversations: [conversation(1), conversation(2)], extra: <ChatScreen /> })
+  const rig = listRig({
+    conversations: [conversation(1), conversation(2)],
+    extra: (
+      <ControlProvider>
+        <ChatScreen />
+      </ControlProvider>
+    ),
+  })
   rig.fake.on('GET', `messages?conversation=${ulid(2)}`, () => ({ body: { messages: [message(2, ulid(2))] } }))
   await act(() => new Promise<void>((resolve) => setTimeout(resolve, 500)))
   await rig.settle()
@@ -139,7 +154,14 @@ test('a conversation row on screen fetches its newest page by itself so the open
 })
 
 test('a prefetched conversation opens without a skeleton or a second request', async () => {
-  const rig = listRig({ conversations: [conversation(1), conversation(2)], extra: <ChatScreen /> })
+  const rig = listRig({
+    conversations: [conversation(1), conversation(2)],
+    extra: (
+      <ControlProvider>
+        <ChatScreen />
+      </ControlProvider>
+    ),
+  })
   rig.fake.on('GET', `messages?conversation=${ulid(2)}`, () => ({ body: { messages: [message(2, ulid(2))] } }))
   const row = must(rowOf(rig, 2))
   fireEvent.mouseEnter(row)

@@ -47,7 +47,6 @@ export interface SessionChoice {
   kind: string
   label: Shown
   run: () => Promise<unknown>
-  primary: boolean
 }
 
 export function choicesOf(env: ActionEnv, entry: Entry): SessionChoice[] {
@@ -61,17 +60,15 @@ export function choicesOf(env: ActionEnv, entry: Entry): SessionChoice[] {
     kind: 'action',
     label: labelText(env.state, item.label),
     run: act(item.action),
-    primary: item.action.type === 'session.close',
   }))
-  if (caps.compact) out.push({ kind: 'compact', label: ui('head.compact'), run: act({ type: 'session.compact', conversationId: id }), primary: true })
-  if (caps.subagents) out.push({ kind: 'subagents', label: ui('head.subagents'), run: act({ type: 'session.subagents', conversationId: id }), primary: true })
+  if (caps.compact) out.push({ kind: 'compact', label: ui('head.compact'), run: act({ type: 'session.compact', conversationId: id }) })
+  if (caps.subagents) out.push({ kind: 'subagents', label: ui('head.subagents'), run: act({ type: 'session.subagents', conversationId: id }) })
   if (entry.autoAccept !== undefined) {
     const on = !entry.autoAccept
     out.push({
       kind: 'autoAccept',
       label: ui(on ? 'head.auto_accept_on' : 'head.auto_accept_off'),
       run: act({ type: 'session.autoAccept', conversationId: id, on }),
-      primary: false,
     })
   }
   const targets = caps.handoff ? (env.state.dashboard?.machines ?? []).filter((machine) => machine.online && machine.id !== entry.machineId) : []
@@ -80,7 +77,6 @@ export function choicesOf(env: ActionEnv, entry: Entry): SessionChoice[] {
       kind: `handoff:${machine.id}`,
       label: ui('head.handoff', { machine: machine.name }),
       run: act({ type: 'session.handoff', conversationId: id, target: machine.id }),
-      primary: false,
     })
   }
   return out

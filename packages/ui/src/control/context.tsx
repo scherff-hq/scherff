@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { controlOf, subscribe } from '@scherff/client'
+import type { SubagentSnapshot } from '@scherff/client'
 import { createLoginRun } from '../flows/login-run'
 import type { LoginRun } from '../flows/login-run'
 import { BodyDialogs } from '../flows/Dialogs'
@@ -18,7 +19,16 @@ interface ControlFlows {
 type DialogKind = 'new' | 'resume' | 'machine'
 export type DialogHost = 'santral' | 'body'
 
+interface SessionSheetState {
+  id: string | undefined
+  open: (id: string) => void
+  close: () => void
+  agents: Record<string, SubagentSnapshot>
+  setAgents: (id: string, snapshot: SubagentSnapshot) => void
+}
+
 export interface Control {
+  sessionSheet: SessionSheetState
   open: boolean
   dialog: { kind: DialogKind; host: DialogHost } | undefined
   closeDialog: () => void
@@ -117,12 +127,38 @@ function useOpenSantral(
   )
 }
 
+function useCloseOnSwitch(state: ReturnType<typeof useSession>['state'], open: boolean, over: { current: string | undefined }, closeSantral: () => void): void {
+  useEffect(
+    () =>
+      subscribe(state, () => {
+        if (open && state.current !== over.current) closeSantral()
+      }),
+    [state, open, over, closeSantral],
+  )
+}
+
+function useSessionSheet(): SessionSheetState {
+  const [id, setId] = useState<string | undefined>(undefined)
+  const [agents, setAgentsState] = useState<Record<string, SubagentSnapshot>>({})
+  const open = useCallback((target: string) => {
+    setId(target)
+  }, [])
+  const close = useCallback(() => {
+    setId(undefined)
+  }, [])
+  const setAgents = useCallback((target: string, snapshot: SubagentSnapshot) => {
+    setAgentsState((now) => ({ ...now, [target]: snapshot }))
+  }, [])
+  return useMemo(() => ({ id, open, close, agents, setAgents }), [id, open, close, agents, setAgents])
+}
+
 export function ControlProvider({ children }: { children: ReactNode }): React.JSX.Element {
   const { state } = useSession()
   const [open, setOpen] = useState(false)
   const [start, setStart] = useState<View>('cards')
   const { dialog, closeDialog, repoRun, flows, dropSantralDialog } = useFlows(open)
   const login = useLoginRun()
+  const sessionSheet = useSessionSheet()
   const over = useRef<string | undefined>(undefined)
   const opener = useRef<(() => void) | undefined>(undefined)
   const registerOpener = useCallback((focus: (() => void) | undefined) => {
@@ -142,15 +178,10 @@ export function ControlProvider({ children }: { children: ReactNode }): React.JS
   )
   const openSantral = useOpenSantral(state, over, setOpen, setStart)
   useMemoryPrompt(openSantral)
-  useEffect(
-    () =>
-      subscribe(state, () => {
-        if (open && state.current !== over.current) closeSantral()
-      }),
-    [state, open, closeSantral],
-  )
+  useCloseOnSwitch(state, open, over, closeSantral)
   const value = useMemo<Control>(
     () => ({
+      sessionSheet,
       open,
       dialog,
       closeDialog,
@@ -168,7 +199,7 @@ export function ControlProvider({ children }: { children: ReactNode }): React.JS
       registerOpener,
       flows,
     }),
-    [open, dialog, closeDialog, repoRun, login, start, openSantral, closeSantral, available, registerOpener, flows],
+    [open, dialog, closeDialog, repoRun, login, start, openSantral, closeSantral, available, registerOpener, flows, sessionSheet],
   )
   return (
     <ControlContext.Provider value={value}>

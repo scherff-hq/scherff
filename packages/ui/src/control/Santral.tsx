@@ -28,7 +28,7 @@ interface Focusable {
   focus?: () => void
 }
 
-function Close({ onPress }: { onPress: () => void }): React.JSX.Element {
+export function Close({ onPress }: { onPress: () => void }): React.JSX.Element {
   const label = ui('control.close')
   return (
     <Pressable
@@ -38,7 +38,7 @@ function Close({ onPress }: { onPress: () => void }): React.JSX.Element {
       accessibilityLabel={label}
       onPress={onPress}
       hitSlop={slopFor(40)}
-      style={(state) => [styles.close, hoveredOf(state) && { backgroundColor: tokens.color.hover }, fade('background-color', motion.fast, 'ease')]}
+      style={(state) => [santralStyles.close, hoveredOf(state) && { backgroundColor: tokens.color.hover }, fade('background-color', motion.fast, 'ease')]}
     >
       {(state) => <Icon color={hoveredOf(state) ? tokens.color.text : tokens.color.dim} name="close" size={22} width={1.7} />}
     </Pressable>
@@ -55,7 +55,7 @@ function Back({ onPress }: { onPress: () => void }): React.JSX.Element {
       accessibilityLabel={label}
       onPress={onPress}
       hitSlop={slopFor(40)}
-      style={(state) => [styles.close, hoveredOf(state) && { backgroundColor: tokens.color.hover }, fade('background-color', motion.fast, 'ease')]}
+      style={(state) => [santralStyles.close, hoveredOf(state) && { backgroundColor: tokens.color.hover }, fade('background-color', motion.fast, 'ease')]}
     >
       {(state) => <Icon color={hoveredOf(state) ? tokens.color.text : tokens.color.dim} name="left" size={22} width={1.7} />}
     </Pressable>
@@ -65,9 +65,9 @@ function Back({ onPress }: { onPress: () => void }): React.JSX.Element {
 function Head({ view, toCards }: { view: Screen; toCards: () => void }): React.JSX.Element {
   const { closeSantral } = useControl()
   return (
-    <View testID="santral-head" style={styles.head}>
+    <View testID="santral-head" style={santralStyles.head}>
       {view === 'cards' ? null : <Back onPress={toCards} />}
-      <Txt role="heading" aria-level={2} testID="santral-title" style={[styles.title, styles.titleGrow]}>
+      <Txt role="heading" aria-level={2} testID="santral-title" style={[santralStyles.title, santralStyles.titleGrow]}>
         {ui(view === 'cards' ? 'control.title' : VIEW_TITLES[view])}
       </Txt>
       <Close
@@ -79,7 +79,7 @@ function Head({ view, toCards }: { view: Screen; toCards: () => void }): React.J
   )
 }
 
-function useSheetClose(
+export function useSheetClose(
   closeSantral: (refocus?: boolean) => void,
   modal: React.RefObject<ComponentRef<typeof View> | null>,
 ): { backdropClose: object; keys: object } {
@@ -144,7 +144,7 @@ function Sheet(): React.JSX.Element {
     >
       <Pressable testID="santral-backdrop" aria-hidden {...backdropClose} style={sheet.backdrop} />
       <View testID="sheet" style={[sheet.sheet, narrow && sheet.sheetNarrow]}>
-        <ScrollView ref={scroll} stickyHeaderIndices={[0]} style={styles.scroll} contentContainerStyle={styles.content}>
+        <ScrollView ref={scroll} stickyHeaderIndices={[0]} style={santralStyles.scroll} contentContainerStyle={santralStyles.content}>
           <Head view={view} toCards={toCards} />
           <RevealContext.Provider value={reveal}>
             <AskProvider>
@@ -173,7 +173,7 @@ export function Santral(): React.JSX.Element | null {
 
 const sheet = sheetStyles(1000)
 
-const styles = StyleSheet.create({
+export const santralStyles = StyleSheet.create({
   scroll: { flexGrow: 0, flexShrink: 1 },
   content: { paddingBottom: 8 },
   head: {

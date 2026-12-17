@@ -42,6 +42,7 @@ export const alarmEntrySchema = z.object({
   id: ulidSchema,
   title: z.string().min(1).max(ALARM_TITLE_MAX),
   status: z.enum(ALARM_STATUSES),
+  conversationId: ulidSchema.optional(),
   target: z.enum(['conversation', 'session']),
   machineId: z.string().optional(),
   machineName: z.string().optional(),

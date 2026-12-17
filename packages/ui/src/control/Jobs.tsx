@@ -96,11 +96,11 @@ function Row({ job }: { job: JobEntry }): React.JSX.Element {
   )
 }
 
-function Group({ name, jobs }: { name: 'running' | 'ended'; jobs: JobEntry[] }): React.JSX.Element | null {
+function Group({ name, jobs, scoped }: { name: 'running' | 'ended'; jobs: JobEntry[]; scoped: boolean }): React.JSX.Element | null {
   if (jobs.length === 0) return null
   return (
     <View testID="job-section" {...data({ section: name })}>
-      <Section title={`${ui(`jobs.section_${name}`)} (${String(jobs.length)})`}>
+      <Section title={`${ui(scoped ? `session.jobs_${name}` : `jobs.section_${name}`)} (${String(jobs.length)})`}>
         {jobs.map((job) => (
           <Row key={`${job.machineId}/${job.id}`} job={job} />
         ))}
@@ -109,13 +109,13 @@ function Group({ name, jobs }: { name: 'running' | 'ended'; jobs: JobEntry[] }):
   )
 }
 
-function ArchivedGroup({ jobs }: { jobs: JobEntry[] }): React.JSX.Element | null {
+function ArchivedGroup({ jobs, scoped }: { jobs: JobEntry[]; scoped: boolean }): React.JSX.Element | null {
   const [open, setOpen] = useState(false)
   if (jobs.length === 0) return null
   return (
     <Fold
       testID="job-archive-section"
-      title={`${ui('archive.section')} (${String(jobs.length)})`}
+      title={`${ui(scoped ? 'session.jobs_archive' : 'archive.section')} (${String(jobs.length)})`}
       label={ui(open ? 'archive.collapse' : 'archive.expand')}
       open={open}
       onToggle={() => {
@@ -129,24 +129,24 @@ function ArchivedGroup({ jobs }: { jobs: JobEntry[] }): React.JSX.Element | null
   )
 }
 
-export function Jobs({ dashboard }: { dashboard: DashboardState }): React.JSX.Element {
+export function Jobs({ dashboard, scoped = false }: { dashboard: DashboardState; scoped?: boolean }): React.JSX.Element {
   const session = useSession()
   const sections = jobSections(dashboard.jobs)
   return (
     <View testID="jobs" style={listStyles.page}>
-      {sections.ended.length === 0 ? null : (
+      {scoped || sections.ended.length === 0 ? null : (
         <View style={styles.bulk}>
           <Dbtn small testID="jobs-archive-finished" label={ui('archive.finished')} onPress={() => perform(session, { type: 'job.archiveFinished' })} />
         </View>
       )}
       {dashboard.jobs.length === 0 ? (
         <Section>
-          <None>{ui('jobs.empty')}</None>
+          <None>{ui(scoped ? 'session.empty_jobs' : 'jobs.empty')}</None>
         </Section>
       ) : null}
-      <Group name="running" jobs={sections.running} />
-      <Group name="ended" jobs={sections.ended} />
-      <ArchivedGroup jobs={sections.archived} />
+      <Group name="running" jobs={sections.running} scoped={scoped} />
+      <Group name="ended" jobs={sections.ended} scoped={scoped} />
+      <ArchivedGroup jobs={sections.archived} scoped={scoped} />
     </View>
   )
 }

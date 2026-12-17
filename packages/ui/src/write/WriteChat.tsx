@@ -16,7 +16,6 @@ import { Uploading } from './Uploading'
 function Wired({ tag }: { tag: string }): React.JSX.Element {
   const composer = useComposerControl()
   const viewing = useViewing(tag)
-  const live = useAppState((state) => state.dashboard?.sessions.some((entry) => entry.conversationId === tag) === true)
   const runLine = useRunLine()
   const runnable = useAppState((state) => canRunInTerminal(state, tag))
   const run = useMemo(() => (runnable ? (line: string) => void runLine(line) : undefined), [runnable, runLine])
@@ -30,7 +29,7 @@ function Wired({ tag }: { tag: string }): React.JSX.Element {
             hooks={hooks}
             pills={<Uploading />}
             footer={<Composer tag={tag} />}
-            actions={live ? <HeaderActions id={tag} /> : undefined}
+            actions={<HeaderActions id={tag} />}
             icons={<TerminalButton id={tag} />}
           />
           <SendDialog />

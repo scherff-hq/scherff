@@ -17,6 +17,7 @@ import type { ApiClient, History, Outbox, Shown, SocketFactory, SocketHandle, St
 import type { Locale } from '@scherff/sdk/browser'
 import type { UiHost } from '../host'
 import { ControlProvider } from '../control/context'
+import { SessionSheet } from '../control/SessionSheet'
 import { Santral } from '../control/Santral'
 import { Inbox } from '../notifications/Inbox'
 import { createTerminalControl } from '../terminal/control'
@@ -285,6 +286,7 @@ function Ready({ booting }: { booting: boolean }): React.JSX.Element {
         <TerminalSlot />
       </View>
       <Santral />
+      <SessionSheet />
       <Inbox />
     </ControlProvider>
   )

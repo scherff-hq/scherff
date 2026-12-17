@@ -39,15 +39,17 @@ const click = (node: Element | null): void => {
 const more = (rig: Rig): HTMLElement => must(rig.view.container.querySelector<HTMLElement>('[data-testid=head-chip][data-kind=more]'))
 const actions = (rig: Rig): unknown[] => rig.intents().map((call) => (call.body as { action: unknown }).action)
 
-test('a live session shows at most close, compact and subagents plus a more button that holds the handoff targets', async () => {
+test('a live session shows only the session chip and a more button that holds close, compact, subagents and the handoff targets', async () => {
   const rig = withSession()
   await show(rig)
-  expect(buttons(rig)).toEqual(['action', 'compact', 'subagents', 'more'])
+  expect(buttons(rig)).toEqual(['links', 'more'])
   expect(rig.view.queryAllByTestId('menu').length).toBe(0)
+  expect(rig.view.container.querySelector('[data-testid=head-actions] [data-kind=links]')?.textContent).toBe(
+    en['session.chip_pending'].replace('{jobs}', '0').replace('{alarms}', '0'),
+  )
   click(more(rig))
   await flush()
-  expect(menuItems(rig)).toEqual([en['head.handoff'].replace('{machine}', 'pi')])
-  expect(rig.view.container.querySelector('[data-testid=head-actions] [data-kind=action]')?.textContent).toBe(t('en', 'button_stop'))
+  expect(menuItems(rig)).toEqual([t('en', 'button_stop'), en['head.compact'], en['head.subagents'], en['head.handoff'].replace('{machine}', 'pi')])
 })
 
 test('the more button toggles its menu and survives a header repaint', async () => {
@@ -71,17 +73,15 @@ test('the more button toggles its menu and survives a header repaint', async () 
   expect(rig.view.queryAllByTestId('menu').length).toBe(0)
 })
 
-test('the buttons send the exact actions', async () => {
+test('the menu items send the exact actions', async () => {
   const rig = withSession()
   await show(rig)
-  for (const kind of ['action', 'compact', 'subagents']) {
-    click(rig.view.container.querySelector(`[data-testid=head-actions] [data-kind=${kind}]`))
+  for (let item = 0; item < 4; item++) {
+    click(more(rig))
+    await flush()
+    click(rig.view.queryAllByTestId('menu-item')[item] ?? null)
     await flush()
   }
-  click(more(rig))
-  await flush()
-  click(rig.view.queryAllByTestId('menu-item')[0] ?? null)
-  await flush()
   const id = ulid(1)
   expect(actions(rig)).toEqual([
     { type: 'session.close', conversationId: id, confirm: false },
@@ -94,7 +94,9 @@ test('the buttons send the exact actions', async () => {
 test('capabilities hide compact, subagents, handoff and terminal', async () => {
   const rig = withSession({ capabilities: { ...CAPS, compact: false, subagents: false, handoff: false, terminal: false } })
   await show(rig)
-  expect(buttons(rig)).toEqual(['action'])
+  click(more(rig))
+  await flush()
+  expect(menuItems(rig)).toEqual([t('en', 'button_stop')])
   expect(rig.view.queryAllByTestId('head-terminal').length).toBe(0)
 })
 
@@ -107,16 +109,20 @@ test('a provider with the activity capability gets the terminal button for its r
 test('subagents follow their own capability and not compact', async () => {
   const rig = withSession({ capabilities: { ...CAPS, compact: false, handoff: false, terminal: false } })
   await show(rig)
-  expect(buttons(rig)).toEqual(['action', 'subagents'])
+  click(more(rig))
+  await flush()
+  expect(menuItems(rig)).toEqual([t('en', 'button_stop'), en['head.subagents']])
 })
 
-test('an offline machine is not a handoff target so there is no more button, and a conversation without a live session has no buttons', async () => {
+test('an offline machine is not a handoff target, and a conversation without a live session keeps the chip but has no more button', async () => {
   const rig = withSession({}, false)
   await show(rig)
-  expect(buttons(rig)).toEqual(['action', 'compact', 'subagents'])
+  click(more(rig))
+  await flush()
+  expect(menuItems(rig)).toEqual([t('en', 'button_stop'), en['head.compact'], en['head.subagents']])
   await rig.open(2)
   await flush()
-  expect(buttons(rig)).toEqual([])
+  expect(buttons(rig)).toEqual(['links'])
 })
 
 test('the terminal button needs the capability and a terminal opener and opens it for the conversation', async () => {
@@ -131,25 +137,24 @@ test('the terminal button needs the capability and a terminal opener and opens i
   expect(rig.session.terminal.current()).toBe(ulid(1))
 })
 
-test('other session actions and extra chips beyond three go into the menu in order', async () => {
+test('other session actions follow the close action in the menu', async () => {
   const keep = { action: { type: 'session.keepOpen', conversationId: ulid(1) }, label: { text: 'Keep open' } }
   const rig = withSession({ actions: [session(1).actions[0] as never, keep as never] }, false)
   await show(rig)
-  expect(buttons(rig)).toEqual(['action', 'compact', 'subagents', 'more'])
   click(more(rig))
   await flush()
-  expect(menuItems(rig)).toEqual(['Keep open'])
+  expect(menuItems(rig)).toEqual([t('en', 'button_stop'), 'Keep open', en['head.compact'], en['head.subagents']])
 })
 
 test('an ACP session offers the always accept item in the more menu, turning it on when off and off when on, and a Claude session has none', async () => {
   const bare = { ...CAPS, compact: false, subagents: false, handoff: false, terminal: false }
   const off = withSession({ capabilities: bare, autoAccept: false })
   await show(off)
-  expect(buttons(off)).toEqual(['action', 'more'])
+  expect(buttons(off)).toEqual(['links', 'more'])
   click(more(off))
   await flush()
-  expect(menuItems(off)).toEqual([en['head.auto_accept_on']])
-  click(off.view.getByTestId('menu-item'))
+  expect(menuItems(off)).toEqual([t('en', 'button_stop'), en['head.auto_accept_on']])
+  click(off.view.queryAllByTestId('menu-item')[1] ?? null)
   await flush()
   expect(actions(off)).toEqual([{ type: 'session.autoAccept', conversationId: ulid(1), on: true }])
   cleanup()
@@ -157,12 +162,14 @@ test('an ACP session offers the always accept item in the more menu, turning it 
   await show(on)
   click(more(on))
   await flush()
-  expect(menuItems(on)).toEqual([en['head.auto_accept_off']])
-  click(on.view.getByTestId('menu-item'))
+  expect(menuItems(on)).toEqual([t('en', 'button_stop'), en['head.auto_accept_off']])
+  click(on.view.queryAllByTestId('menu-item')[1] ?? null)
   await flush()
   expect(actions(on)).toEqual([{ type: 'session.autoAccept', conversationId: ulid(1), on: false }])
   cleanup()
   const claude = withSession({ capabilities: bare })
   await show(claude)
-  expect(buttons(claude)).toEqual(['action'])
+  click(more(claude))
+  await flush()
+  expect(menuItems(claude)).toEqual([t('en', 'button_stop')])
 })

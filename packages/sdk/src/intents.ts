@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { subagentSnapshotSchema } from '@scherff/protocol'
 import { actionSchema } from './actions'
 import { noticeCodeSchema, noticeParamsSchema } from './i18n/schemas'
 import { ulidSchema } from './ids'
@@ -46,7 +47,13 @@ export const issuedMachineSchema = z.object({
 export type IssuedMachine = z.infer<typeof issuedMachineSchema>
 
 export const intentResultSchema = z.union([
-  z.object({ ok: z.literal(true), messageId: ulidSchema.optional(), consumed: z.boolean().optional(), issued: issuedMachineSchema.optional() }),
+  z.object({
+    ok: z.literal(true),
+    messageId: ulidSchema.optional(),
+    consumed: z.boolean().optional(),
+    issued: issuedMachineSchema.optional(),
+    subagents: subagentSnapshotSchema.optional(),
+  }),
   z.object({ ok: z.literal(false), code: noticeCodeSchema, params: noticeParamsSchema.optional(), consumed: z.boolean().optional() }),
 ])
 

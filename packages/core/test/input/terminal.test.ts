@@ -145,6 +145,15 @@ eachStore('subagents posts the snapshot, stopped when the session is idle, and a
   ])
 })
 
+eachStore('a quiet subagents request returns the snapshot and posts nothing to the chat', async (env) => {
+  const snapshot = { now: 400_000, runningCount: 1, finishedCount: 0, running: [{ description: 'Sweep', startedAt: 0, lastActivityAt: 0 }], finished: [] }
+  const r = await started(env, {}, { subagents: () => snapshot })
+  const before = (await r.all('t1@mac')).length
+  const reply = await r.input.actions['session.subagents']?.({ type: 'session.subagents', conversationId: r.conversation('t1@mac'), quiet: true })
+  expect(reply).toEqual({ ok: true, subagents: snapshot })
+  expect((await r.all('t1@mac')).length).toBe(before)
+})
+
 const counting = (): (() => { ok: boolean; screen: string }) => {
   let n = 0
   return () => ({ ok: true, screen: `screen ${String(++n)}` })

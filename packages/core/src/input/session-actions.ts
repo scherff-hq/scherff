@@ -61,6 +61,7 @@ export function subagentsAction(deps: InputDeps): ActionHandler<'session.subagen
     if (!deps.directory.providers.capabilitiesOf(s.machineId, s.provider).subagents) return refuse('not_supported', { provider: s.provider })
     try {
       const snapshot = (await deps.command(s.machineId, 'subagents', { tag: s.tag })) ?? emptySnapshot(deps.clock.now())
+      if (action.quiet === true) return { ok: true, subagents: snapshot }
       const stopped = s.status === 'idle'
       await say(deps, action.conversationId, [{ type: 'subagents', snapshot, stopped }])
     } catch (e) {

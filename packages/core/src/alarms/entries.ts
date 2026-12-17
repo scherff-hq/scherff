@@ -17,18 +17,25 @@ function creatorOf(alarm: Alarm, conversations: Conversations): AlarmEntry['crea
   return { kind: 'session', title: conversations.find((c) => c.id === conversationId)?.title ?? '' }
 }
 
+function conversationOf(alarm: Alarm): string | undefined {
+  if (alarm.createdBy.kind === 'session') return alarm.createdBy.conversationId
+  return alarm.target.kind === 'conversation' ? alarm.target.conversationId : undefined
+}
+
 export async function alarmEntries(store: Store, machines: Machine[], isOnline: (machineId: string) => boolean): Promise<AlarmEntry[]> {
   const conversations = await store.conversations.list()
   const latest = await store.alarms.latestRuns()
   const entries: AlarmEntry[] = []
   for (const alarm of await store.alarms.list()) {
     const machineId = machineOf(alarm, conversations)
+    const conversationId = conversationOf(alarm)
     const machine = machineId === undefined ? undefined : machines.find((m) => m.id === machineId)
     const last = latest.get(alarm.id)
     entries.push({
       id: alarm.id,
       title: alarm.title,
       status: alarm.status,
+      ...(conversationId === undefined ? {} : { conversationId }),
       target: alarm.target.kind,
       ...(machineId === undefined ? {} : { machineId, machineOnline: isOnline(machineId) }),
       ...(machine === undefined ? {} : { machineName: machine.name }),
