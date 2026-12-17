@@ -78,7 +78,7 @@ export function Setting({
   )
 }
 
-function checkForUpdates(check: () => Promise<'ready' | 'current'>, toast: (text: Shown) => void): () => Promise<void> {
+function checkForUpdates(check: () => Promise<'ready' | 'current' | 'app'>, toast: (text: Shown) => void): () => Promise<void> {
   return async () => {
     try {
       toast(ui(`control.update_${await check()}`))
@@ -86,6 +86,19 @@ function checkForUpdates(check: () => Promise<'ready' | 'current'>, toast: (text
       toast(ui('control.update_failed', { reason: error instanceof Error ? error.message : String(error) }))
     }
   }
+}
+
+function UpdateSetting(): React.JSX.Element | null {
+  const { host, toast } = useSession()
+  if (host.checkForUpdates === undefined) return null
+  return (
+    <Setting
+      kind="update"
+      {...(host.appVersion === undefined ? {} : { label: host.appVersion })}
+      action={ui('control.update_check')}
+      run={checkForUpdates(host.checkForUpdates, toast)}
+    />
+  )
 }
 
 export function Settings({ dashboard }: { dashboard: DashboardState }): React.JSX.Element {
@@ -140,9 +153,7 @@ export function Settings({ dashboard }: { dashboard: DashboardState }): React.JS
           }
         }}
       />
-      {session.host.checkForUpdates === undefined ? null : (
-        <Setting kind="update" action={ui('control.update_check')} run={checkForUpdates(session.host.checkForUpdates, toast)} />
-      )}
+      <UpdateSetting />
       <Setting kind="logout" testID="ctl-logout" action={ui('control.logout')} run={leave(() => api.logout())} />
       <Setting kind="logout-all" testID="ctl-logout-all" action={ui('control.logout_all')} run={leave(() => api.logoutAll())} />
     </View>

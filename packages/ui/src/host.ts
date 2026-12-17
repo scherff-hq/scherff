@@ -66,7 +66,8 @@ export interface UiHost {
   onOutdated?: () => void
   onUnauthorized?: () => void
   onLoggedOut?: () => void
-  checkForUpdates?: () => Promise<'ready' | 'current'>
+  checkForUpdates?: () => Promise<'ready' | 'current' | 'app'>
+  appVersion?: string
 }
 
 export const HostContext = createContext<UiHost | undefined>(undefined)

@@ -150,6 +150,7 @@ export const WEB_KEYS = [
   'control.update_current',
   'control.update_ready',
   'control.update_failed',
+  'control.update_app',
   'control.quota_heading',
   'control.resume',
   'control.hidden_groups',

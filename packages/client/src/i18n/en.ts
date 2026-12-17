@@ -151,6 +151,7 @@ export const en: Record<WebKey, string> = {
   'control.update_current': 'This is the latest version',
   'control.update_ready': 'A new version is ready, restart to use it',
   'control.update_failed': 'Could not check for updates: {reason}',
+  'control.update_app': 'A new app version is ready, tap Update at the top',
   'control.quota_heading': 'Quota',
   'control.resume': '⏪ Resume',
   'control.hidden_groups': 'Hidden groups',

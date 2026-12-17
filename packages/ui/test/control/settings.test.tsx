@@ -128,14 +128,21 @@ test('the update button exists only when the host can check for updates and repo
   const without = await controlRig()
   expect(without.all('setting-update')).toHaveLength(0)
   cleanup()
-  const answers: ('ready' | 'current')[] = ['current', 'ready']
+  const answers: ('ready' | 'current' | 'app')[] = ['current', 'ready', 'app']
   const rig = await controlRig({ host: { checkForUpdates: () => Promise.resolve(answers.shift() ?? 'current') } })
   expect(part(rig, 'setting-update', 'action')).toBe(en['control.update_check'])
   rig.press('setting-update')
   await flush()
   rig.press('setting-update')
   await flush()
-  expect(rig.toasts).toEqual([en['control.update_current'], en['control.update_ready']])
+  rig.press('setting-update')
+  await flush()
+  expect(rig.toasts).toEqual([en['control.update_current'], en['control.update_ready'], en['control.update_app']])
+})
+
+test('the update button shows the app version the host reports', async () => {
+  const rig = await controlRig({ host: { checkForUpdates: () => Promise.resolve('current'), appVersion: '0.1.0 (12)' } })
+  expect(part(rig, 'setting-update', 'label')).toBe('0.1.0 (12)')
 })
 
 test('a failed update check shows the reason in a toast', async () => {

@@ -151,6 +151,7 @@ export const tr: Record<WebKey, string> = {
   'control.update_current': 'En son sürümü kullanıyorsun',
   'control.update_ready': 'Yeni sürüm hazır, kullanmak için yeniden başlat',
   'control.update_failed': 'Güncellemeler denetlenemedi: {reason}',
+  'control.update_app': "Yeni uygulama sürümü hazır, üstteki Güncelle'ye bas",
   'control.quota_heading': 'Kota',
   'control.resume': '⏪ Devam ettir',
   'control.hidden_groups': 'Gizli gruplar',
