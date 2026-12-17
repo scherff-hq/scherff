@@ -45,10 +45,10 @@ test('the bundle contains no node or bun import and no inline script', async () 
   expect(html).not.toMatch(/<script(?![^>]*\bsrc=)[^>]*>/)
 })
 
-test('the policy blocks inline script, framing and foreign connections', () => {
+test('the policy blocks inline script, framing and foreign connections and lets chat media play from the hub', () => {
   const headers = securityHeaders('https://panel.example.test')
   expect(headers['content-security-policy']).toBe(
-    "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' wss://panel.example.test; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+    "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self'; font-src 'self'; connect-src 'self' wss://panel.example.test; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
   )
   expect(headers['x-content-type-options']).toBe('nosniff')
   expect(headers['referrer-policy']).toBe('same-origin')
