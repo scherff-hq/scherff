@@ -11,6 +11,7 @@
 **Spec:** `docs/superpowers/specs/2026-12-17-video-poster-design.md`
 
 ## Global Constraints
+
 - Code in English, no comments, match existing style; one-sentence commit messages, no prefix, no AI name.
 - No commits/pushes to this repo or scherff-mobile-public 09:00–18:00 local (`date +%H:%M` before each).
 - Tests never touch real `~/.claude`, `~/.scherff`; run UI tests as `HOME=$(mktemp -d) bun test packages/ui packages/client` twice.
@@ -19,6 +20,7 @@
 - Poster: first frame at 0.5 s (0 s when shorter), 320 px wide (`scale=320:-2`), JPEG quality `-q:v 6`; ffmpeg time limit 10 s.
 
 ## Review Focus
+
 - Video shorter than 0.5 s: poster still made (fall back to frame 0); test in Task 1.
 - ffmpeg missing or failing: `put` still succeeds, no poster file, route answers 404; test in Task 1 and Task 2.
 - Non-video upload: no ffmpeg run, no poster; test in Task 1.
@@ -30,12 +32,14 @@
 ### Task 1: Core poster store
 
 **Files:**
+
 - Modify: `packages/core/src/store/files.ts`
 - Modify: `packages/sdk/src/adapter.ts:71`
 - Modify: wherever `fileRepo(...)` is constructed and `AdapterContext.files` is wired (find with grep)
 - Test: `packages/core/test/store/files-poster.test.ts`
 
 **Interfaces:**
+
 - Produces: `FileRepo.poster(fileId: Ulid): Promise<Uint8Array | undefined>`; `posterPath(dir: string, fileId: Ulid): string` (`join(dir, fileId + '.poster.jpg')`); `removeBlob` also removes the poster; `AdapterContext.files.poster(fileId: Ulid): Promise<Uint8Array | undefined>`.
 - `fileRepo(db, home, clock, makePoster = ffmpegPoster)` where `type PosterMaker = (videoPath: string, posterPath: string) => Promise<void>`; `ffmpegPoster` runs `ffmpeg -y -loglevel error -ss 0.5 -i <video> -frames:v 1 -vf scale=320:-2 -q:v 6 <poster>`, retries once with `-ss 0` when no file came out, killed after 10 s; never throws.
 
@@ -48,10 +52,12 @@
 ### Task 2: Poster route
 
 **Files:**
+
 - Modify: `packages/adapter-web/src/server/api/files.ts` (`downloadRoute`)
 - Test: the existing adapter-web files route test (find with grep), add cases
 
 **Interfaces:**
+
 - Consumes: `ctx.files.poster(fileId)`.
 - Produces: `GET api/files/<ulid>/poster` → 200 `image/jpeg`, same headers as images (`inline`, CSP sandbox, nosniff, `cache-control: private, no-store`); 404 `action_stale` when no poster; any other suffix → 404 `bad_request`. Same auth as the file route.
 
@@ -61,12 +67,14 @@
 ### Task 3: Web/desktop inline video
 
 **Files:**
+
 - Modify: `packages/ui/src/host.ts` (`UiHost.posterUrl(fileId: string): Promise<string>`), `packages/ui/web/host.web.ts` (`${hubOrigin(base)}/api/files/${fileId}/poster`), `apps/desktop/src/host.ts` (bearer fetch → object URL, like `fileUrl`), every test/fake host that builds a `UiHost`
 - Create: `packages/ui/src/ui/usePosterUrl.ts` (`usePosterUrl(fileId: string): string | undefined`, cached per host like `useFileUrl`, a failed fetch leaves it undefined)
 - Modify: `packages/ui/src/media/Inline.tsx`, `packages/ui/src/media/Attachment.tsx` (`WebMedia` passes `fileId`; video asks `useFileUrl(fileId, started)` so nothing loads before play; audio keeps today's behaviour)
 - Test: `packages/ui/test/media/files.test.tsx`
 
 **Behaviour:**
+
 - Before play: poster image (or black when none) with ▶; blurred (`blur(16px)`, `scale(1.1)`) unless `host.storage.get('video.opened.' + fileId) === '1'`.
 - Pressing ▶: sets that key to `'1'`, sets started, fetches the url, plays when ready (`autoPlay`), `preload="none"`, `poster` attribute set.
 - After start: native controls off; slim bar at the bottom (about 32 px, dark translucent gradient) visible only while the pointer is over the video or it is paused: play/pause, progress line (click to seek, shows elapsed fraction), mute toggle, fullscreen (`requestFullscreen` on the wrapper). Clicking the video toggles play. Buttons have aria-labels via `ui(...)`: reuse `files.play`, add `files.pause`, `files.mute`, `files.unmute`, `files.fullscreen`, `files.seek` in en and tr.
@@ -77,6 +85,7 @@
 ### Task 4: Phone video tile
 
 **Files:**
+
 - Modify: `packages/ui/src/media/LocalFile.tsx` (tile)
 - Test: `packages/ui/test/media/files.test.tsx`
 
@@ -87,12 +96,14 @@
 ### Task 5: Phone host
 
 **Files:**
+
 - Modify: `~/PycharmProjects/scherff-mobile-public/src/host.native.ts` (`posterUrl`: bearer fetch of `/api/files/<id>/poster` → data URI, reusing `fetchFile`'s pattern), `core` submodule to the commit with Tasks 1–4
 - Test: `src/__tests__/host.test.ts`
 
 - [ ] Step 1: Test: `posterUrl('01HFILE')` fetches `https://hub.example.test/scherff/api/files/01HFILE/poster` with the bearer header and returns a data URI. Step 2: Fail. Step 3: Implement. Step 4: `bun run typecheck`, `bun run lint`, `bun run test` (jest). Step 5: Commit "Load video posters on the phone".
 
 ### Release (coordinator, not an agent)
+
 1. Hub deploy (recipe), then backfill posters for existing videos on the hub with the same ffmpeg arguments, as the files' owner, skipping ones that have a poster.
 2. Mac agent update.
 3. Desktop 0.2.15 release, job card + alarm.
