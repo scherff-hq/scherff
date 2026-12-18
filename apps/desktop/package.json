@@ -26,7 +26,7 @@
   },
   "license": "MIT",
   "type": "module",
-  "version": "0.2.16",
+  "version": "0.2.17",
   "scripts": {
     "web": "bun scripts/build-web.ts",
     "tauri": "tauri"
