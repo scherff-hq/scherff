@@ -35,6 +35,7 @@ export const en: Record<WebKey, string> = {
   'list.you': 'You:',
   'list.closed': 'Closed',
   'list.live': 'Live',
+  'list.machine_off': '{machine} is off',
   'list.failed': 'The change could not be saved',
   'list.resize': 'Width (double-click: reset)',
   'list.deleted_message': 'Deleted message',

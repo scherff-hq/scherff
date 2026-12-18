@@ -14,6 +14,7 @@ export interface HubSession extends SessionInfo {
   key: string
   machineId: string
   conversationId?: Ulid
+  away?: true
 }
 
 export function hubKey(machineId: string, tag: string): string {
@@ -135,7 +136,10 @@ class HubDirectory implements SessionDirectory {
 
   markGone(machineId: string): HubSession[] {
     const gone = this.sessionsOf(machineId).filter((s) => s.connected)
-    for (const s of gone) this.end(s)
+    for (const s of gone) {
+      this.end(s)
+      s.away = true
+    }
     return gone
   }
 
@@ -286,6 +290,7 @@ class HubDirectory implements SessionDirectory {
     s.connected = false
     s.status = 'ended'
     s.lastSeen = this.options.clock.now()
+    delete s.away
   }
 
   private async stored(prefix: string): Promise<HubSession | undefined> {

@@ -103,7 +103,7 @@ function useResume({ target, machine, provider, onClose }: ResumeInput): (entry:
   const { closeSantral } = useControl()
   return (entry) => {
     const live = [...state.conversations.values()].find((item) => item.sessionId === entry.sessionId && item.status === 'open')
-    if (live !== undefined && state.dashboard?.sessions.some((item) => item.conversationId === live.id) === true) {
+    if (live !== undefined && state.dashboard?.sessions.some((item) => item.conversationId === live.id && item.offline !== true) === true) {
       onClose()
       closeSantral()
       select(state, live.id)

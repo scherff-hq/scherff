@@ -1,5 +1,6 @@
 import { providerLabelOf } from '@scherff/sdk/browser'
 import type { Conversation } from '@scherff/sdk/browser'
+import type { DashboardState } from '../api/schemas'
 import { ui } from '../i18n/ui'
 import { titleOf } from '../format'
 import { lastMessageOf } from '../state'
@@ -50,7 +51,17 @@ export function subOf(state: State, conversation: Conversation): Sub {
   if (preview !== '') return { draft: undefined, own: ownLast(state, conversation.id), text: preview }
   const live = state.dashboard?.sessions.find((session) => session.conversationId === conversation.id)
   const machine = live?.machineName ?? state.dashboard?.machines.find((item) => item.id === conversation.machineId)?.name
-  const status = conversation.status === 'closed' ? ui('list.closed') : !isLive(state, conversation.id) ? undefined : ui('list.live')
-  const parts = [status, machine, live?.account, dirLabel(conversation.cwd)]
+  const parts = [...statusParts(conversation, live, machine, isLive(state, conversation.id)), live?.account, dirLabel(conversation.cwd)]
   return { draft: undefined, own: false, text: parts.filter((part) => part !== undefined && part !== '').join(' · ') }
+}
+
+export function statusParts(
+  conversation: Conversation,
+  live: DashboardState['sessions'][number] | undefined,
+  machine: string | undefined,
+  running: boolean,
+): (string | undefined)[] {
+  if (conversation.status === 'closed') return [ui('list.closed'), machine]
+  if (live?.offline === true) return [ui('list.machine_off', { machine: live.machineName })]
+  return running ? [ui('list.live'), machine] : [machine]
 }

@@ -83,6 +83,32 @@ test('live only keeps folders that hold a live conversation', () => {
   expect(shape(listTree(state, '', none))).toEqual([['plugin:tools:false', ['Plugin chat']]])
 })
 
+test('live only keeps a conversation whose machine is off, without the live dot and with the machine off line', () => {
+  const state = sample()
+  state.prefs = { ...state.prefs, liveOnly: true }
+  state.dashboard = {
+    ...bootPayload().dashboard,
+    machines: [],
+    sessions: [
+      {
+        conversationId: ulid(4),
+        title: 'Loose',
+        status: 'ended',
+        machineId: 'm1',
+        machineName: 'MacBook',
+        provider: 'claude',
+        capabilities: bootPayload().dashboard.sessions[0]?.capabilities ?? ({} as never),
+        offline: true,
+        actions: [],
+      },
+    ],
+  }
+  expect(shape(listTree(state, '', none))).toEqual([['plugin:tools:false', ['Plugin chat']], 'section:ungrouped', 'Loose'])
+  const parts = row(state, 4)
+  expect(parts.live).toBe(false)
+  expect(parts.sub.text).toBe('MacBook is off')
+})
+
 test('row parts carry the unread count, the draft, the preview and the closed look', () => {
   const state = sample()
   state.drafts.set(ulid(2), '  half   written ')

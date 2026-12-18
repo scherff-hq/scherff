@@ -11,7 +11,11 @@ export function activityOf(state: State, conversation: Conversation): number {
 export function isLive(state: State, conversationId: string): boolean {
   const conversation = state.conversations.get(conversationId)
   if (conversation?.kind === 'plugin') return conversation.status === 'open'
-  return state.dashboard?.sessions.some((session) => session.conversationId === conversationId) === true
+  return state.dashboard?.sessions.some((session) => session.conversationId === conversationId && session.offline !== true) === true
+}
+
+export function isAway(state: State, conversationId: string): boolean {
+  return state.dashboard?.sessions.some((session) => session.conversationId === conversationId && session.offline === true) === true
 }
 
 export function folderOf(state: State, conversationId: string): string | null {
@@ -102,7 +106,7 @@ export function pinnedList(state: State): Conversation[] {
 }
 
 export function visible(state: State, conversation: Conversation, query: string): boolean {
-  if (isLiveOnly(state, folderOf(state, conversation.id)) && !isLive(state, conversation.id)) return false
+  if (isLiveOnly(state, folderOf(state, conversation.id)) && !isLive(state, conversation.id) && !isAway(state, conversation.id)) return false
   return query === '' || titleOf(conversation).toLocaleLowerCase(state.locale).includes(query)
 }
 

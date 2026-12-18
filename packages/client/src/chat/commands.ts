@@ -42,7 +42,7 @@ export function commandsFor(state: State, conversationId: string, query: string)
   const prefix = query.toLocaleLowerCase(state.locale)
   const offered = (item: Definition): boolean => {
     if (item.run.kind === 'insert') return true
-    return entry !== undefined && (!item.needsSubagents || entry.capabilities.subagents)
+    return entry !== undefined && entry.offline !== true && (!item.needsSubagents || entry.capabilities.subagents)
   }
   return DEFINITIONS.filter((item) => offered(item) && item.name.startsWith(prefix)).map((item) => ({
     name: item.name,

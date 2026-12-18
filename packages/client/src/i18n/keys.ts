@@ -34,6 +34,7 @@ export const WEB_KEYS = [
   'list.you',
   'list.closed',
   'list.live',
+  'list.machine_off',
   'list.failed',
   'list.resize',
   'list.deleted_message',

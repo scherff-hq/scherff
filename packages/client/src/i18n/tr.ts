@@ -35,6 +35,7 @@ export const tr: Record<WebKey, string> = {
   'list.you': 'Sen:',
   'list.closed': 'Kapalı',
   'list.live': 'Canlı',
+  'list.machine_off': '{machine} kapalı',
   'list.failed': 'Değişiklik kaydedilemedi',
   'list.resize': 'Genişlik (çift tıkla: sıfırla)',
   'list.deleted_message': 'Silinmiş mesaj',

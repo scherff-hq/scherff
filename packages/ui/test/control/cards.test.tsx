@@ -60,6 +60,13 @@ test('each summary counts the real data', async () => {
   expect(summary(rig, 'settings')).toBe([en['control.mode_desk'], en['control.mirror_summary'], 'English'].join(' · '))
 })
 
+test('the sessions summary leaves out sessions whose machine is off', async () => {
+  const rig = await controlRig({
+    dashboard: dashboard({ sessions: [session(1, { status: 'busy' }), session(2, { status: 'ended', offline: true, actions: [] })] }),
+  })
+  expect(summary(rig, 'sessions')).toBe(en['control.sessions_summary'].replace('{count}', '1').replace('{busy}', '1'))
+})
+
 test('the summaries follow the Turkish catalog', async () => {
   const rig = await controlRig({ locale: 'tr' })
   expect(summary(rig, 'sessions')).toBe(tr['control.sessions_summary'].replace('{count}', '1').replace('{busy}', '0'))

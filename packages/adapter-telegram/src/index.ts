@@ -10,6 +10,7 @@ import { createWebLogin } from './control/web-login'
 import type { WebLogin } from './control/web-login'
 import { createShortKeys } from './control/short-keys'
 import { createInbound } from './inbound/router'
+import { liveSessionsOnly } from './live-sessions'
 import { parseOptions } from './options'
 import type { TelegramOptions } from './options'
 import { composeHandlers } from './sync/compose'
@@ -94,7 +95,7 @@ export function createAdapter(options: unknown, tuning: AdapterTuning = {}): Ada
     id: 'telegram',
     async start(ctx: AdapterContext): Promise<void> {
       if (running !== undefined) throw new Error('Telegram adapter already started')
-      running = await launch(parsed, tuning, ctx)
+      running = await launch(parsed, tuning, liveSessionsOnly(ctx))
       ctx.log({ level: 'info', message: 'telegram adapter started' })
     },
     async stop(): Promise<void> {

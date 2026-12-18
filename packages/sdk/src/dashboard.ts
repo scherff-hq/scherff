@@ -38,6 +38,7 @@ const sessionEntrySchema = z.object({
   account: z.string().optional(),
   context: z.object({ used: z.number(), limit: z.number() }).optional(),
   autoAccept: z.boolean().optional(),
+  offline: z.literal(true).optional(),
   actions: z.array(dashboardActionSchema),
 })
 

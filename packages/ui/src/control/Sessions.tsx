@@ -110,7 +110,8 @@ function SessionRow({
 }): React.JSX.Element {
   const { state } = useSession()
   const locale = useAppState((value) => value.locale)
-  const sub = [statusLabel(entry.status), entry.machineName, entry.account].filter((part) => part !== undefined && part !== '').join(' · ')
+  const status = entry.offline === true ? ui('list.machine_off', { machine: entry.machineName }) : statusLabel(entry.status)
+  const sub = [status, entry.offline === true ? undefined : entry.machineName, entry.account].filter((part) => part !== undefined && part !== '').join(' · ')
   const context = entry.context === undefined ? undefined : formatContext(entry.context.used, entry.context.limit, locale)
   return (
     <Pressable
@@ -125,7 +126,7 @@ function SessionRow({
       <View
         testID="session-dot"
         {...data({ status: entry.status })}
-        accessibilityLabel={statusLabel(entry.status)}
+        accessibilityLabel={status}
         style={[styles.dot, { backgroundColor: STATUS_COLOR[entry.status] ?? tokens.color.swOff }]}
       />
       <View style={styles.mid}>

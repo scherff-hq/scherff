@@ -115,6 +115,17 @@ eachStore('an offline source whose copy ends the turn has no mid-turn warning', 
   expect(await w.codes()).toEqual(['handoff_offline'])
 })
 
+eachStore('a session that was busy when its machine dropped is listed offline and can still be handed off', async (env) => {
+  const w = await world(env, { session: { status: 'busy' } })
+  await w.dropMac()
+  const entry = (await w.r.control.dashboard.state()).sessions.find((s) => s.conversationId === w.conversation)
+  expect([entry?.offline, entry?.capabilities.handoff]).toEqual([true, true])
+  expect(await w.act()).toEqual({ ok: true })
+  expect(await w.codes()).toEqual(['handoff_offline'])
+  expect(await w.press('handoff_offlineYes')).toEqual({ ok: true })
+  expect(w.kinds('resume')).toHaveLength(1)
+})
+
 eachStore('an offline source without a hub copy is refused and nothing is posted', async (env) => {
   const w = await world(env, { copy: null })
   await w.dropMac()

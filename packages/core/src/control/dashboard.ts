@@ -274,13 +274,47 @@ export class Dashboard {
     const machines = await this.deps.machines()
     const entries: Sessions = []
     for (const s of directory.list()) {
-      if (!s.connected || s.status === 'ended' || s.conversationId === undefined) continue
+      if (s.conversationId === undefined) continue
+      const live = s.connected && s.status !== 'ended'
+      const away = s.away === true && !links.isOnline(s.machineId)
+      if (!live && !away) continue
+      const conversation = await this.deps.store.conversations.get(s.conversationId)
       const name = machines.find((m) => m.id === s.machineId)?.name ?? s.machineId
-      const title = scherffTitle(await this.deps.store.conversations.get(s.conversationId))
+      if (!live) {
+        if (conversation?.status !== 'closed') entries.push(this.awayEntry(s, s.conversationId, name, links, scherffTitle(conversation)))
+        continue
+      }
+      const title = scherffTitle(conversation)
       const autoAccept = sendsPermissionOptions(s.provider) ? await this.deps.store.settings.autoAccept(s.conversationId) : undefined
       entries.push(this.sessionEntry(s, s.conversationId, name, links, { title, autoAccept }))
     }
     return entries
+  }
+
+  private awayEntry(s: HubSession, conversationId: string, machineName: string, links: Links, title: string | undefined): Sessions[number] {
+    const capabilities = links.capabilitiesOf(s.machineId, s.provider)
+    return {
+      conversationId,
+      title: title ?? this.deps.directory.lead(s).title,
+      status: s.status,
+      machineId: s.machineId,
+      machineName,
+      provider: s.provider,
+      capabilities: {
+        ...capabilities,
+        accounts: false,
+        usage: false,
+        context: false,
+        rollover: false,
+        compact: false,
+        terminal: false,
+        activity: false,
+        subagents: false,
+        login: false,
+      },
+      offline: true,
+      actions: [],
+    }
   }
 
   private sessionEntry(s: HubSession, conversationId: string, machineName: string, links: Links, extra: SessionExtra): Sessions[number] {

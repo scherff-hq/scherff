@@ -98,12 +98,13 @@ function quotaCard(dashboard: DashboardState): CardData {
 }
 
 function sessionsCard(dashboard: DashboardState): CardData {
-  const busy = dashboard.sessions.filter((session) => session.status === 'busy').length
+  const live = dashboard.sessions.filter((session) => session.offline !== true)
+  const busy = live.filter((session) => session.status === 'busy').length
   return {
     view: 'sessions',
     icon: 'rows',
     title: ui('control.sessions'),
-    summary: dashboard.sessions.length === 0 ? ui('control.no_sessions') : ui('control.sessions_summary', { count: dashboard.sessions.length, busy }),
+    summary: live.length === 0 ? ui('control.no_sessions') : ui('control.sessions_summary', { count: live.length, busy }),
   }
 }
 

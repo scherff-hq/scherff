@@ -74,3 +74,10 @@ test('/alarm inserts text and has no action', () => {
   expect(commandInsert('/kapat')).toBeUndefined()
   expect(commandInsert('/zzz')).toBeUndefined()
 })
+
+test('a session whose machine is off offers only the text commands', () => {
+  const state = live()
+  const entry = state.dashboard?.sessions[0]
+  if (entry !== undefined) entry.offline = true
+  expect(names(state)).toEqual(['/alarm'])
+})

@@ -3,7 +3,8 @@ import { act } from 'react'
 import { cleanup } from '@testing-library/react'
 import { applyEvent, en, setUiLocale } from '@scherff/client'
 import { conversation } from '../support'
-import { chip, controlRig, flush, key, type } from './support'
+import { chip, controlRig, dashboard, flush, key, type } from './support'
+import { session } from '../control/support'
 import { must } from '../list/support'
 import type { ControlRig } from './support'
 
@@ -80,6 +81,24 @@ test('a session that is already live is opened instead of resumed', async () => 
   await flush()
   expect(rig.all('resumeses').length).toBe(1)
   expect(rig.intents()).toEqual([])
+})
+
+test('a session whose machine is off is resumed instead of opened', async () => {
+  const rig = await controlRig({ dashboard: dashboard({ sessions: [session(40, { status: 'ended', offline: true, actions: [] })] }) })
+  rig.past.sessions = PAST
+  act(() => {
+    applyEvent(rig.state, {
+      type: 'conversation.opened',
+      seq: 90,
+      at: 1,
+      conversation: conversation(40, { kind: 'session', sessionId: 's-2', status: 'open' }),
+    })
+  })
+  rig.press('ctl-resume')
+  await flush()
+  rig.press(must(rows(rig).find((row) => row.getAttribute('data-id') === 's-2')))
+  await flush()
+  expect(rig.intents()).toEqual([{ type: 'session.resumePast', machineId: 'm1', cwd: '/work/web', sessionId: 's-2', provider: 'claude', accountId: 'a2' }])
 })
 
 test('no match says so, escape and cancel close the dialog', async () => {
