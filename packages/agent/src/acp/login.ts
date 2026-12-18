@@ -87,6 +87,10 @@ export class ProviderLogins {
     }
   }
 
+  resendAll(): void {
+    for (const run of this.runs.values()) run.resend()
+  }
+
   submitCode(provider: string, code: string): void {
     this.runs.get(provider)?.submit(code)
   }

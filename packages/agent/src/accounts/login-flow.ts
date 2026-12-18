@@ -35,6 +35,7 @@ type Phase = 'starting' | 'awaiting_code' | 'verifying' | 'done'
 
 export class LoginFlow {
   phase: Phase = 'starting'
+  url: string | undefined
   readonly session: string
   private dir: string | undefined
   private readonly clock: Clock
@@ -134,6 +135,7 @@ export class LoginFlow {
       return
     }
     this.phase = 'awaiting_code'
+    this.url = url
     await this.events.onUrl(url)
   }
 

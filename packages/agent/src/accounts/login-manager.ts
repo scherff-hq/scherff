@@ -57,6 +57,10 @@ export class AccountManager {
     return this.flow?.id
   }
 
+  get loginUrl(): string | undefined {
+    return this.flow?.phase === 'awaiting_code' ? this.flow.url : undefined
+  }
+
   list(): Account[] {
     let accounts: Account[]
     try {

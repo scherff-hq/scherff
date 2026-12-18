@@ -178,7 +178,7 @@ describe('accountRemove', () => {
 
   test('a running provider login blocks removing its account', async () => {
     const removed: string[] = []
-    const logins = { start: () => Promise.resolve(), submitCode: () => undefined, uses: (id: string) => id === 'a1b2c3d4' }
+    const logins = { start: () => Promise.resolve(), submitCode: () => undefined, uses: (id: string) => id === 'a1b2c3d4', resendAll: () => undefined }
     const s = setup({
       providerLogins: logins,
       ownsAccount: () => true,

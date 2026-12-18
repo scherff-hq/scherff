@@ -194,6 +194,9 @@ export class AgentCore {
   onOpen(): void {
     if (this.usage) this.send(usageMessage(this.usage))
     if (this.deps.memory) this.send({ type: 'memoryStatus', status: this.deps.memory.status() })
+    const url = this.deps.logins.loginUrl
+    if (url !== undefined) this.send({ type: 'login', event: { kind: 'url', url } })
+    this.deps.providerLogins?.resendAll()
   }
 
   onToolkitStatus(status: ToolkitStatus): boolean {

@@ -191,6 +191,38 @@ eachStore('cancelling after the hub forgot the flow still reaches the machine an
   expect(await r.notices()).toEqual([{ code: 'login_cancelled' }])
 })
 
+eachStore('a link the agent sends again after the link dropped brings a new card with its cancel button that takes the code', async (env) => {
+  const r = await linked(env)
+  const code: Action = { type: 'account.loginCode', machineId: 'mac', provider: 'claude', code: 'abc' }
+  await r.down('mac')
+  await r.up('mac')
+  expect(await r.act(code)).toEqual({ ok: false, code: 'login_gone' })
+  url(r, 'mac')
+  await until(async () => (await r.notices()).filter((n) => n.code === 'login_link').length === 2)
+  const cards = await r.control_()
+  expect(cards.at(-1)?.actions[0]?.[0]?.action).toEqual({ type: 'account.loginCancel', machineId: 'mac', provider: 'claude', key: 'k1' })
+  expect(cards.at(0)?.actions).toEqual([])
+  expect(await r.act(code)).toEqual({ ok: true })
+  expect(r.commands('mac', 'loginCode')).toEqual([{ name: 'loginCode', args: { code: 'abc' } }])
+})
+
+eachStore('a tap after the link dropped and before the agent is back still takes the code of the waiting login', async (env) => {
+  const r = await linked(env)
+  await r.down('mac')
+  await r.up('mac', { handlers: { loginStart: () => ({ started: false, key: 'k1' }) } })
+  expect(await r.act(begin())).toEqual({ ok: true })
+  expect(await r.act({ type: 'account.loginCode', machineId: 'mac', provider: 'claude', code: 'abc' })).toEqual({ ok: true })
+  expect(r.commands('mac', 'loginCode')).toEqual([{ name: 'loginCode', args: { code: 'abc' } }])
+})
+
+eachStore('a link nobody asked for posts nothing', async (env) => {
+  const r = await controlRig(env)
+  await r.up('mac')
+  url(r, 'mac')
+  await r.control.settled()
+  expect(await r.control_()).toEqual([])
+})
+
 eachStore('the login code action strips whitespace and needs a flow that waits for it', async (env) => {
   const r = await controlRig(env)
   await r.up('mac')

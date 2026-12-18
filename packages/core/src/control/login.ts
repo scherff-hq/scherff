@@ -33,6 +33,7 @@ const stripped = (text: string): string => text.replace(/\s+/g, '')
 
 export class Login {
   private readonly flows = new Map<string, Flow>()
+  private readonly dropped = new Map<string, Flow>()
   private events: Promise<void> = Promise.resolve()
 
   constructor(private readonly deps: ControlDeps) {}
@@ -41,7 +42,8 @@ export class Login {
     return async (action) => {
       const guard = await this.guard(action.machineId, action.provider)
       if (guard !== undefined) return guard
-      const previous = this.flows.get(action.machineId)
+      const previous = this.flows.get(action.machineId) ?? this.dropped.get(action.machineId)
+      this.dropped.delete(action.machineId)
       const flow: Flow = { provider: action.provider, awaiting: false }
       this.flows.set(action.machineId, flow)
       const reply = await this.deps.links.command(action.machineId, 'loginStart', {}).catch((e: unknown) => failureOf(e, this.deps.log('login')))
@@ -104,11 +106,13 @@ export class Login {
   }
 
   private async handle(machineId: string, event: LoginEvent): Promise<void> {
-    const flow = this.flows.get(machineId)
+    const flow = this.flows.get(machineId) ?? this.recovered(machineId)
+    this.dropped.delete(machineId)
     if (flow === undefined) return
     if (event.kind === 'url') {
       flow.awaiting = true
       const { records, chat } = this.deps
+      if (flow.messageId !== undefined) await records.updateMessage(flow.messageId, { actions: [] })
       const actions =
         flow.key === undefined
           ? undefined
@@ -128,7 +132,16 @@ export class Login {
   }
 
   gone(machineId: string): void {
+    const flow = this.flows.get(machineId)
+    if (flow === undefined) return
     this.flows.delete(machineId)
+    this.dropped.set(machineId, flow)
+  }
+
+  private recovered(machineId: string): Flow | undefined {
+    const flow = this.dropped.get(machineId)
+    if (flow !== undefined) this.flows.set(machineId, flow)
+    return flow
   }
 
   private async guard(machineId: string, provider: string): Promise<Refusal | undefined> {

@@ -75,6 +75,7 @@ export class Fakes {
   closeOk: boolean | undefined
   onClose: (() => void) | undefined
   flowId: string | undefined
+  loginUrl: string | undefined
   loginEvents: LoginEvents | undefined
   removeResult: RemoveResult = 'removed'
   drained: MirrorEvent[] = []
@@ -86,6 +87,7 @@ export class Fakes {
   deps(clock: ManualClock, over: Partial<AgentCoreDeps> = {}): AgentCoreDeps {
     let ids = 0
     const currentFlow = () => this.flowId
+    const waitingUrl = () => this.loginUrl
     return {
       machineId: 'mac',
       name: 'MacBook',
@@ -153,6 +155,9 @@ export class Fakes {
         },
         get flowId() {
           return currentFlow()
+        },
+        get loginUrl() {
+          return waitingUrl()
         },
         remove: (id) => {
           this.calls.push(['remove', id])

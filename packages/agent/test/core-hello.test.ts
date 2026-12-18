@@ -56,6 +56,24 @@ describe('hello', () => {
     expect(received.filter((m) => m.type === 'hello')).toHaveLength(1)
   })
 
+  test('every reconnect sends the link of an account login still waiting for its code again', async () => {
+    const { core, received, fakes } = setup()
+    core.announce()
+    fakes.loginUrl = 'https://claude.ai/oauth/authorize?x=1'
+    core.announce()
+    await tick()
+    expect(received.filter((m) => m.type === 'login')).toEqual([{ type: 'login', event: { kind: 'url', url: 'https://claude.ai/oauth/authorize?x=1' } }])
+  })
+
+  test('every reconnect sends the link of a provider login still waiting for its code again', () => {
+    let resent = 0
+    const providerLogins = { start: () => Promise.resolve(), submitCode: () => undefined, uses: () => false, resendAll: () => void (resent += 1) }
+    const { core } = setup({ providerLogins })
+    core.announce()
+    core.announce()
+    expect(resent).toBe(2)
+  })
+
   test('hello carries open permission prompts until they are answered or closed', async () => {
     const s = setup()
     const { core } = s

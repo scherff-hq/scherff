@@ -55,6 +55,7 @@ export interface AgentProviderLogins {
   start(provider: string, target?: { accountId?: string | undefined; add?: true | undefined }): Promise<void>
   submitCode(provider: string, code: string): void
   uses(accountId: string): boolean
+  resendAll(): void
 }
 
 export interface AgentProviderInstaller {
@@ -71,6 +72,7 @@ export interface AgentLogins {
   submitCode(text: string): Promise<void>
   cancelLogin(key: string): Promise<boolean>
   readonly flowId: string | undefined
+  readonly loginUrl: string | undefined
   remove(id: string): Promise<RemoveResult>
 }
 

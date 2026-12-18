@@ -34,6 +34,7 @@ const keyOf = (machineId: string, provider: string): string => `${machineId}\u00
 
 export class ProviderLogin {
   private readonly flows = new Map<string, Flow>()
+  private readonly dropped = new Map<string, Flow>()
   private events: Promise<void> = Promise.resolve()
 
   constructor(private readonly deps: ControlDeps) {}
@@ -43,6 +44,7 @@ export class ProviderLogin {
       const guard = await this.guard(action.machineId, action.provider, action.add === true || action.accountId !== undefined)
       if (guard !== undefined) return guard
       const key = keyOf(action.machineId, action.provider)
+      this.dropped.delete(key)
       const pending = this.flows.get(key)
       if (pending !== undefined) {
         await this.show(pending)
@@ -90,12 +92,17 @@ export class ProviderLogin {
   }
 
   gone(machineId: string): void {
-    for (const [key, flow] of this.flows) if (flow.machineId === machineId) this.flows.delete(key)
+    for (const [key, flow] of this.flows)
+      if (flow.machineId === machineId) {
+        this.flows.delete(key)
+        this.dropped.set(key, flow)
+      }
   }
 
   private async handle(machineId: string, provider: string, event: ProviderLoginEvent): Promise<void> {
     const key = keyOf(machineId, provider)
-    const flow = this.flows.get(key)
+    const flow = this.flows.get(key) ?? this.recovered(key)
+    this.dropped.delete(key)
     if (flow === undefined) return
     if (event.kind === 'prompt') {
       flow.awaiting = true
@@ -105,6 +112,12 @@ export class ProviderLogin {
     }
     this.flows.delete(key)
     await this.finish(flow, event)
+  }
+
+  private recovered(key: string): Flow | undefined {
+    const flow = this.dropped.get(key)
+    if (flow !== undefined) this.flows.set(key, flow)
+    return flow
   }
 
   private async show(flow: Flow): Promise<void> {

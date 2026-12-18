@@ -220,6 +220,16 @@ eachStore('after the link dropped a new tap asks the agent again, the card arriv
   expect(r.commands('mac', 'providerLoginCode')).toEqual([{ name: 'providerLoginCode', args: { provider: 'gemini', code: CODE } }])
 })
 
+eachStore('a link the agent sends again after the link dropped brings a new card that takes the code', async (env) => {
+  const r = await linked(env)
+  await r.down('mac')
+  await r.up('mac', { providers: [CLAUDE_PROVIDER, GEMINI] })
+  prompt(r)
+  await until(async () => (await r.notices()).filter((n) => n.code === 'login_link').length === 2)
+  expect(await r.act(codeAction(CODE))).toEqual({ ok: true })
+  expect(r.commands('mac', 'providerLoginCode')).toEqual([{ name: 'providerLoginCode', args: { provider: 'gemini', code: CODE } }])
+})
+
 eachStore('the code never reaches the stored messages, the log, the events or the dashboard once used', async (env) => {
   const r = await linked(env)
   await type(r, CODE)
