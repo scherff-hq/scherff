@@ -83,6 +83,7 @@ function apiOf(host: UiHost, deps: AppDeps, onUnauthorized: () => void): ApiClie
     base: `${host.hub.origin}/`,
     onUnauthorized,
     ...(uploadForm === undefined ? {} : { form: uploadForm }),
+    ...(host.audioForm === undefined ? {} : { audioForm: host.audioForm }),
     ...(bearer === undefined ? {} : { headers: () => ({ authorization: `Bearer ${bearer}` }) }),
   })
 }

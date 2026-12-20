@@ -1,5 +1,6 @@
 import { POPOUT_FEATURES, popoutHref, popoutLabel, popoutTarget } from '../src/terminal/popout'
 import { TerminalView } from '../src/terminal/TerminalView'
+import { webRecorder } from './recorder.web'
 import type { KeyValue, PickedFile, UiHost } from '../src/host'
 
 const PREFIX = 'scherff.ui.'
@@ -62,6 +63,7 @@ function popoutPage(): string {
 
 export function webHost(base: string = hubBase()): UiHost {
   const popped = popoutTarget(location.search)
+  const recorder = webRecorder()
   return {
     platform: 'web',
     storage,
@@ -82,6 +84,7 @@ export function webHost(base: string = hubBase()): UiHost {
       }, 60_000)
     },
     TerminalView,
+    ...(recorder === undefined ? {} : { recorder }),
     popOut: (sessionId) => window.open(popoutHref(popoutPage(), sessionId), popoutLabel(sessionId), POPOUT_FEATURES) !== null,
     ...(popped === undefined
       ? {}

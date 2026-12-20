@@ -335,6 +335,9 @@ export const en: Record<NoticeCode, string> = {
   toolkit_changed_since_scan: 'That entry changed on the machine since it was last checked, so it was not added; wait for the next check and try again',
   toolkit_replace_changed: 'You edited that entry on the machine, so Scherff will not replace it; use Let go first to keep your version',
   toolkit_replace_stale: 'That entry is no longer in conflict on the machine; wait for the next check and try again',
+  voice_off: 'Voice input is off',
+  voice_rejected: 'The voice server rejected the request',
+  voice_failed: 'Could not reach the voice servers',
   memory_not_configured: 'Shared memory is not set up on this machine',
   memory_move_conflict:
     'Nothing was moved: these files exist on both sides with different content: {paths}. Ask your AI to merge them into the shared memory folder, then press again',

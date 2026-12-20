@@ -239,6 +239,9 @@ const OWN_CODES = [
   'toolkit_changed_since_scan',
   'toolkit_replace_changed',
   'toolkit_replace_stale',
+  'voice_off',
+  'voice_rejected',
+  'voice_failed',
 ] as const
 
 export const NOTICE_CODES = [

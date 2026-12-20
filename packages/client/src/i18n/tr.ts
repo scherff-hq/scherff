@@ -1,6 +1,7 @@
 import type { WebKey } from './keys'
 import { memoryTr } from './memory-texts'
 import { toolkitTr } from './toolkit-texts'
+import { voiceTr } from './voice-texts'
 import { jobsTr } from './jobs-texts'
 import { tickTr } from './tick-texts'
 import { filesTr } from './files-texts'
@@ -384,4 +385,5 @@ export const tr: Record<WebKey, string> = {
   ...filesTr,
   ...notifyTr,
   ...terminalTr,
+  ...voiceTr,
 }

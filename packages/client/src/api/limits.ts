@@ -10,3 +10,6 @@ export const SIDEBAR_MIN = 264
 export const SIDEBAR_MAX_SHARE = 0.5
 export const SIDEBAR_RAIL = 96
 export const SIDEBAR_SNAP = 180
+export const VOICE_MAX_BYTES = 10 * 1024 * 1024
+export const VOICE_MAX_SECONDS = 300
+export const VOICE_MIN_SECONDS = 1

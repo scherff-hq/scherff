@@ -16,6 +16,11 @@ import type {
   TerminalInputBody,
   Prefs,
   PrefsPatch,
+  VoiceConfigPatch,
+  VoiceConfigView,
+  VoiceResult,
+  VoiceServerInput,
+  VoiceStatus,
 } from './api/schemas'
 
 export interface UploadFields {
@@ -25,12 +30,21 @@ export interface UploadFields {
   image: boolean
 }
 
+export interface RecordedAudio {
+  name: string
+  type: string
+  durationMs: number
+  blob?: Blob
+  uri?: string
+}
+
 export interface ApiDeps {
   fetch: typeof fetch
   base: string
   onUnauthorized?: () => void
   headers?: () => Record<string, string>
   form?: (fields: UploadFields) => FormData
+  audioForm?: (audio: RecordedAudio) => FormData
 }
 
 export function webForm(fields: UploadFields): FormData {
@@ -39,6 +53,12 @@ export function webForm(fields: UploadFields): FormData {
   form.set('file', fields.file, fields.file.name === '' ? 'file' : fields.file.name)
   if (fields.caption !== undefined && fields.caption !== '') form.set('caption', fields.caption)
   form.set('image', String(fields.image))
+  return form
+}
+
+export function webAudioForm(audio: RecordedAudio): FormData {
+  const form = new FormData()
+  form.set('file', audio.blob ?? new Blob([], { type: audio.type }), audio.name === '' ? 'audio' : audio.name)
   return form
 }
 
@@ -79,6 +99,13 @@ export interface ApiClient {
   logoutAll(): Promise<void>
   registerPush(token: string): Promise<void>
   unregisterPush(): Promise<void>
+  voiceStatus(): Promise<VoiceStatus>
+  transcribe(audio: RecordedAudio): Promise<VoiceResult>
+  voiceConfig(): Promise<VoiceConfigView>
+  addVoiceServer(input: VoiceServerInput): Promise<VoiceConfigView>
+  removeVoiceServer(id: string): Promise<VoiceConfigView>
+  patchVoiceConfig(patch: VoiceConfigPatch): Promise<VoiceConfigView>
+  testVoiceServer(id: string): Promise<VoiceResult>
   presence(visible: boolean, clientId: string, idleSeconds: number): Promise<void>
 }
 
@@ -155,8 +182,30 @@ function transport(deps: ApiDeps): Transport {
   return { reach, send, call, post }
 }
 
+function voiceMethods(
+  deps: ApiDeps,
+  { reach, call }: Pick<Transport, 'reach' | 'call'>,
+): Pick<ApiClient, 'voiceStatus' | 'transcribe' | 'voiceConfig' | 'addVoiceServer' | 'removeVoiceServer' | 'patchVoiceConfig' | 'testVoiceServer'> {
+  return {
+    voiceStatus: () => call<VoiceStatus>('GET', 'voice/status'),
+    async transcribe(audio) {
+      const form = (deps.audioForm ?? webAudioForm)(audio)
+      const response = await reach('voice/transcribe', { method: 'POST', body: form, ...(deps.headers === undefined ? {} : { headers: deps.headers() }) })
+      if (response.ok) return read<VoiceResult>(response)
+      const error = await failure(response, deps.onUnauthorized)
+      throw response.status === 413 && error.code === 'unknown' ? new ApiFailure(413, 'file_too_large') : error
+    },
+    voiceConfig: () => call<VoiceConfigView>('GET', 'voice/config'),
+    addVoiceServer: (input) => call<VoiceConfigView>('POST', 'voice/servers/add', input),
+    removeVoiceServer: (id) => call<VoiceConfigView>('POST', 'voice/servers/remove', { id }),
+    patchVoiceConfig: (patch) => call<VoiceConfigView>('POST', 'voice/config', patch),
+    testVoiceServer: (id) => call<VoiceResult>('POST', 'voice/servers/test', { id }),
+  }
+}
+
 export function createApiClient(deps: ApiDeps): ApiClient {
-  const { reach, send, call, post } = transport(deps)
+  const t = transport(deps)
+  const { reach, send, call, post } = t
 
   return {
     boot: () => call<Boot>('GET', 'boot'),
@@ -202,6 +251,7 @@ export function createApiClient(deps: ApiDeps): ApiClient {
     logoutAll: () => post('logout-all'),
     registerPush: (token) => post('push/register', { token }),
     unregisterPush: () => post('push/unregister', {}),
+    ...voiceMethods(deps, t),
     presence: (visible, clientId, idleSeconds) => post('presence', { visible, clientId, idleSeconds }),
   }
 }

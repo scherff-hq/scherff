@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 import { ApiFailure, perform, setLocale, ui } from '@scherff/client'
 import type { Shown, WebKey } from '@scherff/client'
@@ -10,6 +11,7 @@ import { tokens } from '../theme/tokens'
 import { Txt } from '../ui/Txt'
 import { data } from '../ui/data'
 import { controlFade, instant } from './parts'
+import { VoiceServers } from './VoiceServers'
 
 type Mode = DashboardState['mode']
 type Mirror = DashboardState['mirror']
@@ -101,7 +103,7 @@ function UpdateSetting(): React.JSX.Element | null {
   )
 }
 
-export function Settings({ dashboard }: { dashboard: DashboardState }): React.JSX.Element {
+function SettingsBar({ dashboard, toggleVoice }: { dashboard: DashboardState; toggleVoice: () => Promise<void> }): React.JSX.Element {
   const session = useSession()
   const { state, api, toast } = session
   const locale = useAppState((value) => value.locale)
@@ -153,6 +155,7 @@ export function Settings({ dashboard }: { dashboard: DashboardState }): React.JS
           }
         }}
       />
+      <Setting kind="voice" action={ui('voice.servers')} run={toggleVoice} />
       <UpdateSetting />
       <Setting kind="logout" testID="ctl-logout" action={ui('control.logout')} run={leave(() => api.logout())} />
       <Setting kind="logout-all" testID="ctl-logout-all" action={ui('control.logout_all')} run={leave(() => api.logoutAll())} />
@@ -160,7 +163,24 @@ export function Settings({ dashboard }: { dashboard: DashboardState }): React.JS
   )
 }
 
+export function Settings({ dashboard }: { dashboard: DashboardState }): React.JSX.Element {
+  const [voiceOpen, setVoiceOpen] = useState(false)
+  return (
+    <View style={styles.wrap}>
+      <SettingsBar
+        dashboard={dashboard}
+        toggleVoice={() => {
+          setVoiceOpen((open) => !open)
+          return Promise.resolve()
+        }}
+      />
+      {voiceOpen ? <VoiceServers /> : null}
+    </View>
+  )
+}
+
 const styles = StyleSheet.create({
+  wrap: { gap: 12 },
   bar: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   set: {
     flexDirection: 'column',

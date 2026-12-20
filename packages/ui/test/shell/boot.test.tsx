@@ -122,3 +122,25 @@ test('the user locale from the server wins over the hub locale', async () => {
   await flush()
   expect(session().state.locale).toBe('tr')
 })
+
+test('the host audio form builder reaches the transcribe request', async () => {
+  const built: string[] = []
+  const { session, fake } = bootApp(
+    (api) => {
+      api.on('GET', 'boot', () => ({ body: bootPayload({ conversations: [conversation(1)] }) }))
+      api.on('POST', 'voice/transcribe', () => ({ body: { text: 'ok', server: 's1', fallback: false, ms: 5 } }))
+    },
+    {
+      host: {
+        audioForm: (audio) => {
+          built.push(audio.name)
+          return new FormData()
+        },
+      },
+    },
+  )
+  await flush()
+  await session().api.transcribe({ name: 'm.m4a', type: 'audio/mp4', durationMs: 1500, uri: 'file:///x' })
+  expect(built).toEqual(['m.m4a'])
+  expect(fake.calls.some((call) => call.path === 'voice/transcribe')).toBe(true)
+})

@@ -23,9 +23,27 @@ import { notificationFrameSchema, notificationSchema } from './notifications'
 export * from './devices'
 export * from './notifications'
 export * from './push'
-import { CAPTION_MAX, FOLDER_NAME_MAX, MESSAGES_DEFAULT_LIMIT, MESSAGES_MAX_LIMIT, SOCKET_CLOSE_UNAUTHORIZED } from './limits'
+import {
+  CAPTION_MAX,
+  FOLDER_NAME_MAX,
+  MESSAGES_DEFAULT_LIMIT,
+  MESSAGES_MAX_LIMIT,
+  SOCKET_CLOSE_UNAUTHORIZED,
+  VOICE_MAX_BYTES,
+  VOICE_MAX_SECONDS,
+  VOICE_MIN_SECONDS,
+} from './limits'
 
-export { CAPTION_MAX, FOLDER_NAME_MAX, MESSAGES_DEFAULT_LIMIT, MESSAGES_MAX_LIMIT, SOCKET_CLOSE_UNAUTHORIZED }
+export {
+  CAPTION_MAX,
+  FOLDER_NAME_MAX,
+  MESSAGES_DEFAULT_LIMIT,
+  MESSAGES_MAX_LIMIT,
+  SOCKET_CLOSE_UNAUTHORIZED,
+  VOICE_MAX_BYTES,
+  VOICE_MAX_SECONDS,
+  VOICE_MIN_SECONDS,
+}
 
 const localeSchema = z.enum(['en', 'tr'])
 
@@ -178,3 +196,46 @@ export type FolderRemoveRequest = z.infer<typeof folderRemoveRequestSchema>
 export type FolderArrangeRequest = z.input<typeof folderArrangeRequestSchema>
 export type MessagesResponse = z.infer<typeof messagesResponseSchema>
 export type PastSessionsResponse = z.infer<typeof pastSessionsResponseSchema>
+
+const voiceLanguageSchema = z.union([z.literal('auto'), z.string().regex(/^[a-z]{2}$/)])
+
+export const voiceServerInputSchema = z.object({
+  label: z.string().min(1).max(40),
+  url: z.url({ protocol: /^https?$/ }),
+  apiKey: z.string().max(200).optional(),
+})
+
+export const voiceServerViewSchema = z.object({
+  id: z.string(),
+  label: z.string(),
+  url: z.string(),
+  keyHint: z.string().nullable(),
+})
+
+export const voiceConfigViewSchema = z.object({
+  servers: z.array(voiceServerViewSchema),
+  language: voiceLanguageSchema,
+  prompt: z.string().max(1000),
+})
+
+export const voiceConfigPatchSchema = z.object({
+  language: voiceLanguageSchema.optional(),
+  prompt: z.string().max(1000).optional(),
+  order: z.array(z.string()).optional(),
+})
+
+export const voiceResultSchema = z.object({
+  text: z.string(),
+  server: z.string(),
+  fallback: z.boolean(),
+  ms: z.number(),
+})
+
+export const voiceStatusSchema = z.object({ enabled: z.boolean() })
+
+export type VoiceServerInput = z.infer<typeof voiceServerInputSchema>
+export type VoiceServerView = z.infer<typeof voiceServerViewSchema>
+export type VoiceConfigView = z.infer<typeof voiceConfigViewSchema>
+export type VoiceConfigPatch = z.infer<typeof voiceConfigPatchSchema>
+export type VoiceResult = z.infer<typeof voiceResultSchema>
+export type VoiceStatus = z.infer<typeof voiceStatusSchema>

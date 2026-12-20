@@ -13,6 +13,7 @@ import { fail } from './http'
 import { intentRoute } from './intents'
 import { prefsRoutes } from './prefs'
 import { pushRoutes } from './push'
+import { voiceRoutes } from './voice'
 import { createSocketHub } from './socket'
 import type { SocketHub } from './socket'
 import { createTerminal } from './terminal'
@@ -44,6 +45,7 @@ export interface ApiDeps {
   recheckMs?: number
   beatMs?: number
   fcmFetch?: typeof fetch
+  voiceFetch?: typeof fetch
 }
 
 export interface Api {
@@ -120,6 +122,7 @@ export function createApi(deps: ApiDeps): Api {
     ...prefsRoutes(state),
     ...devicesRoutes({ options, devices, dataDir: ctx.dataDir }),
     ...pushRoutes({ tokens: push.tokens, hub }),
+    ...voiceRoutes({ kv: ctx.kv, ...(deps.voiceFetch === undefined ? {} : { fetch: deps.voiceFetch }) }),
     ...terminal.routes,
   ]
   const releases: (() => void)[] = []

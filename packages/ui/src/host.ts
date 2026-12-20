@@ -1,6 +1,6 @@
 import { createContext, useContext } from 'react'
 import type { ComponentType } from 'react'
-import type { SocketFactory } from '@scherff/client'
+import type { RecordedAudio, SocketFactory } from '@scherff/client'
 
 export interface KeyValue {
   get(key: string): Promise<string | null>
@@ -48,6 +48,12 @@ export interface LocalFiles {
   Player: ComponentType<PlayerProps>
 }
 
+export interface VoiceRecorder {
+  start(): Promise<'ok' | 'denied'>
+  stop(): Promise<RecordedAudio>
+  cancel(): void
+}
+
 export interface UiHost {
   platform: 'web' | 'android' | 'ios' | 'desktop'
   storage: KeyValue
@@ -58,6 +64,8 @@ export interface UiHost {
   posterUrl(fileId: string): Promise<string>
   download(fileId: string, name: string): Promise<void>
   files?: LocalFiles
+  recorder?: VoiceRecorder
+  audioForm?: (audio: RecordedAudio) => FormData
   TerminalView: ComponentType<TerminalViewProps>
   popOut?: (sessionId: string) => boolean
   popout?: { sessionId: string; close: () => void }

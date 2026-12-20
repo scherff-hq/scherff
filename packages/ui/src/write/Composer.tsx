@@ -1,14 +1,11 @@
 import { useCallback, useEffect, useRef } from 'react'
 import type { ComponentRef, RefObject } from 'react'
-import { Pressable, StyleSheet, TextInput, View } from 'react-native'
+import { StyleSheet, TextInput, View } from 'react-native'
 import type { ViewStyle } from 'react-native'
 import { ui } from '@scherff/client'
 import { useHost } from '../host'
 import { useLayout } from '../layout'
-import { fade, slopFor } from '../list/touch'
 import { floating } from '../shell/floating'
-import { Spinner, useLate } from '../shell/Loader'
-import { motion } from '../theme/motion'
 import { tokens } from '../theme/tokens'
 import { bottomOffset } from '../ui/bottomOffset'
 import { data } from '../ui/data'
@@ -23,46 +20,8 @@ import { useComposer, useComposerControl, useUploadControl } from './context'
 import { useFieldSize } from './field-size'
 import { enterProps, useGrow, usePaste } from './input'
 import { pickedOf } from './upload-control'
-
-function RoundButton({
-  testID,
-  label,
-  onPress,
-  background,
-  busy = false,
-  children,
-}: {
-  testID: string
-  label: string
-  onPress: () => void
-  background?: string
-  busy?: boolean
-  children: React.ReactNode
-}): React.JSX.Element {
-  const late = useLate(busy)
-  return (
-    <Pressable
-      testID={testID}
-      role="button"
-      accessibilityLabel={label}
-      aria-label={label}
-      accessibilityState={{ disabled: busy, busy }}
-      disabled={busy}
-      onPress={onPress}
-      hitSlop={slopFor(40)}
-      style={({ pressed }) => [
-        styles.round,
-        fade('transform', motion.transitions.control[0]?.duration ?? 0, motion.easeCss),
-        background === undefined ? null : { backgroundColor: background },
-        pressed && { transform: [{ scale: motion.pressScale }] },
-        busy && styles.busy,
-      ]}
-    >
-      <View style={late ? styles.hidden : undefined}>{children}</View>
-      {busy ? <Spinner color={tokens.color.text} style={styles.center} /> : null}
-    </Pressable>
-  )
-}
+import { RoundButton } from './RoundButton'
+import { VoiceButtons } from './VoiceButton'
 
 function frameOf(wide: boolean, safe: string | number, sides: Insets): ViewStyle {
   return wide
@@ -132,6 +91,7 @@ export function Composer({ tag }: { tag: string }): React.JSX.Element {
           {...enterProps(control.key, control.submit)}
           style={[styles.input, wide ? floating.wide.composerField : styles.fieldNarrow, wide && styles.fieldWide, size.style]}
         />
+        <VoiceButtons tag={tag} />
         <RoundButton testID="composer-send" label={ui('chat.send')} onPress={control.submit} background={tokens.color.accent} busy={snap.busy}>
           <Icon color={tokens.color.onAccent} name="send" size={20} width={1.7} />
         </RoundButton>
@@ -144,10 +104,6 @@ const styles = StyleSheet.create({
   compose: { position: 'relative', backgroundColor: tokens.color.panel, borderTopColor: tokens.color.line },
   row: { flexDirection: 'row', gap: 4 },
   rowNarrow: { alignItems: 'flex-end' },
-  round: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
-  busy: { opacity: 0.75 },
-  hidden: { opacity: 0 },
-  center: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center' },
   input: {
     flex: 1,
     minWidth: 0,

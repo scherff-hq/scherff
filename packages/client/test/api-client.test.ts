@@ -195,3 +195,65 @@ test('every request declares the api version in a header, with and without custo
   expect(seen.map((h) => h['x-scherff-api'])).toEqual([String(READ_TICK_API), String(READ_TICK_API), String(READ_TICK_API)])
   expect(seen[1]?.authorization).toBe('Bearer x')
 })
+
+const audio = { name: 'v.webm', type: 'audio/webm', durationMs: 2000, blob: new Blob(['abc'], { type: 'audio/webm' }) }
+
+test('voice calls hit the voice routes with JSON bodies', async () => {
+  const { api, fake } = client()
+  const view = { servers: [], language: 'auto', prompt: '' }
+  fake.on('GET', 'voice/status', () => ({ body: { enabled: true } }))
+  fake.on('GET', 'voice/config', () => ({ body: view }))
+  fake.on('POST', 'voice/servers/remove', () => ({ body: view }))
+  fake.on('POST', 'voice/config', () => ({ body: view }))
+  fake.on('POST', 'voice/servers/test', () => ({ body: { text: 'x', server: 's1', fallback: false, ms: 5 } }))
+  expect(await api.voiceStatus()).toEqual({ enabled: true })
+  expect(await api.voiceConfig()).toEqual(view)
+  await api.removeVoiceServer('s1')
+  await api.patchVoiceConfig({ language: 'tr' })
+  await api.testVoiceServer('s1')
+  expect(fake.calls.map((c) => [c.method, c.path, c.body])).toEqual([
+    ['GET', 'voice/status', undefined],
+    ['GET', 'voice/config', undefined],
+    ['POST', 'voice/servers/remove', { id: 's1' }],
+    ['POST', 'voice/config', { language: 'tr' }],
+    ['POST', 'voice/servers/test', { id: 's1' }],
+  ])
+})
+
+test('transcribe posts the file field and a failure carries the hub code', async () => {
+  const seen: { url: string; form: FormData | undefined }[] = []
+  const answers = [
+    Response.json({ text: 'hello', server: 's1', fallback: false, ms: 5 }),
+    Response.json({ code: 'voice_failed' }, { status: 502 }),
+    new Response('', { status: 413 }),
+  ]
+  const fetcher = ((url: string, init?: RequestInit) => {
+    seen.push({ url, form: init?.body instanceof FormData ? init.body : undefined })
+    return Promise.resolve(answers.shift() ?? Response.error())
+  }) as unknown as typeof fetch
+  const api = createApiClient({ fetch: fetcher, base: '/app/' })
+  expect(await api.transcribe(audio)).toEqual({ text: 'hello', server: 's1', fallback: false, ms: 5 })
+  expect(seen[0]?.url).toBe('/app/api/voice/transcribe')
+  expect((seen[0]?.form?.get('file') as File).name).toBe('v.webm')
+  const codes: unknown[] = []
+  for (let i = 0; i < 2; i++) codes.push(await api.transcribe(audio).catch((e: unknown) => [(e as ApiFailure).status, (e as ApiFailure).code]))
+  expect(codes).toEqual([
+    [502, 'voice_failed'],
+    [413, 'file_too_large'],
+  ])
+})
+
+test('a custom audio form builder replaces the default', async () => {
+  const fetcher = (() => Promise.resolve(Response.json({ text: 'ok', server: 's1', fallback: false, ms: 5 }))) as unknown as typeof fetch
+  const built: string[] = []
+  const api = createApiClient({
+    fetch: fetcher,
+    base: '/app/',
+    audioForm: (a) => {
+      built.push(a.name)
+      return new FormData()
+    },
+  })
+  await api.transcribe({ name: 'm.m4a', type: 'audio/mp4', durationMs: 1500, uri: 'file:///x' })
+  expect(built).toEqual(['m.m4a'])
+})

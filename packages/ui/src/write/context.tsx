@@ -7,6 +7,7 @@ import { createComposerControl } from './composer-control'
 import type { ComposerControl, ComposerSnapshot } from './composer-control'
 import { createUploadControl } from './upload-control'
 import type { UploadControl, UploadSnapshot } from './upload-control'
+import { registerComposer } from './voice'
 
 interface Write {
   composer: ComposerControl
@@ -28,13 +29,14 @@ function Provided({ tag, children }: { tag: string; children: ReactNode }): Reac
     const composer = createComposerControl({ state, api, toast, storage, outbox, tag, run })
     return { composer, upload: createUploadControl({ api, toast, state, tag, composer }), run }
   }, [state, api, toast, storage, outbox, tag, run])
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    const unregister = registerComposer(state, tag, write.composer)
+    return () => {
+      unregister()
       write.upload.dispose()
       write.composer.dispose()
-    },
-    [write],
-  )
+    }
+  }, [write, state, tag])
   return <WriteContext.Provider value={write}>{children}</WriteContext.Provider>
 }
 

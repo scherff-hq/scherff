@@ -336,6 +336,9 @@ export const tr: Record<NoticeCode, string> = {
   toolkit_changed_since_scan: 'Bu kayıt makinede son kontrolden beri değişmiş, bu yüzden eklenmedi; bir sonraki kontrolü bekleyip yeniden deneyin',
   toolkit_replace_changed: 'Bu kaydı makinede siz değiştirmişsiniz, Scherff üzerine yazmaz; kendi sürümünüzü korumak için önce Bırak deyin',
   toolkit_replace_stale: 'Bu kayıt artık makinede çakışmıyor; bir sonraki kontrolü bekleyip yeniden deneyin',
+  voice_off: 'Ses ile yazma kapalı',
+  voice_rejected: 'Ses sunucusu isteği reddetti',
+  voice_failed: 'Ses sunucularına ulaşılamadı',
   memory_not_configured: 'Bu makinede ortak hafıza kurulu değil',
   memory_move_conflict:
     'Hiçbir şey taşınmadı: şu dosyalar iki tarafta farklı içerikle var: {paths}. Yapay zekadan bunları ortak hafıza klasörüne birleştirmesini iste, sonra yeniden bas',

@@ -5,6 +5,7 @@ import { FILE_KEYS } from './files-texts'
 import { NOTIFY_KEYS } from './notify-texts'
 import { TERMINAL_KEYS } from './terminal-texts'
 import { TOOLKIT_KEYS } from './toolkit-texts'
+import { VOICE_KEYS } from './voice-texts'
 
 export const WEB_KEYS = [
   'app.title',
@@ -381,6 +382,7 @@ export const WEB_KEYS = [
   ...FILE_KEYS,
   ...NOTIFY_KEYS,
   ...TERMINAL_KEYS,
+  ...VOICE_KEYS,
 ] as const
 
 export type WebKey = (typeof WEB_KEYS)[number]

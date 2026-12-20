@@ -17,6 +17,7 @@ export interface AdapterTuning {
   beatMs?: number
   overallLimit?: number
   fcmFetch?: typeof fetch
+  voiceFetch?: typeof fetch
 }
 
 const NO_OTA: Ota = {
@@ -63,6 +64,7 @@ export function createAdapter(options: unknown, tuning: AdapterTuning = {}): Ada
         ...(tuning.recheckMs === undefined ? {} : { recheckMs: tuning.recheckMs }),
         ...(tuning.beatMs === undefined ? {} : { beatMs: tuning.beatMs }),
         ...(tuning.fcmFetch === undefined ? {} : { fcmFetch: tuning.fcmFetch }),
+        ...(tuning.voiceFetch === undefined ? {} : { voiceFetch: tuning.voiceFetch }),
       })
       const ota = await startOta(ctx, parsed)
       stopOta = () => {

@@ -64,6 +64,7 @@ export function chatRig(options: RigOptions = {}) {
   const away = { value: false }
   const result = { value: { ok: true } as unknown, status: 200 }
   const uploads: FormData[] = []
+  const voice = { value: undefined as unknown, status: 200, wait: undefined as Promise<void> | undefined }
   const gate: { wait: Promise<void> | undefined } = { wait: undefined }
   const wrap = sessionWrap(
     <ControlProvider>
@@ -75,6 +76,8 @@ export function chatRig(options: RigOptions = {}) {
       ...(options.storage === undefined ? {} : { storage: options.storage }),
       wrapFetch: (inner) =>
         ((input: Parameters<typeof fetch>[0], init?: RequestInit) => {
+          if (voice.value !== undefined && (input instanceof Request ? input.url : input.toString()).endsWith('voice/transcribe'))
+            return (voice.wait ?? Promise.resolve()).then(() => Response.json(voice.value, { status: voice.status }))
           if (init?.body instanceof FormData) {
             uploads.push(init.body)
             const answer = (): Response => Response.json(result.value, { status: result.status })
@@ -109,6 +112,7 @@ export function chatRig(options: RigOptions = {}) {
     away,
     result,
     uploads,
+    voice,
     holdUploads: () => {
       let release = (): void => undefined
       gate.wait = new Promise<void>((resolve) => {

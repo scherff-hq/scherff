@@ -128,7 +128,7 @@ test('the quota section keeps the machines, usage bars and provider login', asyn
 test('the settings section keeps every setting and both sign out buttons at the bottom', async () => {
   const rig = await controlRig({ section: 'settings', dashboard: dashboard({ sync: true }) })
   const kinds = [...rig.one('settings').querySelectorAll('[data-kind]')].map((node) => node.getAttribute('data-kind'))
-  expect(kinds).toEqual(['mode', 'mirror', 'sync', 'language', 'logout', 'logout-all'])
+  expect(kinds).toEqual(['mode', 'mirror', 'sync', 'language', 'voice', 'logout', 'logout-all'])
 })
 
 test('the devices section keeps the list, the connect button and removing', async () => {
