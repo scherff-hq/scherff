@@ -16,6 +16,7 @@ export const BRIDGE_INSTRUCTIONS =
 
 export const handoffTool = {
   name: 'handoff',
+  annotations: { title: 'Hand off to new session', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   description: 'Continue this work in a fresh session. Call only after Scherff asks you to, with the path of the handoff note you wrote.',
   inputSchema: {
     type: 'object',

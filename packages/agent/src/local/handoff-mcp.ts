@@ -20,6 +20,7 @@ export interface HandoffBody {
 
 export const noteHandoffTool = {
   name: 'handoff',
+  annotations: { title: 'Hand off to new session', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   description: 'Continue this work in a fresh session. Call only after Scherff asks you to, passing the handoff note text itself in the note argument.',
   inputSchema: {
     type: 'object',

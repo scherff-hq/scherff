@@ -5,6 +5,7 @@ import type { FileResult } from './results'
 
 export const sendFileTool = {
   name: 'send_file',
+  annotations: { title: 'Send file to user', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
   description: `Send an image or file from this machine to the user (up to ${String(FILE_OFFER_MAX_BYTES / (1024 * 1024))} MB).`,
   inputSchema: {
     type: 'object',

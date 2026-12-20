@@ -7,6 +7,7 @@ const ACTIONS = ['create', 'list', 'cancel', 'pause', 'resume'] as const
 
 export const alarmTool = {
   name: 'alarm',
+  annotations: { title: 'Manage alarms', readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
   description:
     'Schedule a prompt to be delivered later, once or on a cron schedule, to this session or to a new session. The alarm survives this session and handoffs, and it is delivered by the hub, so the prompt must be self-contained: the receiving session may not remember this one. The hub enforces a minimum interval between runs and refuses schedules that are too frequent. Actions: create, list, cancel, pause, resume. You see and manage only the alarms of this session chain.',
   inputSchema: {

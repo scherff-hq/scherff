@@ -10,6 +10,7 @@ const LIST = 'list_jobs'
 export const jobTools = [
   {
     name: WATCH,
+    annotations: { title: 'Watch job', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     description:
       'Register a long running job (a build matrix, a test run, a training) so Scherff reports its progress and tells the user when it fails, finishes, dies or goes quiet. The Scherff agent on this machine does the watching by reading the log file, so it keeps watching after this session ends or is handed off; pass the returned job id on in a handoff note. Counts come from regular expressions matched against single log lines.',
     inputSchema: {
@@ -31,6 +32,7 @@ export const jobTools = [
   },
   {
     name: STOP,
+    annotations: { title: 'Stop watching job', readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     description: 'Stop watching a job registered with watch_job. The job itself is not touched.',
     inputSchema: {
       type: 'object',
@@ -40,6 +42,7 @@ export const jobTools = [
   },
   {
     name: LIST,
+    annotations: { title: 'List watched jobs', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     description: 'List the jobs watched on this machine with their state and counts, including jobs registered by earlier sessions.',
     inputSchema: { type: 'object', properties: {} },
   },
