@@ -5,9 +5,11 @@ import { AskProvider, useConfirm } from '../list/Ask'
 import { useSession } from '../session'
 import { createComposerControl } from './composer-control'
 import type { ComposerControl, ComposerSnapshot } from './composer-control'
+import { registerShareTarget } from './shared'
 import { createUploadControl } from './upload-control'
 import type { UploadControl, UploadSnapshot } from './upload-control'
 import { registerComposer } from './voice'
+import { joinText } from './voice-control'
 
 interface Write {
   composer: ComposerControl
@@ -31,8 +33,16 @@ function Provided({ tag, children }: { tag: string; children: ReactNode }): Reac
   }, [state, api, toast, storage, outbox, tag, run])
   useEffect(() => {
     const unregister = registerComposer(state, tag, write.composer)
+    const release = registerShareTarget(state, tag, ({ text, files }) => {
+      const { composer, upload } = write
+      if (composer.snapshot().kind === 'edit') composer.cancel()
+      if (text !== '') composer.change(joinText(composer.snapshot().text, text))
+      if (files.length > 0) upload.open(files)
+      else composer.focus()
+    })
     return () => {
       unregister()
+      release()
       write.upload.dispose()
       write.composer.dispose()
     }

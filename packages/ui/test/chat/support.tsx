@@ -8,6 +8,7 @@ import type { Message } from '@scherff/sdk/browser'
 import { ControlProvider } from '../../src/control/context'
 import { SessionSheet } from '../../src/control/SessionSheet'
 import { ChatScreen } from '../../src/screens'
+import { SharePicker } from '../../src/write/SharePicker'
 import { InsetsOverrideContext } from '../../src/ui/safe'
 import type { Insets } from '../../src/ui/safe'
 import { renderUi } from '../render'
@@ -71,6 +72,7 @@ export function chatRig(options: RigOptions = {}) {
     <ControlProvider>
       <ChatScreen />
       <SessionSheet />
+      <SharePicker />
     </ControlProvider>,
     {
       ...(options.host === undefined ? {} : { host: options.host }),

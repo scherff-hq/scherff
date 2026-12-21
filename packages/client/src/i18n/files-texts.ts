@@ -13,6 +13,7 @@ export const FILE_KEYS = [
   'files.seek',
   'files.progress',
   'files.failed',
+  'share.title',
 ] as const
 
 type FileKey = (typeof FILE_KEYS)[number]
@@ -32,6 +33,7 @@ export const filesEn: Record<FileKey, string> = {
   'files.seek': 'Seek',
   'files.progress': '{done} of {total}',
   'files.failed': 'The file could not be opened',
+  'share.title': 'Send to',
 }
 
 export const filesTr: Record<FileKey, string> = {
@@ -49,4 +51,5 @@ export const filesTr: Record<FileKey, string> = {
   'files.seek': 'Konum',
   'files.progress': '{done} / {total}',
   'files.failed': 'Dosya açılamadı',
+  'share.title': 'Şuraya gönder',
 }

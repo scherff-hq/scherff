@@ -110,6 +110,13 @@ export function visible(state: State, conversation: Conversation, query: string)
   return query === '' || titleOf(conversation).toLocaleLowerCase(state.locale).includes(query)
 }
 
+export function shareTargets(state: State, query: string): Conversation[] {
+  const wanted = query.trim().toLocaleLowerCase(state.locale)
+  return listed(state)
+    .filter((conversation) => visible(state, conversation, wanted))
+    .sort((a, b) => activityOf(state, b) - activityOf(state, a) || a.id.localeCompare(b.id))
+}
+
 export function hasVisible(state: State, folderId: string, query: string): boolean {
   return (
     inFolder(state, folderId).some((conversation) => visible(state, conversation, query)) ||

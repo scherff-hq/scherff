@@ -68,6 +68,16 @@ export interface Gallery {
   capture(): Promise<PickedFile | 'denied' | undefined>
 }
 
+export interface SharedContent {
+  text: string
+  files: PickedFile[]
+}
+
+export interface Shares {
+  take(): Promise<SharedContent | undefined>
+  watch(listener: () => void): () => void
+}
+
 export interface UiHost {
   platform: 'web' | 'android' | 'ios' | 'desktop'
   storage: KeyValue
@@ -79,6 +89,7 @@ export interface UiHost {
   download(fileId: string, name: string): Promise<void>
   files?: LocalFiles
   gallery?: Gallery
+  shares?: Shares
   recorder?: VoiceRecorder
   audioForm?: (audio: RecordedAudio) => FormData
   TerminalView: ComponentType<TerminalViewProps>

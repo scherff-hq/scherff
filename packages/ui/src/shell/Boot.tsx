@@ -38,6 +38,7 @@ import { startPresence } from './presence-loop'
 import { idleSeconds, watchPresence } from './presence'
 import { isPhone, navigateTo } from './phone'
 import { uploadForm } from './form'
+import { SharePicker } from '../write/SharePicker'
 import { Shell } from './Shell'
 import { ListSkeleton, SearchSkeleton } from './Skeleton'
 import { useToast } from './Toast'
@@ -289,6 +290,7 @@ function Ready({ booting }: { booting: boolean }): React.JSX.Element {
       <Santral />
       <SessionSheet />
       <Inbox />
+      {booting ? null : <SharePicker />}
     </ControlProvider>
   )
 }

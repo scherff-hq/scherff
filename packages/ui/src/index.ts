@@ -1,6 +1,19 @@
 export { ScherffApp } from './App'
 export { HostContext, useHost } from './host'
-export type { FetchOptions, Gallery, GalleryAccess, GalleryItem, KeyValue, LocalFiles, PickedFile, PlayerProps, TerminalViewProps, UiHost } from './host'
+export type {
+  FetchOptions,
+  Gallery,
+  GalleryAccess,
+  GalleryItem,
+  KeyValue,
+  LocalFiles,
+  PickedFile,
+  PlayerProps,
+  SharedContent,
+  Shares,
+  TerminalViewProps,
+  UiHost,
+} from './host'
 export { useLayout } from './layout'
 export type { Layout } from './layout'
 export { motion } from './theme/motion'
