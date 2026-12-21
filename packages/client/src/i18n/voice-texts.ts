@@ -1,5 +1,6 @@
 export const VOICE_KEYS = [
   'voice.record',
+  'voice.hold',
   'voice.stop',
   'voice.cancel',
   'voice.working',
@@ -30,6 +31,7 @@ type VoiceKey = (typeof VOICE_KEYS)[number]
 
 export const voiceEn: Record<VoiceKey, string> = {
   'voice.record': 'Speak',
+  'voice.hold': 'Hold to speak, tap to switch automatic sending',
   'voice.stop': 'Stop recording',
   'voice.cancel': 'Cancel recording',
   'voice.working': 'Turning speech into text',
@@ -58,6 +60,7 @@ export const voiceEn: Record<VoiceKey, string> = {
 
 export const voiceTr: Record<VoiceKey, string> = {
   'voice.record': 'Konuş',
+  'voice.hold': 'Konuşmak için basılı tut, otomatik göndermeyi değiştirmek için dokun',
   'voice.stop': 'Kaydı durdur',
   'voice.cancel': 'Kaydı iptal et',
   'voice.working': 'Ses yazıya çevriliyor',

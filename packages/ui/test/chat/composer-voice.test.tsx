@@ -1,10 +1,11 @@
+import { fireEvent } from '@testing-library/react'
 import { afterAll, afterEach, expect, spyOn, test } from 'bun:test'
 import { en } from '@scherff/client'
 import type { RecordedAudio } from '@scherff/client'
 import type { VoiceRecorder } from '../../src/host'
 import { installDom } from '../dom'
 import { chatRig, CONV, flush, ulid } from './support'
-import { click, input, intentsOf, type } from '../write/support'
+import { act, click, input, intentsOf, type } from '../write/support'
 
 const audio: RecordedAudio = { name: 'voice.webm', type: 'audio/webm', durationMs: 4000 }
 const spoken = { text: 'spoken words', server: 's', fallback: false, ms: 500 }
@@ -19,10 +20,10 @@ function recorderOf(start: 'ok' | 'denied' = 'ok'): VoiceRecorder {
   return { start: () => Promise.resolve(start), stop: () => Promise.resolve(audio), cancel: () => undefined }
 }
 
-function voiceRig(options: { recorder?: VoiceRecorder | null; enabled?: boolean } = {}) {
+function voiceRig(options: { recorder?: VoiceRecorder | null; enabled?: boolean; platform?: 'android' } = {}) {
   installDom()
   const recorder = options.recorder === undefined ? recorderOf() : options.recorder
-  const rig = chatRig({ host: recorder === null ? {} : { recorder } })
+  const rig = chatRig({ host: { ...(recorder === null ? {} : { recorder }), ...(options.platform === undefined ? {} : { platform: options.platform }) } })
   rig.fake.on('GET', 'voice/status', () => ({ body: { enabled: options.enabled ?? true } }))
   rig.voice.value = spoken
   return rig
@@ -164,6 +165,49 @@ test('another conversation keeps its input while a recording is being transcribe
   expect(input(rig).readOnly).toBe(false)
   release()
   await flush()
+})
+
+async function hold(node: HTMLElement): Promise<void> {
+  act(() => {
+    fireEvent.touchStart(node, { touches: [{ identifier: 1, target: node }], changedTouches: [{ identifier: 1, target: node }] })
+  })
+  await act(() => new Promise((resolve) => setTimeout(resolve, 350)))
+}
+
+function lift(node: HTMLElement): void {
+  act(() => {
+    fireEvent.touchEnd(node, { touches: [], changedTouches: [{ identifier: 1, target: node }] })
+  })
+}
+
+test('on the phone a tap on the mic switches automatic sending and never records', async () => {
+  const rig = voiceRig({ platform: 'android' })
+  await rig.open(CONV)
+  await flush()
+  expect(rig.view.queryByTestId('composer-voice-auto')).toBeNull()
+  const badge = () => rig.view.getByTestId('composer-voice-badge')
+  expect(badge().textContent).toBe('A')
+  expect(badge().getAttribute('data-on')).toBe('false')
+  click(rig.view.getByTestId('composer-voice'))
+  await flush()
+  expect(badge().getAttribute('data-on')).toBe('true')
+  expect(rig.voice.wait).toBeUndefined()
+  expect(rig.fake.calls.some((call) => call.path === 'voice/transcribe')).toBe(false)
+})
+
+test('on the phone holding the mic records and lifting the finger turns it into text', async () => {
+  const rig = voiceRig({ platform: 'android' })
+  await rig.open(CONV)
+  await flush()
+  const mic = rig.view.getByTestId('composer-voice')
+  await hold(mic)
+  await flush()
+  now += 4000
+  expect(input(rig).value).toBe('')
+  lift(mic)
+  await flush()
+  expect(input(rig).value).toBe('spoken words')
+  expect(rig.view.getByTestId('composer-voice-badge').getAttribute('data-on')).toBe('false')
 })
 
 test('denied shows a line and keeps the typed text', async () => {

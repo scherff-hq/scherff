@@ -203,3 +203,25 @@ test('a cancelled transcription never touches the next one', async () => {
   expect(r.submitted).toEqual(['a'])
   expect(r.said).toEqual([])
 })
+
+test('letting go finishes the recording', async () => {
+  const r = rig()
+  r.control.press('a')
+  await settle()
+  r.clock.at += 3000
+  r.control.release()
+  await settle()
+  expect(r.drafts.get('a')).toBe('hello')
+})
+
+test('letting go before the microphone opens drops the recording', async () => {
+  const r = rig()
+  r.control.press('a')
+  r.control.release()
+  await settle()
+  expect(r.recorder.cancelled).toBe(1)
+  expect(r.control.snapshot().state.kind).toBe('idle')
+  expect(r.said).toEqual([])
+  await speak(r, 'a', 3)
+  expect(r.drafts.get('a')).toBe('hello')
+})

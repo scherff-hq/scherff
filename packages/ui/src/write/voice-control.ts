@@ -40,6 +40,7 @@ export interface VoiceControl {
   snapshot: () => VoiceSnapshot
   subscribe: (listener: () => void) => () => void
   press: (conversationId: string) => void
+  release: () => void
   cancel: () => void
   toggleAuto: () => void
   dispose: () => void
@@ -76,6 +77,7 @@ interface Core {
   state: VoiceState
   auto: boolean
   starting: boolean
+  released: boolean
   job: number
   stopTimer: (() => void) | undefined
   listeners: Set<() => void>
@@ -149,9 +151,14 @@ async function finish(core: Core): Promise<void> {
   await transcribe(core, audio, conversationId, job)
 }
 
+function letGoEarly(core: Core): boolean {
+  return core.released
+}
+
 async function begin(core: Core, conversationId: string): Promise<void> {
   const { deps } = core
   core.starting = true
+  core.released = false
   let started: 'ok' | 'denied'
   try {
     started = await deps.recorder.start()
@@ -163,6 +170,10 @@ async function begin(core: Core, conversationId: string): Promise<void> {
   core.starting = false
   if (started === 'denied') {
     fail(core, 'denied')
+    return
+  }
+  if (letGoEarly(core)) {
+    deps.recorder.cancel()
     return
   }
   set(core, { kind: 'recording', startedAt: deps.now(), conversationId })
@@ -182,7 +193,17 @@ function press(core: Core, conversationId: string): void {
 }
 
 export function createVoiceControl(deps: VoiceDeps): VoiceControl {
-  const core: Core = { deps, state: { kind: 'idle' }, auto: false, starting: false, job: 0, stopTimer: undefined, listeners: new Set(), cached: undefined }
+  const core: Core = {
+    deps,
+    state: { kind: 'idle' },
+    auto: false,
+    starting: false,
+    released: false,
+    job: 0,
+    stopTimer: undefined,
+    listeners: new Set(),
+    cached: undefined,
+  }
   void deps.storage.get(VOICE_AUTO_KEY).then((stored) => {
     if (stored !== '1' || core.auto) return
     core.auto = true
@@ -201,6 +222,10 @@ export function createVoiceControl(deps: VoiceDeps): VoiceControl {
     },
     press: (conversationId) => {
       press(core, conversationId)
+    },
+    release() {
+      core.released = true
+      void finish(core)
     },
     cancel() {
       if (core.state.kind === 'working') {

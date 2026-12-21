@@ -17,8 +17,10 @@ export interface SpinnerProps {
 export function Spinner({ size = 14, color = 'currentColor', style }: SpinnerProps): React.JSX.Element {
   const ring = { width: size, height: size, borderRadius: size / 2, borderWidth: 2, borderColor: color, borderRightColor: 'transparent' }
   return (
-    <Animate name="loaderReveal" testID="spinner" aria-hidden style={style}>
-      <Animate name="spinner" style={ring} />
+    <Animate name="loaderReveal" testID="spinner" aria-hidden style={[styles.spinner, style]}>
+      <Animate name="spinner" style={{ width: size, height: size }}>
+        <View testID="spinner-ring" style={ring} />
+      </Animate>
     </Animate>
   )
 }
@@ -106,6 +108,7 @@ export function BusyButton({ busy, onPress, children, style, testID, label }: Bu
 }
 
 const styles = StyleSheet.create({
+  spinner: { alignItems: 'center', justifyContent: 'center' },
   disabled: { opacity: 0.75, position: 'relative' },
   hidden: { opacity: 0 },
   center: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center' },

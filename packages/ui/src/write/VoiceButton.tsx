@@ -1,37 +1,70 @@
-import { useEffect, useState, useSyncExternalStore } from 'react'
-import { StyleSheet, Text, View } from 'react-native'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { ui } from '@scherff/client'
 import { useHost } from '../host'
 import type { VoiceRecorder } from '../host'
+import { slopFor } from '../list/touch'
 import { useSession } from '../session'
 import { Spinner } from '../shell/Loader'
 import { tokens } from '../theme/tokens'
+import { data } from '../ui/data'
 import { Icon } from '../ui/Icon'
 import { Txt } from '../ui/Txt'
 import { RoundButton } from './RoundButton'
 import { voiceOf } from './voice'
+import type { VoiceControl } from './voice-control'
 
-function Voice({ tag, recorder }: { tag: string; recorder: VoiceRecorder }): React.JSX.Element | null {
-  const session = useSession()
-  const [enabled, setEnabled] = useState(false)
-  const control = voiceOf(session, recorder)
-  const { state, auto } = useSyncExternalStore(control.subscribe, control.snapshot)
-  useEffect(() => {
-    let alive = true
-    session.api
-      .voiceStatus()
-      .then((status) => {
-        if (alive) setEnabled(status.enabled)
-      })
-      .catch(() => {
-        if (alive) setEnabled(false)
-      })
-    return () => {
-      alive = false
-    }
-  }, [session.api])
-  if (!enabled) return null
-  const recording = state.kind === 'recording' && state.conversationId === tag
+const HOLD_MS = 250
+
+interface ButtonProps {
+  tag: string
+  control: VoiceControl
+  recording: boolean
+  auto: boolean
+}
+
+function HoldButton({ tag, control, recording, auto }: ButtonProps): React.JSX.Element {
+  const held = useRef(false)
+  const letGo = () => {
+    if (!held.current) return
+    held.current = false
+    control.release()
+  }
+  useEffect(
+    () => () => {
+      if (held.current) control.release()
+      held.current = false
+    },
+    [control],
+  )
+  return (
+    <Pressable
+      testID="composer-voice"
+      role="button"
+      accessibilityLabel={ui('voice.hold')}
+      aria-label={ui('voice.hold')}
+      hitSlop={slopFor(40)}
+      delayLongPress={HOLD_MS}
+      onPress={control.toggleAuto}
+      onLongPress={() => {
+        held.current = true
+        control.press(tag)
+      }}
+      onTouchEnd={letGo}
+      onTouchCancel={letGo}
+      style={[styles.hold, recording && styles.on]}
+    >
+      <Icon color={recording ? tokens.color.onAccent : tokens.color.dim} name="mic" size={20} />
+      <View testID="composer-voice-badge" {...data({ on: String(auto) })} style={[styles.badge, auto && styles.on]}>
+        <Text allowFontScaling={false} style={[styles.badgeText, auto && styles.badgeTextOn]}>
+          A
+        </Text>
+      </View>
+    </Pressable>
+  )
+}
+
+function ClickButtons({ tag, control, recording, auto }: ButtonProps): React.JSX.Element {
   return (
     <>
       {recording ? (
@@ -54,6 +87,32 @@ function Voice({ tag, recorder }: { tag: string; recorder: VoiceRecorder }): Rea
       </RoundButton>
     </>
   )
+}
+
+function Voice({ tag, recorder }: { tag: string; recorder: VoiceRecorder }): React.JSX.Element | null {
+  const session = useSession()
+  const [enabled, setEnabled] = useState(false)
+  const control = voiceOf(session, recorder)
+  const { state, auto } = useSyncExternalStore(control.subscribe, control.snapshot)
+  useEffect(() => {
+    let alive = true
+    session.api
+      .voiceStatus()
+      .then((status) => {
+        if (alive) setEnabled(status.enabled)
+      })
+      .catch(() => {
+        if (alive) setEnabled(false)
+      })
+    return () => {
+      alive = false
+    }
+  }, [session.api])
+  if (!enabled) return null
+  const recording = state.kind === 'recording' && state.conversationId === tag
+  const props = { tag, control, recording, auto }
+  const { platform } = session.host
+  return platform === 'android' || platform === 'ios' ? <HoldButton {...props} /> : <ClickButtons {...props} />
 }
 
 export function VoiceButtons({ tag }: { tag: string }): React.JSX.Element | null {
@@ -102,4 +161,19 @@ const styles = StyleSheet.create({
   },
   workingText: { flex: 1, minWidth: 0, color: tokens.color.dim, fontSize: tokens.font.size },
   auto: { fontFamily: tokens.font.family, fontSize: 15, fontWeight: '700' },
+  hold: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  on: { backgroundColor: tokens.color.accent },
+  badge: {
+    position: 'absolute',
+    right: 3,
+    bottom: 3,
+    width: 15,
+    height: 15,
+    borderRadius: 7.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: tokens.color.field,
+  },
+  badgeText: { fontFamily: tokens.font.family, fontSize: 9, lineHeight: 12, fontWeight: '700', color: tokens.color.dim },
+  badgeTextOn: { color: tokens.color.onAccent },
 })

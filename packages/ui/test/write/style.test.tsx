@@ -109,7 +109,7 @@ test('the uploading pill draws its ring in the glass text colour', async () => {
   const hold = rig.holdUploads()
   click(rig.view.getByTestId('sd-ok'))
   await flush()
-  const ring = must(rig.view.getByTestId('uploading').querySelector('[data-testid=spinner]')?.firstElementChild)
+  const ring = must(rig.view.getByTestId('uploading').querySelector('[data-testid=spinner-ring]'))
   expect([css(ring).borderTopColor, css(ring).borderRightColor]).toEqual([rgba(tokens.color.glassText), 'rgba(0, 0, 0, 0.00)'])
   hold.release()
   await flush()
