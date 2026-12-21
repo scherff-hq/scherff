@@ -183,3 +183,23 @@ test('cancel drops the recording and another conversation cannot stop it', async
   expect(r.timers[0]?.live).toBe(false)
   expect(r.control.snapshot().state.kind).toBe('idle')
 })
+
+test('a cancelled transcription never touches the next one', async () => {
+  const waiting: ((value: unknown) => void)[] = []
+  const r = rig({ transcribe: () => new Promise((resolve) => waiting.push(resolve)) })
+  r.control.toggleAuto()
+  await speak(r, 'a', 3)
+  expect(r.control.snapshot().state.kind).toBe('working')
+  r.control.cancel()
+  expect(r.control.snapshot().state.kind).toBe('idle')
+  await speak(r, 'a', 3)
+  waiting[0]?.({ text: 'old', server: 's', fallback: false, ms: 1 })
+  await settle()
+  expect(r.control.snapshot().state.kind).toBe('working')
+  expect(r.drafts.size).toBe(0)
+  waiting[1]?.({ text: 'new', server: 's', fallback: false, ms: 1 })
+  await settle()
+  expect(r.drafts.get('a')).toBe('new')
+  expect(r.submitted).toEqual(['a'])
+  expect(r.said).toEqual([])
+})

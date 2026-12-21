@@ -1,11 +1,13 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
-import { StyleSheet, Text } from 'react-native'
+import { StyleSheet, Text, View } from 'react-native'
 import { ui } from '@scherff/client'
 import { useHost } from '../host'
 import type { VoiceRecorder } from '../host'
 import { useSession } from '../session'
+import { Spinner } from '../shell/Loader'
 import { tokens } from '../theme/tokens'
 import { Icon } from '../ui/Icon'
+import { Txt } from '../ui/Txt'
 import { RoundButton } from './RoundButton'
 import { voiceOf } from './voice'
 
@@ -29,8 +31,7 @@ function Voice({ tag, recorder }: { tag: string; recorder: VoiceRecorder }): Rea
     }
   }, [session.api])
   if (!enabled) return null
-  const mine = (state.kind === 'recording' || state.kind === 'working') && state.conversationId === tag
-  const recording = state.kind === 'recording' && mine
+  const recording = state.kind === 'recording' && state.conversationId === tag
   return (
     <>
       {recording ? (
@@ -43,11 +44,10 @@ function Voice({ tag, recorder }: { tag: string; recorder: VoiceRecorder }): Rea
       </RoundButton>
       <RoundButton
         testID="composer-voice"
-        label={recording ? ui('voice.stop') : state.kind === 'working' && mine ? ui('voice.working') : ui('voice.record')}
+        label={recording ? ui('voice.stop') : ui('voice.record')}
         onPress={() => {
           control.press(tag)
         }}
-        busy={state.kind === 'working' && mine}
         background={recording ? tokens.color.accent : undefined}
       >
         <Icon color={recording ? tokens.color.onAccent : tokens.color.dim} name={recording ? 'square' : 'mic'} size={20} />
@@ -61,6 +61,45 @@ export function VoiceButtons({ tag }: { tag: string }): React.JSX.Element | null
   return recorder === undefined ? null : <Voice tag={tag} recorder={recorder} />
 }
 
+const nothing = (): (() => void) => () => undefined
+
+export function useVoiceCancel(tag: string): (() => void) | undefined {
+  const session = useSession()
+  const { recorder } = useHost()
+  const control = recorder === undefined ? undefined : voiceOf(session, recorder)
+  const working = useSyncExternalStore(control?.subscribe ?? nothing, () => {
+    const state = control?.snapshot().state
+    return state?.kind === 'working' && state.conversationId === tag
+  })
+  return working ? control?.cancel : undefined
+}
+
+export function VoiceWorking({ onCancel }: { onCancel: () => void }): React.JSX.Element {
+  return (
+    <View testID="composer-voice-working" accessibilityLiveRegion="polite" style={styles.working}>
+      <Spinner size={18} color={tokens.color.accentL} />
+      <Txt numberOfLines={1} style={styles.workingText}>
+        {ui('voice.working')}
+      </Txt>
+      <RoundButton testID="composer-voice-cancel" label={ui('voice.cancel')} onPress={onCancel}>
+        <Icon color={tokens.color.dim} name="close" size={20} />
+      </RoundButton>
+    </View>
+  )
+}
+
 const styles = StyleSheet.create({
+  working: {
+    flex: 1,
+    minWidth: 0,
+    minHeight: 40,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingLeft: 16,
+    borderRadius: 20,
+    backgroundColor: tokens.color.field,
+  },
+  workingText: { flex: 1, minWidth: 0, color: tokens.color.dim, fontSize: tokens.font.size },
   auto: { fontFamily: tokens.font.family, fontSize: 15, fontWeight: '700' },
 })

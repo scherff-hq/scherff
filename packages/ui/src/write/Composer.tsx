@@ -21,7 +21,7 @@ import { useFieldSize } from './field-size'
 import { enterProps, useGrow, usePaste } from './input'
 import { pickedOf } from './upload-control'
 import { RoundButton } from './RoundButton'
-import { VoiceButtons } from './VoiceButton'
+import { useVoiceCancel, VoiceButtons, VoiceWorking } from './VoiceButton'
 
 function frameOf(wide: boolean, safe: string | number, sides: Insets): ViewStyle {
   return wide
@@ -41,10 +41,27 @@ function useFocusable(control: ComposerControl, platform: string, ref: RefObject
   }, [control, platform, ref])
 }
 
+function AttachButton(): React.JSX.Element {
+  const upload = useUploadControl()
+  const host = useHost()
+  const attach = useCallback(() => {
+    void host.pickFiles({ multiple: true }).then((picked) => {
+      upload.open(picked)
+    })
+  }, [host, upload])
+  return (
+    <RoundButton testID="composer-attach" label={ui('chat.attach')} onPress={attach}>
+      <Icon color={tokens.color.dim} name="attach" size={20} />
+    </RoundButton>
+  )
+}
+
 export function Composer({ tag }: { tag: string }): React.JSX.Element {
   const snap = useComposer()
   const control = useComposerControl()
   const upload = useUploadControl()
+  const cancelVoice = useVoiceCancel(tag)
+  const working = cancelVoice !== undefined
   const host = useHost()
   const wide = useLayout().mode === 'wide'
   const inset = useSafeBottom()
@@ -61,24 +78,18 @@ export function Composer({ tag }: { tag: string }): React.JSX.Element {
     [upload],
   )
   usePaste(ref, files)
-  const attach = useCallback(() => {
-    void host.pickFiles({ multiple: true }).then((picked) => {
-      upload.open(picked)
-    })
-  }, [host, upload])
   const frame = frameOf(wide, safe, sides)
   return (
     <View testID="composer" {...data({ tag })} style={[styles.compose, frame]}>
       <ContextBar />
       <CommandList />
       <View testID="composer-row" style={[styles.row, wide ? floating.wide.composerRow : styles.rowNarrow]}>
-        <RoundButton testID="composer-attach" label={ui('chat.attach')} onPress={attach}>
-          <Icon color={tokens.color.dim} name="attach" size={20} />
-        </RoundButton>
+        {working ? <VoiceWorking onCancel={cancelVoice} /> : <AttachButton />}
         <TextInput
           ref={ref}
           testID="composer-input"
           multiline
+          editable={!working}
           {...({ autoComplete: 'off', ...size.props } as object)}
           value={snap.text}
           onChangeText={control.change}
@@ -89,12 +100,16 @@ export function Composer({ tag }: { tag: string }): React.JSX.Element {
           accessibilityLabel={ui('chat.input')}
           underlineColorAndroid="transparent"
           {...enterProps(control.key, control.submit)}
-          style={[styles.input, wide ? floating.wide.composerField : styles.fieldNarrow, wide && styles.fieldWide, size.style]}
+          style={[styles.input, wide ? floating.wide.composerField : styles.fieldNarrow, wide && styles.fieldWide, size.style, working && styles.gone]}
         />
-        <VoiceButtons tag={tag} />
-        <RoundButton testID="composer-send" label={ui('chat.send')} onPress={control.submit} background={tokens.color.accent} busy={snap.busy}>
-          <Icon color={tokens.color.onAccent} name="send" size={20} width={1.7} />
-        </RoundButton>
+        {working ? null : (
+          <>
+            <VoiceButtons tag={tag} />
+            <RoundButton testID="composer-send" label={ui('chat.send')} onPress={control.submit} background={tokens.color.accent} busy={snap.busy}>
+              <Icon color={tokens.color.onAccent} name="send" size={20} width={1.7} />
+            </RoundButton>
+          </>
+        )}
       </View>
     </View>
   )
@@ -119,4 +134,5 @@ const styles = StyleSheet.create({
   } as never,
   fieldNarrow: { paddingVertical: 9, paddingHorizontal: 16, borderRadius: 20, backgroundColor: tokens.color.field },
   fieldWide: { backgroundColor: 'transparent' },
+  gone: { display: 'none' },
 })

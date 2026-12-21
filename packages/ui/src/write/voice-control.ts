@@ -76,6 +76,7 @@ interface Core {
   state: VoiceState
   auto: boolean
   starting: boolean
+  job: number
   stopTimer: (() => void) | undefined
   listeners: Set<() => void>
   cached: VoiceSnapshot | undefined
@@ -105,10 +106,11 @@ function codeOf(error: unknown): string {
   return error instanceof ApiFailure ? error.code : 'failed'
 }
 
-async function transcribe(core: Core, audio: RecordedAudio, origin: string): Promise<void> {
+async function transcribe(core: Core, audio: RecordedAudio, origin: string, job: number): Promise<void> {
   const { deps } = core
   try {
     const result = await deps.client.transcribe(audio)
+    if (core.job !== job) return
     const text = result.text.trim()
     if (text === '') {
       fail(core, 'unclear')
@@ -120,7 +122,7 @@ async function transcribe(core: Core, audio: RecordedAudio, origin: string): Pro
     if (result.fallback) deps.say(ui('voice.fallback', { seconds: Math.max(1, Math.round(result.ms / 1000)) }))
     if (core.auto && deps.isOpen(origin)) target.submit()
   } catch (error) {
-    fail(core, codeOf(error))
+    if (core.job === job) fail(core, codeOf(error))
   }
 }
 
@@ -129,19 +131,22 @@ async function finish(core: Core): Promise<void> {
   if (state.kind !== 'recording') return
   clearTimer(core)
   const { startedAt, conversationId } = state
+  core.job += 1
+  const job = core.job
   set(core, { kind: 'working', conversationId })
   let audio: RecordedAudio
   try {
     audio = await deps.recorder.stop()
   } catch {
-    fail(core, 'failed')
+    if (core.job === job) fail(core, 'failed')
     return
   }
+  if (core.job !== job) return
   if (deps.now() - startedAt < MIN_RECORDING_MS) {
     fail(core, 'unclear')
     return
   }
-  await transcribe(core, audio, conversationId)
+  await transcribe(core, audio, conversationId, job)
 }
 
 async function begin(core: Core, conversationId: string): Promise<void> {
@@ -177,7 +182,7 @@ function press(core: Core, conversationId: string): void {
 }
 
 export function createVoiceControl(deps: VoiceDeps): VoiceControl {
-  const core: Core = { deps, state: { kind: 'idle' }, auto: false, starting: false, stopTimer: undefined, listeners: new Set(), cached: undefined }
+  const core: Core = { deps, state: { kind: 'idle' }, auto: false, starting: false, job: 0, stopTimer: undefined, listeners: new Set(), cached: undefined }
   void deps.storage.get(VOICE_AUTO_KEY).then((stored) => {
     if (stored !== '1' || core.auto) return
     core.auto = true
@@ -198,6 +203,11 @@ export function createVoiceControl(deps: VoiceDeps): VoiceControl {
       press(core, conversationId)
     },
     cancel() {
+      if (core.state.kind === 'working') {
+        core.job += 1
+        set(core, { kind: 'idle' })
+        return
+      }
       if (core.state.kind !== 'recording') return
       clearTimer(core)
       deps.recorder.cancel()

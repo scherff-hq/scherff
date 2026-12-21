@@ -109,6 +109,63 @@ test('text spoken in one conversation lands in its draft after switching, never 
   expect(input(rig).value).toBe('spoken words')
 })
 
+async function working(rig: ReturnType<typeof voiceRig>): Promise<() => void> {
+  let release = (): void => undefined
+  rig.voice.wait = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await rig.open(CONV)
+  await flush()
+  type(rig, 'typed words')
+  click(rig.view.getByTestId('composer-voice'))
+  await flush()
+  now += 4000
+  click(rig.view.getByTestId('composer-voice'))
+  await flush()
+  return release
+}
+
+test('the whole input row turns into a working area until the text arrives', async () => {
+  const rig = voiceRig()
+  const release = await working(rig)
+  expect(rig.view.getByTestId('composer-voice-working').textContent).toContain(en['voice.working'])
+  expect(rig.view.getByTestId('composer-voice-cancel')).toBeTruthy()
+  expect(input(rig).readOnly).toBe(true)
+  expect(getComputedStyle(input(rig)).display).toBe('none')
+  for (const id of ['composer-attach', 'composer-voice', 'composer-voice-auto', 'composer-send']) expect(rig.view.queryByTestId(id)).toBeNull()
+  release()
+  await flush()
+  expect(rig.view.queryByTestId('composer-voice-working')).toBeNull()
+  expect(input(rig).readOnly).toBe(false)
+  expect(getComputedStyle(input(rig)).display).not.toBe('none')
+  expect(input(rig).value).toBe('typed words spoken words')
+  expect(rig.view.getByTestId('composer-send')).toBeTruthy()
+})
+
+test('cancelling while working gives the input back and drops the late text', async () => {
+  const rig = voiceRig()
+  const release = await working(rig)
+  click(rig.view.getByTestId('composer-voice-cancel'))
+  await flush()
+  expect(rig.view.queryByTestId('composer-voice-working')).toBeNull()
+  expect(input(rig).readOnly).toBe(false)
+  release()
+  await flush()
+  expect(input(rig).value).toBe('typed words')
+  expect(rig.toasts).toEqual([])
+})
+
+test('another conversation keeps its input while a recording is being transcribed', async () => {
+  const rig = voiceRig()
+  const release = await working(rig)
+  await rig.open(2)
+  await flush()
+  expect(rig.view.queryByTestId('composer-voice-working')).toBeNull()
+  expect(input(rig).readOnly).toBe(false)
+  release()
+  await flush()
+})
+
 test('denied shows a line and keeps the typed text', async () => {
   const rig = voiceRig({ recorder: recorderOf('denied') })
   await rig.open(CONV)
