@@ -56,8 +56,7 @@ function Caption({ block, own }: { block: Of<'file'>; own: boolean }) {
   )
 }
 
-function Picture({ block, message }: { block: Of<'file'>; message: Message }) {
-  const { own } = useBubble()
+function Thumb({ block, message, tile = false }: { block: Of<'file'>; message: Message; tile?: boolean }) {
   const { openImage } = useChatHooks()
   const url = useFileUrl(block.fileId, true)
   const box = useRef<ComponentRef<typeof View>>(null)
@@ -66,21 +65,59 @@ function Picture({ block, message }: { block: Of<'file'>; message: Message }) {
     rememberNatural(block.fileId, { w: width, h: height })
   }
   return (
+    <Pressable
+      ref={box}
+      accessibilityLabel={block.name}
+      aria-label={block.name}
+      onPress={() => {
+        measureThumb(box.current, (found) => {
+          openImage(message, block, found === undefined || tile ? found : containIn(found, naturalOf(block.fileId)))
+        })
+      }}
+      style={tile ? styles.tile : styles.picture}
+    >
+      {url === undefined ? null : (
+        <Image accessibilityLabel={block.name} onLoad={loaded} resizeMode={tile ? 'cover' : 'contain'} source={{ uri: url }} style={styles.image} />
+      )}
+    </Pressable>
+  )
+}
+
+function Picture({ block, message }: { block: Of<'file'>; message: Message }) {
+  const { own } = useBubble()
+  return (
     <View testID="file-image">
-      <Pressable
-        ref={box}
-        accessibilityLabel={block.name}
-        aria-label={block.name}
-        onPress={() => {
-          measureThumb(box.current, (found) => {
-            openImage(message, block, found === undefined ? undefined : containIn(found, naturalOf(block.fileId)))
-          })
-        }}
-        style={styles.picture}
-      >
-        {url === undefined ? null : <Image accessibilityLabel={block.name} onLoad={loaded} resizeMode="contain" source={{ uri: url }} style={styles.image} />}
-      </Pressable>
+      <Thumb block={block} message={message} />
       <Caption block={block} own={own} />
+    </View>
+  )
+}
+
+export function isAlbum(blocks: Block[]): blocks is Of<'file'>[] {
+  return blocks.length > 1 && blocks.every((block) => block.type === 'file')
+}
+
+export function Album({ blocks, message }: { blocks: Of<'file'>[]; message: Message }) {
+  const { own } = useBubble()
+  const pictures = blocks.filter((block) => RASTER.has(block.mime))
+  const others = blocks.filter((block) => !RASTER.has(block.mime))
+  return (
+    <View testID="album" style={styles.album}>
+      {pictures.length === 0 ? null : (
+        <View style={styles.tiles}>
+          {pictures.map((block) => (
+            <View key={block.fileId} testID="file-image">
+              <Thumb block={block} message={message} tile />
+            </View>
+          ))}
+        </View>
+      )}
+      {others.map((block) => (
+        <Attachment key={block.fileId} block={block} own={own} caption={null} />
+      ))}
+      {blocks.map((block) => (
+        <Caption key={block.fileId} block={block} own={own} />
+      ))}
     </View>
   )
 }
@@ -160,6 +197,9 @@ const styles = StyleSheet.create({
   caption: { marginTop: 4 },
   picture: { maxWidth: 320, width: '100%', height: 320, borderRadius: 8, backgroundColor: tokens.color.imgBg, overflow: 'hidden', cursor: 'zoom-in' } as never,
   image: { width: '100%', height: '100%' },
+  album: { gap: 4 },
+  tiles: { width: 264, maxWidth: '100%', flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
+  tile: { width: 130, height: 130, borderRadius: 8, backgroundColor: tokens.color.imgBg, overflow: 'hidden', cursor: 'zoom-in' } as never,
   context: { gap: 4 },
   small: { color: tokens.color.dim, fontFamily: tokens.font.family, fontSize: 13, lineHeight: 17 },
   gauge: { height: 6, borderRadius: 3, backgroundColor: tokens.color.rule, overflow: 'hidden' },

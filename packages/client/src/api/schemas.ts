@@ -117,13 +117,19 @@ export const messagesQuerySchema = z.object({
 
 export const messagesResponseSchema = z.object({ messages: z.array(messageSchema) })
 
-const [userMessage, userEdit, invokeAction, perform, , readMark, readMarkMany] = intentSchema.options
+const [userMessage, userEdit, invokeAction, perform, , sendFiles, readMark, readMarkMany] = intentSchema.options
 
 export const intentRequestSchema = z.discriminatedUnion('type', [
   userMessage.extend({ clientKey: z.string().min(1).max(CLIENT_KEY_MAX).optional() }),
   userEdit,
   invokeAction,
   perform.extend({ folderId: z.string().min(1).optional() }),
+  sendFiles.extend({
+    caption: z
+      .string()
+      .transform((text) => text.slice(0, CAPTION_MAX))
+      .optional(),
+  }),
   readMark,
   readMarkMany,
 ])

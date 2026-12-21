@@ -94,5 +94,5 @@ test('files can be uploaded into a plugin conversation', async () => {
   })
   await flush()
   expect(rig.uploads).toHaveLength(1)
-  expect(rig.uploads[0]?.get('conversation')).toBe(ulid(CONV))
+  expect(rig.intents().at(-1)?.body).toEqual({ type: 'sendFiles', conversationId: ulid(CONV), fileIds: [ulid(701)] })
 })

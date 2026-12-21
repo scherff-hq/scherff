@@ -60,7 +60,7 @@ export function rig(): Rig {
     dataDir,
     readState: unused,
     lastSeq: unused,
-    files: { read: unused, poster: unused },
+    files: { read: unused, poster: unused, put: unused },
     term: { open: unused, input: unused, close: unused },
     log: (entry) => logged.push(entry),
   }

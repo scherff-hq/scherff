@@ -8,7 +8,7 @@ import { bootRoute, messagesRoute, pastSessionsRoute } from './conversations'
 import { createClientState } from './client-state'
 import type { ClientState } from './client-state'
 import { devicesRoutes } from './devices'
-import { downloadRoute, uploadRoute } from './files'
+import { downloadRoute, stageRoute, uploadRoute } from './files'
 import { fail } from './http'
 import { intentRoute } from './intents'
 import { prefsRoutes } from './prefs'
@@ -117,6 +117,7 @@ export function createApi(deps: ApiDeps): Api {
     messagesRoute(ctx),
     intentRoute(ctx, state, createClientKeys()),
     uploadRoute(ctx),
+    stageRoute(ctx),
     downloadRoute(ctx),
     pastSessionsRoute(ctx),
     ...prefsRoutes(state),

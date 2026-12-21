@@ -22,6 +22,7 @@ export interface IntentHandlers {
   userMessage(intent: Extract<Intent, { type: 'userMessage' }>, origin: string): Promise<IntentResult>
   userEdit(intent: Extract<Intent, { type: 'userEdit' }>): Promise<IntentResult>
   uploadFile(intent: Extract<Intent, { type: 'uploadFile' }>, origin: string): Promise<IntentResult>
+  sendFiles(intent: Extract<Intent, { type: 'sendFiles' }>, origin: string): Promise<IntentResult>
   readMark(intent: Extract<Intent, { type: 'readMark' }>): Promise<IntentResult>
   readMarkMany(intent: Extract<Intent, { type: 'readMarkMany' }>): Promise<IntentResult>
 }
@@ -143,6 +144,7 @@ export async function createInput(options: InputOptions): Promise<Input> {
       userMessage: (intent, origin) => user.userMessage(intent, origin),
       userEdit: (intent) => user.userEdit(intent),
       uploadFile: (intent, origin) => user.uploadFile(intent, origin),
+      sendFiles: (intent, origin) => user.sendFiles(intent, origin),
       readMark: (intent) => user.readMark(intent),
       readMarkMany: (intent) => user.readMarkMany(intent),
     },

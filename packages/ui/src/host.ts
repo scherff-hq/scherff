@@ -54,6 +54,20 @@ export interface VoiceRecorder {
   cancel(): void
 }
 
+export interface GalleryItem extends PickedFile {
+  id: string
+  durationMs?: number
+}
+
+export type GalleryAccess = 'all' | 'some' | 'denied'
+
+export interface Gallery {
+  access(): Promise<GalleryAccess>
+  recent(offset: number, limit: number): Promise<GalleryItem[]>
+  pick(): Promise<PickedFile[]>
+  capture(): Promise<PickedFile | 'denied' | undefined>
+}
+
 export interface UiHost {
   platform: 'web' | 'android' | 'ios' | 'desktop'
   storage: KeyValue
@@ -64,6 +78,7 @@ export interface UiHost {
   posterUrl(fileId: string): Promise<string>
   download(fileId: string, name: string): Promise<void>
   files?: LocalFiles
+  gallery?: Gallery
   recorder?: VoiceRecorder
   audioForm?: (audio: RecordedAudio) => FormData
   TerminalView: ComponentType<TerminalViewProps>

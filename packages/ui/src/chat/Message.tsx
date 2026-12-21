@@ -17,7 +17,7 @@ import { Tail } from './Tail'
 import { TickMark } from './TickMark'
 import { useHover } from './useHover'
 import { Actions } from './Actions'
-import { BlockView } from './Blocks'
+import { Album, BlockView, isAlbum } from './Blocks'
 import { BubbleContext } from './bubble-context'
 import { PendingFailed } from './PendingActions'
 import { blockEdges, place } from './spacing'
@@ -161,6 +161,7 @@ function Blocks({ message }: { message: Message }) {
         <BlockView block={only} message={message} />
       </View>
     )
+  if (isAlbum(message.blocks)) return <Album blocks={message.blocks} message={message} />
   return (
     <View>
       {message.blocks.map((block, at) => (

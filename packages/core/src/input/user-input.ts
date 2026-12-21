@@ -1,6 +1,6 @@
-import type { ActionButton, Conversation, FileRef, Intent, IntentResult, Ulid } from '@scherff/sdk'
+import type { ActionButton, Block, Conversation, FileRef, Intent, IntentResult, Ulid } from '@scherff/sdk'
 import type { HubSession } from '../sessions/directory'
-import { inboundFileLine, noteSaved, putFile, mimeOf, tooLarge } from './files-in'
+import { inboundFilesText, noteSaved, putFile, mimeOf, tooLarge } from './files-in'
 import type { HeldQueue } from './held-queue'
 import { inputVerdict, inSerial, liveSession, OK, refuse, markDelivered, resumeOffer, say, sendInbound } from './common'
 import type { InputDeps } from './common'
@@ -16,6 +16,23 @@ function unattendedRefusal(s: HubSession): IntentResult | undefined {
 }
 
 type Typed<T extends Intent['type']> = Extract<Intent, { type: T }>
+
+interface Incoming {
+  name: string
+  bytes: Uint8Array
+  image: boolean
+  ref: () => Promise<FileRef>
+}
+
+async function refsOf(files: Incoming[]): Promise<FileRef[]> {
+  const refs: FileRef[] = []
+  for (const file of files) refs.push(await file.ref())
+  return refs
+}
+
+function fileBlocks(refs: FileRef[], caption: string | undefined): Block[] {
+  return refs.map((ref, at) => ({ type: 'file', ...ref, ...(at === 0 && caption !== undefined ? { caption } : {}) }))
+}
 
 export interface InputExtension {
   text?(s: HubSession, text: string, messageId: Ulid): Promise<IntentResult | undefined>
@@ -100,11 +117,27 @@ export class UserInput {
   }
 
   async uploadFile(intent: Typed<'uploadFile'>, origin: string): Promise<IntentResult> {
-    const { store, records } = this.deps
     const large = tooLarge(intent.bytes)
     if (large !== undefined) return large
-    const conversation = await store.conversations.get(intent.conversationId)
-    if (conversation?.kind === 'plugin') return this.pluginFile(conversation, intent, origin)
+    const { bytes, name, image } = intent
+    const ref = () => this.deps.store.files.put(bytes, name, mimeOf(name))
+    return this.files(intent.conversationId, [{ name, bytes, image, ref }], intent.caption, origin)
+  }
+
+  async sendFiles(intent: Typed<'sendFiles'>, origin: string): Promise<IntentResult> {
+    const files: Incoming[] = []
+    for (const fileId of intent.fileIds) {
+      const content = await this.deps.store.files.read(fileId)
+      if (content === undefined) return refuse('action_stale')
+      const { bytes, name, mime } = content
+      files.push({ name, bytes, image: mime.startsWith('image/'), ref: () => Promise.resolve({ fileId, name, size: bytes.byteLength, mime }) })
+    }
+    return this.files(intent.conversationId, files, intent.caption, origin)
+  }
+
+  private async files(conversationId: Ulid, files: Incoming[], caption: string | undefined, origin: string): Promise<IntentResult> {
+    const conversation = await this.deps.store.conversations.get(conversationId)
+    if (conversation?.kind === 'plugin') return this.pluginFiles(conversation, files, caption, origin)
     if (conversation?.kind !== 'session') return refuse('action_stale')
     const s = liveSession(this.deps.directory, conversation.id)
     if (s === undefined) {
@@ -112,20 +145,27 @@ export class UserInput {
       return OK
     }
     if (inputVerdict(s) === 'awaiting') return refuse('awaiting_answer')
-    const path = await putFile(this.deps, s, intent.name, intent.bytes)
-    if (typeof path !== 'string') return path
-    const ref = await store.files.put(intent.bytes, intent.name, mimeOf(intent.name))
-    const stored = await records.createMessage({
+    const saved: { path: string; image: boolean }[] = []
+    for (const { name, bytes, image } of files) {
+      const path = await putFile(this.deps, s, name, bytes)
+      if (typeof path !== 'string') return path
+      saved.push({ path, image })
+    }
+    const stored = await this.deps.records.createMessage({
       conversationId: conversation.id,
       author: { kind: 'user' },
       origin,
       delivery: 'stored',
-      blocks: [{ type: 'file', ...ref, ...(intent.caption === undefined ? {} : { caption: intent.caption }) }],
+      blocks: fileBlocks(await refsOf(files), caption),
     })
     return inSerial(this.deps, s.key, async () => {
       const verdict = inputVerdict(s)
-      await noteSaved(this.deps, conversation.id, path)
-      const failed = await sendInbound(this.deps, s, inboundFileLine(path, intent.image, intent.caption))
+      await noteSaved(
+        this.deps,
+        conversation.id,
+        saved.map(({ path }) => path),
+      )
+      const failed = await sendInbound(this.deps, s, inboundFilesText(saved, caption))
       if (failed !== undefined) return failed
       await markDelivered(this.deps, [stored.id])
       if (verdict === 'busy')
@@ -136,17 +176,20 @@ export class UserInput {
     })
   }
 
-  private async pluginFile(conversation: Conversation, intent: Typed<'uploadFile'>, origin: string): Promise<IntentResult> {
-    const { store, records } = this.deps
-    const ref = await store.files.put(intent.bytes, intent.name, mimeOf(intent.name))
-    const stored = await records.createMessage({
+  private async pluginFiles(conversation: Conversation, files: Incoming[], caption: string | undefined, origin: string): Promise<IntentResult> {
+    const refs = await refsOf(files)
+    const stored = await this.deps.records.createMessage({
       conversationId: conversation.id,
       author: { kind: 'user' },
       origin,
-      blocks: [{ type: 'file', ...ref, ...(intent.caption === undefined ? {} : { caption: intent.caption }) }],
+      blocks: fileBlocks(refs, caption),
     })
     for (const extension of this.extensions) {
-      const result = await extension.file?.(conversation, ref, intent.caption, stored.id)
+      let result: IntentResult | undefined
+      for (const [at, ref] of refs.entries()) {
+        result = await extension.file?.(conversation, ref, at === 0 ? caption : undefined, stored.id)
+        if (result?.ok !== true) break
+      }
       if (result !== undefined) return withId(result, stored.id)
     }
     return refuse('not_supported')

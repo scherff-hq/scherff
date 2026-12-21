@@ -82,22 +82,21 @@ test('prefs, folders and logout go to their routes with JSON bodies', async () =
   expect(fake.calls[0]?.body).toEqual({ liveOnly: true })
 })
 
-test('an upload is multipart to files, and a 413 becomes a refusal with its params', async () => {
+test('staging a file is multipart to files/stage, and a 413 becomes a refusal with its params', async () => {
   const seen: { url: string; method: string | undefined; form: FormData | undefined }[] = []
-  const answers = [Response.json({ ok: true }), Response.json({ code: 'file_too_large', params: { max: 5 } }, { status: 413 })]
+  const ref = { fileId: '01H00000000000000000000002', name: 'a.png', size: 3, mime: 'image/png' }
+  const answers = [Response.json({ file: ref }), Response.json({ code: 'file_too_large', params: { max: 5 } }, { status: 413 })]
   const fetcher = ((url: string, init?: RequestInit) => {
     seen.push({ url, method: init?.method, form: init?.body instanceof FormData ? init.body : undefined })
     return Promise.resolve(answers.shift() ?? Response.error())
   }) as unknown as typeof fetch
   const api = createApiClient({ fetch: fetcher, base: '/app/' })
   const file = new File(['abc'], 'a.png', { type: 'image/png' })
-  expect(await api.upload('01H00000000000000000000001', file, 'cap', true)).toEqual({ ok: true })
-  expect(await api.upload('01H00000000000000000000001', file, undefined, false)).toEqual({ ok: false, code: 'file_too_large', params: { max: 5 } })
-  expect(seen[0]?.url).toBe('/app/api/files')
+  expect(await api.stage(file)).toEqual({ ok: true, file: ref })
+  expect(await api.stage(file)).toEqual({ ok: false, code: 'file_too_large', params: { max: 5 } })
+  expect(seen[0]?.url).toBe('/app/api/files/stage')
   expect(seen[0]?.method).toBe('POST')
-  expect(seen[0]?.form?.get('caption')).toBe('cap')
-  expect(seen[0]?.form?.get('image')).toBe('true')
-  expect(seen[1]?.form?.get('caption')).toBeNull()
+  expect((seen[0]?.form?.get('file') as File).name).toBe('a.png')
 })
 
 test('extra headers go on every request and a form builder replaces the default upload body', async () => {
@@ -113,29 +112,25 @@ test('extra headers go on every request and a form builder replaces the default 
     base: '/app/',
     headers: () => ({ authorization: 'Bearer test' }),
     form: (fields) => {
-      built.push(fields.conversation)
+      built.push(fields.file.name)
       return new FormData()
     },
   })
   await api.prefs().catch(() => undefined)
   await api.intent({ type: 'invokeAction', actionId: 'A' })
-  await api.upload('C', new File(['x'], 'a.txt'), undefined, false)
+  await api.stage(new File(['x'], 'a.txt'))
   expect(seen).toEqual([
     { authorization: 'Bearer test', 'x-scherff-api': String(READ_TICK_API) },
     { authorization: 'Bearer test', 'x-scherff-api': String(READ_TICK_API), 'content-type': 'application/json' },
     { authorization: 'Bearer test' },
   ])
-  expect(built).toEqual(['C'])
+  expect(built).toEqual(['a.txt'])
 })
 
 test('a fetch that cannot reach the network becomes an ApiFailure with status 0', async () => {
   const fetcher = Object.assign(() => Promise.reject(new TypeError('network down')), { preconnect: () => undefined }) as typeof fetch
   const api = createApiClient({ fetch: fetcher, base: '/app/' })
-  for (const call of [
-    () => api.boot(),
-    () => api.intent({ type: 'invokeAction', actionId: 'A' }),
-    () => api.upload('C', new File(['x'], 'a.txt'), undefined, false),
-  ]) {
+  for (const call of [() => api.boot(), () => api.intent({ type: 'invokeAction', actionId: 'A' }), () => api.stage(new File(['x'], 'a.txt'))]) {
     const error = await call().then(
       () => undefined,
       (e: unknown) => e,

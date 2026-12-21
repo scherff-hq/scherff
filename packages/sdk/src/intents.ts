@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { subagentSnapshotSchema } from '@scherff/protocol'
 import { actionSchema } from './actions'
 import { noticeCodeSchema, noticeParamsSchema } from './i18n/schemas'
+import { SEND_FILES_MAX } from './files'
 import { ulidSchema } from './ids'
 
 const READ_MARK_MANY_MAX = 2000
@@ -24,6 +25,12 @@ export const intentSchema = z.discriminatedUnion('type', [
     bytes: z.instanceof(Uint8Array),
     caption: z.string().optional(),
     image: z.boolean(),
+  }),
+  z.object({
+    type: z.literal('sendFiles'),
+    conversationId: ulidSchema,
+    fileIds: z.array(ulidSchema).min(1).max(SEND_FILES_MAX),
+    caption: z.string().optional(),
   }),
   z.object({ type: z.literal('readMark'), conversationId: ulidSchema, messageId: ulidSchema }),
   z.object({

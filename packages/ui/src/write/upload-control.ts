@@ -1,4 +1,6 @@
 import { notice, ui } from '@scherff/client'
+import type { Shown } from '@scherff/client'
+import { SEND_FILES_MAX } from '@scherff/sdk/browser'
 import type { PickedFile } from '../host'
 import type { Session } from '../session'
 import type { ComposerControl } from './composer-control'
@@ -21,6 +23,7 @@ export interface UploadControl {
   remove: (id: number) => void
   caption: (text: string) => void
   confirm: () => void
+  send: (files: PickedFile[], caption: string) => void
   close: (restore: boolean) => void
   dispose: () => void
 }
@@ -36,6 +39,10 @@ function fileOf(picked: PickedFile): File {
     return picked.file instanceof File ? picked.file : new File([picked.file], picked.name, { type: picked.type })
   }
   return { uri: picked.uri, name: picked.name, type: picked.type, size: picked.size } as unknown as File
+}
+
+function named(file: PickedFile, reason: Shown): Shown {
+  return ui('upload.file_failed', { name: file.name, reason })
 }
 
 function release(item: SendItem): void {
@@ -66,20 +73,40 @@ function close(core: Core, restore: boolean): void {
   emit(core)
 }
 
-async function send(core: Core, items: SendItem[], caption: string): Promise<void> {
-  const { api, toast, state, tag } = core.deps
-  core.left += items.length
-  emit(core)
-  for (const [at, item] of items.entries()) {
+async function stageAll(core: Core, files: PickedFile[]): Promise<string[]> {
+  const { api, toast, state } = core.deps
+  const staged: string[] = []
+  for (const file of files) {
     try {
-      const result = await api.upload(tag, fileOf(item.file), at === 0 ? caption : undefined, item.image)
-      if (!result.ok) toast(notice(state.locale, result.code, result.params))
+      const result = await api.stage(fileOf(file))
+      if (result.ok) staged.push(result.file.fileId)
+      else toast(named(file, notice(state.locale, result.code, result.params)))
     } catch {
-      toast(ui('upload.failed'))
+      toast(named(file, ui('upload.failed')))
     }
     core.left -= 1
     emit(core)
   }
+  return staged
+}
+
+async function send(core: Core, files: PickedFile[], caption: string): Promise<void> {
+  const { api, toast, state, tag, composer } = core.deps
+  core.left += files.length
+  emit(core)
+  const staged = await stageAll(core, files)
+  let sent = false
+  for (let from = 0; from < staged.length; from += SEND_FILES_MAX) {
+    const fileIds = staged.slice(from, from + SEND_FILES_MAX)
+    try {
+      const result = await api.intent({ type: 'sendFiles', conversationId: tag, fileIds, ...(from > 0 || caption === '' ? {} : { caption }) })
+      if (result.ok) sent = true
+      else toast(notice(state.locale, result.code, result.params))
+    } catch {
+      toast(ui('upload.failed'))
+    }
+  }
+  if (!sent) composer.give(caption)
 }
 
 function open(core: Core, files: PickedFile[]): void {
@@ -104,12 +131,16 @@ function remove(core: Core, id: number): void {
 function confirm(core: Core): void {
   const current = core.dialog
   if (current === undefined) return
-  const items = [...current.items]
+  const items = current.items
   const caption = current.caption.trim()
   core.dialog = undefined
   for (const item of items) release(item)
   emit(core)
-  void send(core, items, caption)
+  void send(
+    core,
+    items.map((item) => item.file),
+    caption,
+  )
 }
 
 export function createUploadControl(deps: Deps): UploadControl {
@@ -138,6 +169,9 @@ export function createUploadControl(deps: Deps): UploadControl {
     },
     confirm: () => {
       confirm(core)
+    },
+    send: (files, caption) => {
+      if (files.length > 0) void send(core, files, caption.trim())
     },
     close: (restore) => {
       close(core, restore)

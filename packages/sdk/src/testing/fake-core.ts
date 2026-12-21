@@ -106,7 +106,15 @@ function wire(core: FakeCore): void {
     core.pastCalls.push(provider === undefined ? [machineId, cwd, limit] : [machineId, cwd, limit, provider])
     return Promise.resolve(core.pastSessions)
   }
-  ctx.files = { read: (fileId) => Promise.resolve(core.files.get(fileId)), poster: (fileId) => Promise.resolve(core.posters.get(fileId)) }
+  ctx.files = {
+    read: (fileId) => Promise.resolve(core.files.get(fileId)),
+    poster: (fileId) => Promise.resolve(core.posters.get(fileId)),
+    put: (bytes, name) => {
+      const ref = { fileId: ulid(800 + core.files.size), name, size: bytes.byteLength, mime: 'application/octet-stream' }
+      core.files.set(ref.fileId, { name, mime: ref.mime, bytes })
+      return Promise.resolve(ref)
+    },
+  }
   ctx.term = {
     open: (conversationId) => {
       core.term.opened.push(conversationId)

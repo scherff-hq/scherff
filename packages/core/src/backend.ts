@@ -45,6 +45,8 @@ export function createBackend(parts: BackendParts): AdapterBackend {
         return input.intents.userEdit(intent)
       case 'uploadFile':
         return input.intents.uploadFile(intent, adapterId)
+      case 'sendFiles':
+        return input.intents.sendFiles(intent, adapterId)
       case 'readMark':
         return input.intents.readMark(intent)
       case 'readMarkMany':

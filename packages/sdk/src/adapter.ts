@@ -5,7 +5,7 @@ import type { CoreEvent } from './events'
 import type { Locale } from './i18n/keys'
 import type { Ulid } from './ids'
 import type { IntentResult, Intent } from './intents'
-import type { Conversation, Message } from './model'
+import type { Conversation, FileRef, Message } from './model'
 
 export type RefKind = 'conversation' | 'message' | 'action' | 'file'
 
@@ -68,7 +68,11 @@ export interface AdapterContext {
   dataDir: string
   readState(): Promise<ReadStateEntry[]>
   lastSeq(): Promise<number>
-  files: { read(fileId: Ulid): Promise<FileContent | undefined>; poster(fileId: Ulid): Promise<Uint8Array | undefined> }
+  files: {
+    read(fileId: Ulid): Promise<FileContent | undefined>
+    poster(fileId: Ulid): Promise<Uint8Array | undefined>
+    put(bytes: Uint8Array, name: string): Promise<FileRef>
+  }
   term: AdapterTerm
   log(entry: AdapterLogEntry): void
 }

@@ -1,4 +1,4 @@
-import type { Message } from '@scherff/sdk/browser'
+import type { FileRef, Message } from '@scherff/sdk/browser'
 import { API_HEADER, READ_TICK_API } from './api/version'
 import type {
   Boot,
@@ -24,10 +24,7 @@ import type {
 } from './api/schemas'
 
 export interface UploadFields {
-  conversation: string
   file: File
-  caption: string | undefined
-  image: boolean
 }
 
 export interface RecordedAudio {
@@ -49,10 +46,7 @@ export interface ApiDeps {
 
 export function webForm(fields: UploadFields): FormData {
   const form = new FormData()
-  form.set('conversation', fields.conversation)
   form.set('file', fields.file, fields.file.name === '' ? 'file' : fields.file.name)
-  if (fields.caption !== undefined && fields.caption !== '') form.set('caption', fields.caption)
-  form.set('image', String(fields.image))
   return form
 }
 
@@ -75,11 +69,13 @@ export class ApiFailure extends Error {
   }
 }
 
+export type StageResult = { ok: true; file: FileRef } | Extract<IntentResult, { ok: false }>
+
 export interface ApiClient {
   boot(): Promise<Boot>
   messages(conversation: string, before?: string, limit?: number): Promise<Message[]>
   intent(request: IntentRequest): Promise<IntentResult>
-  upload(conversationId: string, file: File, caption: string | undefined, image: boolean): Promise<IntentResult>
+  stage(file: File): Promise<StageResult>
   prefs(): Promise<Prefs>
   setPrefs(patch: PrefsPatch): Promise<Prefs>
   folders(): Promise<FoldersState>
@@ -220,10 +216,10 @@ export function createApiClient(deps: ApiDeps): ApiClient {
       if (response.ok || response.status === 404) return read<IntentResult>(response)
       throw await failure(response, deps.onUnauthorized)
     },
-    async upload(conversationId, file, caption, image) {
-      const form = (deps.form ?? webForm)({ conversation: conversationId, file, caption, image })
-      const response = await reach('files', { method: 'POST', body: form, ...(deps.headers === undefined ? {} : { headers: deps.headers() }) })
-      if (response.ok || response.status === 404) return read<IntentResult>(response)
+    async stage(file) {
+      const form = (deps.form ?? webForm)({ file })
+      const response = await reach('files/stage', { method: 'POST', body: form, ...(deps.headers === undefined ? {} : { headers: deps.headers() }) })
+      if (response.ok) return { ok: true, file: (await read<{ file: FileRef }>(response)).file }
       if (response.status === 413) {
         const body = (await response.json().catch(() => ({}))) as { params?: Record<string, string | number> }
         return { ok: false, code: 'file_too_large', ...(body.params === undefined ? {} : { params: body.params }) }

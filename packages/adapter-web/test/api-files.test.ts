@@ -197,3 +197,25 @@ test('a video poster is served as an inline jpeg and anything else under a file 
   expect((await get(`${ulid(30)}/poster`, {})).status).toBe(401)
   expect((await get(ulid(30))).headers.get('content-type')).toBe('video/mp4')
 })
+
+test('a staged file is stored under its name and answered as a reference, and sendFiles passes on as one intent with a clipped caption', async () => {
+  const { core, site, cookie } = await up()
+  const stage = (form: FormData) => fetch(`${site.base}/api/files/stage`, { method: 'POST', headers: { cookie, origin: ORIGIN }, body: form })
+  const staged = await stage(formOf({}, new File([PNG], 'shot.png', { type: 'image/png' })))
+  const { file } = (await staged.json()) as { file: { fileId: string; name: string; size: number } }
+  expect(file).toMatchObject({ name: 'shot.png', size: PNG.length })
+  expect([...(core.files.get(file.fileId)?.bytes ?? [])]).toEqual([...PNG])
+  expect(core.sent).toEqual([])
+  const sent = await fetch(`${site.base}/api/intent`, {
+    method: 'POST',
+    headers: { cookie, origin: ORIGIN, 'content-type': 'application/json' },
+    body: JSON.stringify({ type: 'sendFiles', conversationId: ulid(1), fileIds: [file.fileId], caption: 'c'.repeat(1500) }),
+  })
+  expect(sent.status).toBe(200)
+  expect(core.sent).toEqual([{ type: 'sendFiles', conversationId: ulid(1), fileIds: [file.fileId], caption: 'c'.repeat(1024) }])
+  expect((await stage(formOf({}))).status).toBe(400)
+  expect((await stage(formOf({}, new File([new Uint8Array(FILE_PUT_MAX_BYTES + 1)], 'big.bin')))).status).toBe(413)
+  expect(
+    (await fetch(`${site.base}/api/files/stage`, { method: 'POST', headers: { origin: ORIGIN }, body: formOf({}, new File([PNG], 'a.png')) })).status,
+  ).toBe(401)
+})

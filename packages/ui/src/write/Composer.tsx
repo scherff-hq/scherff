@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ComponentRef, RefObject } from 'react'
-import { StyleSheet, TextInput, View } from 'react-native'
+import { Keyboard, StyleSheet, TextInput, View } from 'react-native'
 import type { ViewStyle } from 'react-native'
 import { ui } from '@scherff/client'
 import { useHost } from '../host'
@@ -14,6 +14,7 @@ import { useKeyboard } from '../ui/keyboard'
 import { useSafeBottom, useSafeInsets } from '../ui/safe'
 import type { Insets } from '../ui/safe'
 import type { ComposerControl } from './composer-control'
+import { AttachSheet } from './AttachSheet'
 import { CommandList } from './CommandList'
 import { ContextBar } from './ContextBar'
 import { useComposer, useComposerControl, useUploadControl } from './context'
@@ -44,15 +45,31 @@ function useFocusable(control: ComposerControl, platform: string, ref: RefObject
 function AttachButton(): React.JSX.Element {
   const upload = useUploadControl()
   const host = useHost()
+  const [sheet, setSheet] = useState(false)
   const attach = useCallback(() => {
+    if (host.gallery !== undefined) {
+      Keyboard.dismiss()
+      setSheet(true)
+      return
+    }
     void host.pickFiles({ multiple: true }).then((picked) => {
       upload.open(picked)
     })
   }, [host, upload])
   return (
-    <RoundButton testID="composer-attach" label={ui('chat.attach')} onPress={attach}>
-      <Icon color={tokens.color.dim} name="attach" size={20} />
-    </RoundButton>
+    <>
+      <RoundButton testID="composer-attach" label={ui('chat.attach')} onPress={attach}>
+        <Icon color={tokens.color.dim} name="attach" size={20} />
+      </RoundButton>
+      {sheet && host.gallery !== undefined ? (
+        <AttachSheet
+          gallery={host.gallery}
+          onClose={() => {
+            setSheet(false)
+          }}
+        />
+      ) : null}
+    </>
   )
 }
 

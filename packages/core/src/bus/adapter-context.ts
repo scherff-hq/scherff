@@ -4,6 +4,7 @@ import type { AdapterContext, AdapterTerm, DashboardState, Intent, IntentResult,
 import type { PastSession } from '@scherff/protocol'
 import type { Store } from '../store/store'
 import type { EventBus } from './event-bus'
+import { mimeOf } from '../input/files-in'
 
 export interface AdapterBackend {
   send(intent: Intent, adapterId: string): Promise<IntentResult>
@@ -71,7 +72,11 @@ export function createAdapterContext(options: AdapterContextOptions): ScopedCont
     dataDir,
     readState: () => store.readState(),
     lastSeq: () => store.events.last(),
-    files: { read: (fileId) => store.files.read(fileId), poster: (fileId) => store.files.poster(fileId) },
+    files: {
+      read: (fileId) => store.files.read(fileId),
+      poster: (fileId) => store.files.poster(fileId),
+      put: (bytes, name) => store.files.put(bytes, name, mimeOf(name)),
+    },
     term: backend.term,
     log: (entry) => {
       log(entry)

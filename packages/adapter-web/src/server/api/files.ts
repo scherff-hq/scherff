@@ -31,27 +31,53 @@ function encodeName(name: string): string {
   return encodeURIComponent(name).replace(/['()*]/g, (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`)
 }
 
+async function formOf(request: Request): Promise<FormData | undefined> {
+  try {
+    return await request.formData()
+  } catch {
+    return undefined
+  }
+}
+
+function fileIn(form: FormData): File | Response {
+  const file = form.get('file')
+  if (!(file instanceof File)) return badRequest()
+  return file.size > FILE_PUT_MAX_BYTES ? fail(413, { code: 'file_too_large', params: { max: FILE_PUT_MAX_BYTES } }) : file
+}
+
+const nameOf = (file: File): string => (file.name === '' ? 'file' : file.name)
+
+export function stageRoute(ctx: AdapterContext): Route {
+  return {
+    method: 'POST',
+    path: 'api/files/stage',
+    async handle(call) {
+      const form = await formOf(call.request)
+      if (form === undefined) return badRequest()
+      const file = fileIn(form)
+      if (file instanceof Response) return file
+      return Response.json({ file: await ctx.files.put(new Uint8Array(await file.arrayBuffer()), nameOf(file)) })
+    },
+  }
+}
+
 export function uploadRoute(ctx: AdapterContext): Route {
   return {
     method: 'POST',
     path: 'api/files',
     async handle(call) {
-      let form: FormData
-      try {
-        form = await call.request.formData()
-      } catch {
-        return badRequest()
-      }
+      const form = await formOf(call.request)
+      if (form === undefined) return badRequest()
       const conversation = ulidSchema.safeParse(form.get('conversation'))
-      const file = form.get('file')
-      if (!conversation.success || !(file instanceof File)) return badRequest()
-      if (file.size > FILE_PUT_MAX_BYTES) return fail(413, { code: 'file_too_large', params: { max: FILE_PUT_MAX_BYTES } })
+      if (!conversation.success) return badRequest()
+      const file = fileIn(form)
+      if (file instanceof Response) return file
       const caption = form.get('caption')
       const clipped = typeof caption === 'string' ? caption.slice(0, CAPTION_MAX) : ''
       const result = await ctx.send({
         type: 'uploadFile',
         conversationId: conversation.data,
-        name: file.name === '' ? 'file' : file.name,
+        name: nameOf(file),
         bytes: new Uint8Array(await file.arrayBuffer()),
         ...(clipped === '' ? {} : { caption: clipped }),
         image: form.get('image') === 'true',

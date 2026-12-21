@@ -159,3 +159,32 @@ eachStore('a refused upload carries no message id', async (env) => {
   const refused = await upload(r, new Uint8Array(FILE_PUT_MAX_BYTES + 1))
   expect(refused).toEqual({ ok: false, code: 'file_too_large', params: { max: FILE_PUT_MAX_BYTES } })
 })
+
+eachStore('sendFiles puts several stored files into one message and reaches the session as one text with the caption last', async (env) => {
+  const r = await inputRig(env)
+  await r.start('mac', [snap('t1', { sessionId: SID_A })])
+  const conversationId = r.conversation('t1@mac')
+  const photo = await r.store.files.put(new Uint8Array([1, 2]), 'a.jpg', 'image/jpeg')
+  const notes = await r.store.files.put(new Uint8Array([3]), 'b.txt', 'text/plain')
+  const result = await r.input.intents.sendFiles({ type: 'sendFiles', conversationId, fileIds: [photo.fileId, notes.fileId], caption: 'both' }, 'web')
+  expect(result.ok).toBe(true)
+  const messages = await r.all('t1@mac')
+  expect(messages[0]?.blocks).toEqual([
+    { type: 'file', ...photo, caption: 'both' },
+    { type: 'file', ...notes },
+  ])
+  expect(messages.map((m) => m.blocks.length)).toEqual([2, 2])
+  expect(filePuts(r).map((c) => c.args.name)).toEqual(['a.jpg', 'b.txt'])
+  expect(r.commands('mac', 'inbound').map((c) => c.args.text)).toEqual([
+    'Sent an image: /inbox/saved-file.png\nSent a file: /inbox/saved-file.png\nCaption: both',
+  ])
+})
+
+eachStore('sendFiles with an unknown file is refused and writes nothing', async (env) => {
+  const r = await inputRig(env)
+  await r.start('mac', [snap('t1', { sessionId: SID_A })])
+  const intent = { type: 'sendFiles' as const, conversationId: r.conversation('t1@mac'), fileIds: ['01H00000000000000000000009'] }
+  expect(await r.input.intents.sendFiles(intent, 'web')).toEqual({ ok: false, code: 'action_stale' })
+  expect(await r.all('t1@mac')).toEqual([])
+  expect(filePuts(r)).toEqual([])
+})

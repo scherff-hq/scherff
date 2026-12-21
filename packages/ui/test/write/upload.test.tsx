@@ -3,7 +3,7 @@ import { fireEvent } from '@testing-library/react'
 import { en } from '@scherff/client'
 import { chatRig } from '../chat/support'
 import type { PickedFile } from '../../src/host'
-import { act, click, CONV, flush, input, message, type, ulid } from './support'
+import { act, click, CONV, flush, input, intentsOf, message, type, ulid } from './support'
 
 function picked(name: string, type: string): PickedFile {
   const file = new File(['abc'], name, { type })
@@ -57,7 +57,7 @@ test('one file gets its own title and its tile shows the name and size', async (
   expect(rig.view.getByTestId('sd-size').textContent).toBe('3 B')
 })
 
-test('sending uploads each file as multipart with the caption on the first only', async () => {
+test('sending stages every file and then sends them as one message with the caption', async () => {
   const rig = await opened(picked('a.txt', 'text/plain'), picked('b.png', 'image/png'))
   await attach(rig)
   act(() => {
@@ -66,14 +66,30 @@ test('sending uploads each file as multipart with the caption on the first only'
   click(rig.view.getByTestId('sd-ok'))
   await flush()
   expect(dialog(rig)).toBeNull()
-  expect(rig.uploads.length).toBe(2)
-  const [first, second] = rig.uploads
-  expect(first?.get('conversation')).toBe(ulid(CONV))
-  expect((first?.get('file') as File).name).toBe('a.txt')
-  expect(first?.get('caption')).toBe('cap')
-  expect(first?.get('image')).toBe('false')
-  expect(second?.get('caption')).toBeNull()
-  expect(second?.get('image')).toBe('true')
+  expect(rig.uploads.map((form) => (form.get('file') as File).name)).toEqual(['a.txt', 'b.png'])
+  expect(intentsOf(rig)).toEqual([{ type: 'sendFiles', conversationId: ulid(CONV), fileIds: [ulid(701), ulid(702)], caption: 'cap' }])
+})
+
+test('a file that is refused is named in the toast and the others still go out in one message', async () => {
+  const rig = await opened(picked('a.txt', 'text/plain'), picked('b.png', 'image/png'))
+  rig.stage.refuse = 'a.txt'
+  await attach(rig)
+  click(rig.view.getByTestId('sd-ok'))
+  await flush()
+  expect(rig.toasts).toHaveLength(1)
+  expect(rig.toasts[0]).toStartWith('a.txt: ')
+  expect(intentsOf(rig)).toEqual([{ type: 'sendFiles', conversationId: ulid(CONV), fileIds: [ulid(702)] }])
+})
+
+test('when nothing could be sent the caption returns to the input', async () => {
+  const rig = await opened(picked('a.txt', 'text/plain'))
+  rig.stage.refuse = 'a.txt'
+  type(rig, 'keep me')
+  await attach(rig)
+  click(rig.view.getByTestId('sd-ok'))
+  await flush()
+  expect(intentsOf(rig)).toEqual([])
+  expect(input(rig).value).toBe('keep me')
 })
 
 test('Enter in the caption sends and Shift+Enter does not', async () => {

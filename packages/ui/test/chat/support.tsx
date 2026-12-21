@@ -64,6 +64,7 @@ export function chatRig(options: RigOptions = {}) {
   const away = { value: false }
   const result = { value: { ok: true } as unknown, status: 200 }
   const uploads: FormData[] = []
+  const stage = { refuse: undefined as string | undefined }
   const voice = { value: undefined as unknown, status: 200, wait: undefined as Promise<void> | undefined }
   const gate: { wait: Promise<void> | undefined } = { wait: undefined }
   const wrap = sessionWrap(
@@ -80,7 +81,12 @@ export function chatRig(options: RigOptions = {}) {
             return (voice.wait ?? Promise.resolve()).then(() => Response.json(voice.value, { status: voice.status }))
           if (init?.body instanceof FormData) {
             uploads.push(init.body)
-            const answer = (): Response => Response.json(result.value, { status: result.status })
+            const file = init.body.get('file') as File
+            const ref = { fileId: ulid(700 + uploads.length), name: file.name, size: file.size, mime: file.type }
+            const answer = (): Response =>
+              stage.refuse === file.name
+                ? Response.json({ code: 'file_too_large', params: { max: 5 } }, { status: 413 })
+                : Response.json({ file: ref }, { status: result.status })
             return gate.wait === undefined ? Promise.resolve(answer()) : gate.wait.then(answer)
           }
           return inner(input, init)
@@ -112,6 +118,7 @@ export function chatRig(options: RigOptions = {}) {
     away,
     result,
     uploads,
+    stage,
     voice,
     holdUploads: () => {
       let release = (): void => undefined

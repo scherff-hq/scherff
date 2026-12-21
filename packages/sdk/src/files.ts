@@ -42,3 +42,5 @@ export function playableMedia(mime: string): MediaKind | undefined {
   if (!PLAYABLE.has(mime)) return undefined
   return mime.startsWith('video/') ? 'video' : 'audio'
 }
+
+export const SEND_FILES_MAX = 30
