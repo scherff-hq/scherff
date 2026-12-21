@@ -4,17 +4,17 @@ import { NOTICE_CODES } from '@scherff/sdk/browser'
 import type { Locale, NoticeCode } from '@scherff/sdk/browser'
 import type { KeyValue, VoiceRecorder } from '../host'
 
-export const VOICE_AUTO_KEY = 'voice.auto'
+const VOICE_AUTO_KEY = 'voice.auto'
 export const MAX_RECORDING_MS = 300_000
-export const MIN_RECORDING_MS = 1_000
+const MIN_RECORDING_MS = 1_000
 
-export type VoiceState =
+type VoiceState =
   | { kind: 'idle' }
   | { kind: 'recording'; startedAt: number; conversationId: string }
   | { kind: 'working'; conversationId: string }
   | { kind: 'error'; code: string }
 
-export interface VoiceSnapshot {
+interface VoiceSnapshot {
   state: VoiceState
   auto: boolean
 }

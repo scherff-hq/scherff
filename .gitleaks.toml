@@ -10,4 +10,5 @@ regexes = [
   '''ghp_(abc|abc123|secret)\b''',
   '''dGhlIHNhbXBsZSBub25jZQ==''',
   '''AKIAABCDEFGHIJKLMNOP''',
+  '''\bsecret-abcd1234\b''',
 ]

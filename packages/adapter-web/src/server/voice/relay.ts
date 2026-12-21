@@ -10,7 +10,7 @@ export interface VoiceRelayDeps {
   clearTimeout?: (handle: unknown) => void
 }
 
-export interface VoiceRelayOptions {
+interface VoiceRelayOptions {
   language: string
   prompt: string
 }
