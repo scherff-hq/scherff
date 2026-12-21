@@ -23,13 +23,14 @@ import type { LineRead } from '../transcript/lines'
 import type { PaneTerminal } from '../tmux/pane-terminal'
 import type { AnswerPick, Question } from '../tmux/question-screen'
 import type { TypeResult } from '../tmux/question-typer'
+import type { ConnectionService } from '../connections/connection-service'
 import type { MemoryService } from '../memory/memory-service'
 import type { ToolkitService } from '../toolkit/toolkit-service'
 import type { Clock } from '../util/clock'
 import type { RolloverConfig } from './rollover-text'
 
 export interface AgentLauncher {
-  startNew(cwd: string, name?: string, accountId?: string): Promise<string>
+  startNew(cwd: string, name?: string, accountId?: string, model?: string): Promise<string>
   resume(cwd: string, sessionId: string, accountId?: string, name?: string): Promise<void>
   isHosted(tag: string, pid: number | undefined): Promise<boolean>
   stop(tag: string): Promise<void>
@@ -110,6 +111,7 @@ export interface AgentCoreDeps {
   sendToBridge(tag: string, msg: AgentToBridge): boolean
   markBusy(tag: string): void
   markIdle(tag: string): void
+  refreshCost?(tag: string): boolean
   setAccountForSession(sessionId: string, accountId: string): void
   launcher: AgentLauncher
   acp?: AgentAcp
@@ -133,6 +135,7 @@ export interface AgentCoreDeps {
   onMemorySettings?(settings: MemorySettings | null): void
   memory?: MemoryService
   toolkit?: ToolkitService
+  connections?: Pick<ConnectionService, 'add' | 'apiOf'>
   handoff?: AgentHandoffDeps
   rollover?: RolloverConfig
   scherffHome?: string

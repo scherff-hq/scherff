@@ -110,6 +110,35 @@ describe('onHandoff', () => {
     expect(ofType(s.received, 'rollover')).toEqual([{ type: 'rollover', tag: 'old', toTitle: 'demo 2', toTag: 'new', toProvider: 'claude', keep: false }])
   })
 
+  test('rollover on an API account opens with the old session model and on a subscription account without one', async () => {
+    const paid = rollover({}, [old({ account: 'api1', model: 'm1' })])
+    paid.fakes.accounts = [...paid.fakes.accounts, { id: 'api1', isDefault: false, dir: '/acc/api1', label: 'Work key', api: { kind: 'anthropic' } }]
+    const a = paid.core.onHandoff('old', writeNote(paid.home, 'n'))
+    await tick()
+    expect(paid.fakes.called('startNew')).toEqual([['startNew', '/x/demo', nextTitle('demo', []), 'api1', 'm1']])
+    paid.fakes.sessions = [...paid.fakes.sessions, old({ tag: 'new', name: 'demo 2', sessionId: 'sid-new', contextUsed: undefined })]
+    await waitPolls(paid, 1)
+    await a
+    const own = rollover({}, [old({ account: 'h2', model: 'm1' })])
+    const b = own.core.onHandoff('old', writeNote(own.home, 'n'))
+    await tick()
+    expect(own.fakes.called('startNew')).toEqual([['startNew', '/x/demo', nextTitle('demo', []), 'h2']])
+    own.fakes.sessions = [...own.fakes.sessions, old({ tag: 'new', name: 'demo 2', sessionId: 'sid-new', contextUsed: undefined })]
+    await waitPolls(own, 1)
+    await b
+  })
+
+  test('rollover on an API account whose model is unknown opens without a model', async () => {
+    const s = rollover({}, [old({ account: 'api1' })])
+    s.fakes.accounts = [...s.fakes.accounts, { id: 'api1', isDefault: false, dir: '/acc/api1', label: 'Work key', api: { kind: 'anthropic' } }]
+    const p = s.core.onHandoff('old', writeNote(s.home, 'n'))
+    await tick()
+    expect(s.fakes.called('startNew')).toEqual([['startNew', '/x/demo', nextTitle('demo', []), 'api1']])
+    s.fakes.sessions = [...s.fakes.sessions, old({ tag: 'new', name: 'demo 2', sessionId: 'sid-new', contextUsed: undefined })]
+    await waitPolls(s, 1)
+    await p
+  })
+
   test('the base title prefers name, then transcript title, then conversation title, then cwd basename', async () => {
     const named = rollover({}, [old({ name: 'Plan 4', conversationTitle: 'ct' })])
     const a = named.core.onHandoff('old', writeNote(named.home, 'n'))

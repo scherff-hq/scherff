@@ -15,6 +15,7 @@ import {
 } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
+import type { ConnectionKind } from '@scherff/protocol'
 import { accountEntrySchema, loadAgentConfig, type AccountEntry } from '../config/agent-config'
 import { scherffHome } from '../config/home'
 import { findBinary } from '../providers/find-binary'
@@ -28,6 +29,8 @@ export interface Account {
   dir?: string
   isDefault: boolean
   loggedIn?: false
+  label?: string
+  api?: { kind: ConnectionKind }
 }
 
 export interface AuthStatus {
@@ -44,6 +47,8 @@ export interface AccountPaths {
 const SHARED_FOLDERS = ['skills', 'agents', 'commands', 'plugins', 'projects']
 
 export const SHARED_ENTRIES = ['settings.json', 'CLAUDE.md', ...SHARED_FOLDERS]
+
+const API_KEY_TAIL = 20
 
 export const AUTH_LOGOUT_TIMEOUT_MS = 30_000
 export const AUTH_STATUS_TIMEOUT_MS = 15_000
@@ -63,6 +68,11 @@ export function listAccounts(paths: AccountPaths = {}): Account[] {
     .map((entry): Account => {
       const account: Account = { id: entry.id, dir: accountDir(entry.id, home), isDefault: false }
       if (entry.email !== undefined) account.email = entry.email
+      if (entry.label !== undefined) account.label = entry.label
+      if (entry.api !== undefined) {
+        account.api = { kind: entry.api.kind }
+        if (account.dir !== undefined && readApiKey(account.dir) === undefined) account.loggedIn = false
+      }
       return account
     })
   return [{ id: DEFAULT_ACCOUNT_ID, isDefault: true }, ...configured]
@@ -92,6 +102,7 @@ export function provisionAccountDir(id: string, paths: AccountPaths = {}): strin
 
 export function accountEnv(account: Account): Record<string, string | undefined> {
   if (account.isDefault || !account.dir) return { CLAUDE_CONFIG_DIR: undefined }
+  if (account.api !== undefined) return { CLAUDE_CONFIG_DIR: account.dir, ANTHROPIC_API_KEY: undefined }
   return { CLAUDE_CONFIG_DIR: account.dir }
 }
 
@@ -177,6 +188,29 @@ export function markOnboarded(dir: string, userHome: string = homedir()): void {
   const next: Record<string, unknown> = { ...own, hasCompletedOnboarding: true }
   const theme = readTheme(join(userHome, '.claude.json'))
   if (theme !== undefined && next.theme === undefined) next.theme = theme
+  const tmp = `${file}.scherff-tmp-${String(process.pid)}`
+  writeFileSync(tmp, JSON.stringify(next, null, 2), { mode: 0o600 })
+  renameSync(tmp, file)
+}
+
+export function readApiKey(dir: string): string | undefined {
+  try {
+    const raw = JSON.parse(readFileSync(join(dir, '.claude.json'), 'utf8')) as { primaryApiKey?: unknown } | null
+    return typeof raw?.primaryApiKey === 'string' && raw.primaryApiKey !== '' ? raw.primaryApiKey : undefined
+  } catch {
+    return undefined
+  }
+}
+
+export function writeApiKey(dir: string, key: string): void {
+  const file = join(dir, '.claude.json')
+  const own = (existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {}) as Record<string, unknown>
+  const next = {
+    ...own,
+    hasCompletedOnboarding: true,
+    primaryApiKey: key,
+    customApiKeyResponses: { approved: [key.slice(-API_KEY_TAIL)], rejected: [] },
+  }
   const tmp = `${file}.scherff-tmp-${String(process.pid)}`
   writeFileSync(tmp, JSON.stringify(next, null, 2), { mode: 0o600 })
   renameSync(tmp, file)

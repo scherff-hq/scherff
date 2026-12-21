@@ -12,7 +12,7 @@ const PERCENT: Record<Locale, (value: number) => string> = {
 
 const LABEL: Record<Locale, string> = { en: 'context', tr: 'bağlam' }
 
-function compact(n: number): string {
+export function compact(n: number): string {
   if (n >= MILLION) return `${String(Number((n / MILLION).toFixed(1)))}M`
   if (n >= TEN_THOUSAND) return `${String(Math.round(n / THOUSAND))}k`
   if (n >= THOUSAND) return `${(Math.round(n / 100) / 10).toFixed(1)}k`

@@ -1,8 +1,11 @@
 import { useState } from 'react'
+import { StyleSheet } from 'react-native'
 import { accountsOf, pickAccount, ui } from '@scherff/client'
 import type { Account, Machine } from '@scherff/client'
 import { Choice } from './Choice'
 import type { Option } from './Choice'
+import { tokens } from '../theme/tokens'
+import { Txt } from '../ui/Txt'
 
 function accountOption(account: Account): Option {
   return { value: account.id, label: account.loggedOut === true ? `${account.label} · ${ui('control.logged_out')}` : account.label }
@@ -62,16 +65,42 @@ export function ProviderChoice({ prefix, target }: { prefix: string; target: Tar
   )
 }
 
-export function AccountChoice({ prefix, target, keepSingle }: { prefix: string; target: Target; keepSingle: boolean }): React.JSX.Element | null {
-  if (target.accounts.length === 0 || (!keepSingle && target.accounts.length < 2)) return null
+function PaidNote({ testID }: { testID: string }): React.JSX.Element {
   return (
-    <Choice
-      id={`${prefix}-acct`}
-      label={ui('new.account')}
-      options={target.accounts.map(accountOption)}
-      value={target.accountId ?? ''}
-      onChange={target.pickAccount}
-      hidden={target.accounts.length < 2}
-    />
+    <Txt testID={testID} style={styles.note}>
+      {ui('models.paid')}
+    </Txt>
   )
 }
+
+export function AccountChoice({
+  prefix,
+  target,
+  keepSingle,
+  paidNote = false,
+}: {
+  prefix: string
+  target: Target
+  keepSingle: boolean
+  paidNote?: boolean
+}): React.JSX.Element | null {
+  if (target.accounts.length === 0 || (!keepSingle && target.accounts.length < 2)) return null
+  const paid = paidNote && target.accounts.find((entry) => entry.id === target.accountId)?.api !== undefined
+  return (
+    <>
+      <Choice
+        id={`${prefix}-acct`}
+        label={ui('new.account')}
+        options={target.accounts.map(accountOption)}
+        value={target.accountId ?? ''}
+        onChange={target.pickAccount}
+        hidden={target.accounts.length < 2}
+      />
+      {paid ? <PaidNote testID={`${prefix}-paid`} /> : null}
+    </>
+  )
+}
+
+const styles = StyleSheet.create({
+  note: { color: tokens.color.warn, fontSize: 13, lineHeight: 17.0625 },
+})

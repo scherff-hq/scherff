@@ -1,7 +1,8 @@
 import { join } from 'node:path'
 import { ACTIVITY_WRITE_MS } from '@scherff/protocol'
-import type { HookEvent, SessionInfo } from '@scherff/protocol'
+import type { ConnectionKind, HookEvent, SessionInfo } from '@scherff/protocol'
 import { DEFAULT_ACCOUNT_ID } from '../accounts/default-account'
+import type { TranscriptCost } from '../cost/transcript-cost'
 import { contextUsage } from '../transcript/context'
 import { conversationTitle, encodeCwd, firstPromptTitle, hasConversation, transcriptTitle } from '../transcript/resume-index'
 import type { AgentState } from '../state/agent-state'
@@ -46,6 +47,7 @@ export interface SessionTableOptions {
   hint?: (tag: string) => SessionHint | undefined
   contextLimit?: number
   clock?: Clock
+  cost?: { transcripts: TranscriptCost; apiKind(accountId: string): ConnectionKind | undefined }
 }
 
 export class SessionTable {
@@ -55,6 +57,7 @@ export class SessionTable {
   private readonly hint: (tag: string) => SessionHint | undefined
   private readonly limitOverride: number | undefined
   private readonly clock: Clock
+  private readonly cost: SessionTableOptions['cost']
   private readonly tags: Record<string, string>
   private readonly cwds: Record<string, string>
   private readonly fullScans = new Map<string, string | null>()
@@ -67,6 +70,7 @@ export class SessionTable {
     this.hint = options.hint ?? (() => undefined)
     this.limitOverride = options.contextLimit
     this.clock = options.clock ?? realClock
+    this.cost = options.cost
     const data = this.state.load()
     this.tags = data.tags
     this.cwds = data.cwds
@@ -159,6 +163,7 @@ export class SessionTable {
     this.titleFromRestored(s)
     this.refreshTranscriptTitle(s)
     this.refreshContext(s, false)
+    this.refreshCost(s)
   }
 
   private restoreActivity(s: SessionInfo): void {
@@ -208,6 +213,26 @@ export class SessionTable {
     s.contextLimit = usage.limit
   }
 
+  private refreshCost(s: SessionInfo): void {
+    const kind = s.account === undefined ? undefined : this.cost?.apiKind(s.account)
+    const path = this.transcriptOf(s)
+    if (this.cost === undefined || kind === undefined || path === undefined || s.sessionId === undefined) {
+      delete s.cost
+      return
+    }
+    const found = this.cost.transcripts.read(path, this.state.accountSince(s.sessionId) ?? 0, kind)
+    if (found === undefined) delete s.cost
+    else s.cost = found
+  }
+
+  refreshCostOf(tag: string): boolean {
+    const s = this.sessions.get(tag)
+    if (s === undefined) return false
+    const before = s.cost
+    this.refreshCost(s)
+    return s.cost?.tokens !== before?.tokens || s.cost?.usd !== before?.usd
+  }
+
   hasConversation(s: SessionInfo): boolean {
     const path = this.transcriptOf(s)
     return path !== undefined && hasConversation(path, this.fullScans)
@@ -231,12 +256,18 @@ export class SessionTable {
     if (ev.session_id && (!s.sessionId || (isStart && s.sessionId !== ev.session_id))) this.learnSessionId(s, ev.session_id)
     this.learnTitles(s, ev)
     if (ev.model) s.model = ev.model
-    if (ev.hook_event_name === 'Stop') this.refreshContext(s)
-    else if (isStart) this.refreshContext(s, false)
+    this.refreshGauges(s, ev, isStart)
     const status = statusAfterHook(ev)
     if (status !== undefined) s.status = status
     if (status === 'ended') this.forgetEnded(s)
     return s
+  }
+
+  private refreshGauges(s: SessionInfo, ev: HookEvent, isStart: boolean): void {
+    if (ev.hook_event_name === 'Stop') this.refreshContext(s)
+    else if (isStart) this.refreshContext(s, false)
+    else return
+    this.refreshCost(s)
   }
 
   private followTranscript(s: SessionInfo, ev: HookEvent, isStart: boolean): void {
@@ -245,6 +276,7 @@ export class SessionTable {
       delete s.transcriptTitle
       delete s.contextUsed
       delete s.contextLimit
+      delete s.cost
     }
     s.transcriptPath = ev.transcript_path
   }
@@ -311,7 +343,7 @@ export class SessionTable {
       s.account = stored
       return
     }
-    if (stored !== s.account) this.state.setAccountForSession(s.sessionId, s.account)
+    if (stored !== s.account) this.state.setAccountForSession(s.sessionId, s.account, this.clock.now())
   }
 
   private learnSessionId(s: SessionInfo, sessionId: string): void {

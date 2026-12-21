@@ -329,6 +329,7 @@ export const en: Record<NoticeCode, string> = {
   toolkit_url_insecure: 'The server address must start with https://',
   toolkit_secret_name: 'This entry has no header or variable with that name',
   toolkit_no_machine_support: 'This machine does not support the toolkit yet; update its agent',
+  connection_no_machine_support: 'This machine does not support API connections yet; update its agent',
   toolkit_replaced: '{name} on {machine} now uses the Scherff copy; the original is kept as {backup}',
   toolkit_imported: '{name} from {machine} was added to the list',
   toolkit_too_large: 'The toolkit settings for {machine} are too large to send, so that machine was left as it was; remove some entries or values',
@@ -349,5 +350,9 @@ export const en: Record<NoticeCode, string> = {
   toolkit_not_foreign: 'That entry was written by Scherff, so it cannot be added to the list or replaced',
   toolkit_not_changed: 'Only an entry you edited on this machine can be let go; an unedited one is managed by Scherff until you remove it from the list',
   toolkit_not_in_list: 'That server is not in the list for this machine yet',
+  connection_key_rejected: 'The provider rejected this key; check that it is correct and still active',
+  connection_unreachable: 'The provider could not be reached to check this key; try again in a moment',
+  connection_no_models: 'This key works but the provider listed no models for it',
+  connection_name_taken: 'A connection with this name already exists on this machine',
   memory_busy: 'The memory folder on this machine is in the middle of a git merge, rebase or lock, so nothing was changed; finish or abort it, then try again',
 }

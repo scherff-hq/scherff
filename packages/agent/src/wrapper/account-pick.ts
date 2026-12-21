@@ -28,30 +28,30 @@ function forcedAccount(forced: string, accounts: Account[], argv: string[]): Pic
 function flaggedAccount(flag: string, accounts: Account[], argv: string[]): PickResult {
   const account = findAccount(accounts, flag)
   if (!account) return { kind: 'error', message: t('wrapper.noAccountMatch', { value: flag }) }
-  return { kind: 'account', account, argv, remember: true }
+  return { kind: 'account', account, argv, remember: account.api === undefined }
 }
 
 export async function pickLaunchAccount(argv: string[], state: PickState, accounts: Account[], prompt: AccountPrompt): Promise<PickResult> {
   const { argv: rest, flag } = takeAccountFlag(argv, accounts)
   const ask = async (): Promise<PickResult> => {
     const account = await prompt(accounts)
-    return account ? { kind: 'account', account, argv: rest, remember: true } : { kind: 'cancelled' }
+    return account ? { kind: 'account', account, argv: rest, remember: account.api === undefined } : { kind: 'cancelled' }
   }
   if (state.forced !== undefined) return forcedAccount(state.forced, accounts, rest)
   if (typeof flag === 'string') return flaggedAccount(flag, accounts, rest)
   if (flag === true && state.launched !== true) {
     return state.interactive ? ask() : { kind: 'error', message: t('wrapper.accountNeedsTerminal') }
   }
-  const last = state.lastAccount === undefined ? undefined : accounts.find((a) => a.id === state.lastAccount)
+  const last = state.lastAccount === undefined ? undefined : accounts.find((a) => a.id === state.lastAccount && a.api === undefined)
   if (last) return { kind: 'account', account: last, argv: rest, remember: false }
   if (state.interactive && state.launched !== true && accounts.length > 1 && shouldBridge(rest)) return ask()
-  const fallback = accounts.find((a) => a.isDefault) ?? accounts[0]
+  const fallback = accounts.find((a) => a.isDefault) ?? accounts.find((a) => a.api === undefined)
   if (!fallback) return { kind: 'cancelled' }
   return { kind: 'account', account: fallback, argv: rest, remember: false }
 }
 
 export function accountLabel(account: Account): string {
-  const label = account.email ?? (account.isDefault ? '~/.claude' : account.id)
+  const label = account.label ?? account.email ?? (account.isDefault ? '~/.claude' : account.id)
   return account.loggedIn === false ? `${label} (${t('wrapper.accountNotLoggedIn')})` : label
 }
 

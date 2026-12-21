@@ -168,7 +168,7 @@ function MachineButtons({ machine }: { machine: Machine }): React.JSX.Element | 
 function MachineBlock({ machine, first, quota }: { machine: Machine; first: boolean; quota: QuotaWatch }): React.JSX.Element {
   const cramped = useLayout().width < MIN_ROW_WIDTH
   const entries = Object.entries(machine.accounts)
-  const named = entries.filter(([, accounts]) => accounts.length > 0).length > 1
+  const named = entries.filter(([, accounts]) => accounts.some((account) => account.api === undefined)).length > 1
   return (
     <>
       <View testID="machine" {...data({ id: machine.id })} style={[styles.machine, cramped && styles.machineWrap, !first && styles.machineNext]}>
@@ -182,9 +182,11 @@ function MachineBlock({ machine, first, quota }: { machine: Machine; first: bool
         <MachineButtons machine={machine} />
       </View>
       {entries.flatMap(([provider, accounts]) =>
-        accounts.map((account) => (
-          <AccountRow key={`${provider}/${account.id}`} machine={machine} provider={provider} account={account} named={named} quota={quota} />
-        )),
+        accounts
+          .filter((account) => account.api === undefined)
+          .map((account) => (
+            <AccountRow key={`${provider}/${account.id}`} machine={machine} provider={provider} account={account} named={named} quota={quota} />
+          )),
       )}
     </>
   )

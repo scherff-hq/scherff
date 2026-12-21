@@ -112,11 +112,13 @@ export class AccountManager {
     if (!account || this.removing.has(id)) return 'missing'
     this.removing.add(id)
     try {
-      try {
-        await authLogout(account, this.deps.exec, this.bin)
-      } catch (e) {
-        this.error(e)
-        return 'logout_failed'
+      if (account.api === undefined) {
+        try {
+          await authLogout(account, this.deps.exec, this.bin)
+        } catch (e) {
+          this.error(e)
+          return 'logout_failed'
+        }
       }
       rmSync(accountDir(id, this.home), { recursive: true, force: true })
       updateAccounts(this.home, (list) => list.filter((a) => a.id !== id))

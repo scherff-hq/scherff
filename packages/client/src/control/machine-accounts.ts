@@ -10,7 +10,8 @@ export function accountsOf(machine: Machine | undefined, provider: string | unde
 }
 
 export function pickAccount(list: Account[]): string | undefined {
-  const standard = list.find((a) => a.isDefault)
-  const usable = standard?.loggedOut === true ? list.find((a) => a.loggedOut !== true) : undefined
-  return (list.find((a) => a.last === true) ?? usable ?? standard ?? list[0])?.id
+  const own = list.filter((a) => a.api === undefined)
+  const standard = own.find((a) => a.isDefault)
+  const usable = standard?.loggedOut === true ? own.find((a) => a.loggedOut !== true) : undefined
+  return (own.find((a) => a.last === true) ?? usable ?? standard ?? own[0])?.id
 }

@@ -107,4 +107,8 @@ export const AGENT_ERROR_CODES = [
   'toolkit_not_foreign',
   'toolkit_not_changed',
   'toolkit_not_in_list',
+  'connection_key_rejected',
+  'connection_unreachable',
+  'connection_no_models',
+  'connection_name_taken',
 ] as const

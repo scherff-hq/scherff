@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { accountApiSchema } from './connections'
 import { USAGE_ID_MAX, USAGE_LABEL_MAX, USAGE_LIMITS_MAX, USAGE_PLAN_MAX, USAGE_WINDOWS } from './limits'
 
 export const providerCapabilitiesSchema = z.object({
@@ -53,6 +54,7 @@ export const sessionInfoSchema = z.object({
   pid: z.number().int().optional(),
   account: z.string().optional(),
   pane: z.string().optional(),
+  cost: z.object({ usd: z.number().nonnegative().optional(), tokens: z.number().nonnegative() }).optional(),
 })
 
 export type SessionInfo = z.infer<typeof sessionInfoSchema>
@@ -63,6 +65,8 @@ export const accountSchema = z.object({
   dir: z.string().optional(),
   isDefault: z.boolean(),
   loggedIn: z.literal(false).optional(),
+  label: z.string().optional(),
+  api: accountApiSchema.optional(),
 })
 
 export type Account = z.infer<typeof accountSchema>
@@ -73,6 +77,8 @@ export const providerAccountSchema = z.object({
   email: z.string().optional(),
   isDefault: z.boolean(),
   loggedIn: z.boolean().optional(),
+  label: z.string().optional(),
+  api: accountApiSchema.optional(),
 })
 
 export type ProviderAccount = z.infer<typeof providerAccountSchema>

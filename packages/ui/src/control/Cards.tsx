@@ -9,6 +9,7 @@ import { tokens } from '../theme/tokens'
 import { Icon } from '../ui/Icon'
 import { Txt } from '../ui/Txt'
 import { data } from '../ui/data'
+import { modelsAvailable, connectionCount } from './Models'
 import { LOCALES, MIRRORS, MODES } from './Settings'
 import { useAppState } from '../session'
 import type { View as Screen } from './views'
@@ -74,7 +75,10 @@ function Card({ card, open, basis }: { card: CardData; open: CardsProps['open'];
 }
 
 function accountCount(dashboard: DashboardState): number {
-  return dashboard.machines.reduce((sum, machine) => sum + Object.values(machine.accounts).reduce((inner, list) => inner + list.length, 0), 0)
+  return dashboard.machines.reduce(
+    (sum, machine) => sum + Object.values(machine.accounts).reduce((inner, list) => inner + list.filter((account) => account.api === undefined).length, 0),
+    0,
+  )
 }
 
 function devicesCard(props: CardsProps): CardData {
@@ -142,6 +146,17 @@ function toolkitCard(dashboard: DashboardState): CardData | undefined {
   }
 }
 
+function modelsCard(dashboard: DashboardState): CardData | undefined {
+  if (!modelsAvailable(dashboard)) return undefined
+  const count = connectionCount(dashboard)
+  return {
+    view: 'models',
+    icon: 'grid',
+    title: ui('models.title'),
+    summary: count === 0 ? ui('models.summary_none') : ui('models.summary_count', { count }),
+  }
+}
+
 export function Cards(props: CardsProps): React.JSX.Element {
   const { dashboard, hidden, open } = props
   const narrow = compact(useLayout(), NARROW_MAX)
@@ -168,6 +183,8 @@ export function Cards(props: CardsProps): React.JSX.Element {
   if (memory !== undefined) cards.splice(cards.length - 1, 0, memory)
   const toolkit = toolkitCard(dashboard)
   if (toolkit !== undefined) cards.splice(cards.length - 1, 0, toolkit)
+  const models = modelsCard(dashboard)
+  if (models !== undefined) cards.splice(cards.length - 1, 0, models)
   if (hidden > 0) cards.push({ view: 'hidden', icon: 'hide', title: ui('control.hidden_groups'), summary: ui('control.hidden_summary', { count: hidden }) })
   const spacers = (columns - (cards.length % columns)) % columns
   return (

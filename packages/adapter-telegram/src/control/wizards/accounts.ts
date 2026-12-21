@@ -16,7 +16,9 @@ export function accountsOf(machine: Machine, provider: string | undefined, picke
   const accountless = machine.providers.find((entry) => entry.id === provider)?.capabilities.accounts !== true
   const list = provider === undefined || accountless ? [] : (machine.accounts[provider] ?? [])
   const several = list.length > 1
-  const remembered = several ? list.find((account) => account.last === true && account.loggedOut !== true) : list[0]
+  const remembered = several
+    ? list.find((account) => account.last === true && account.loggedOut !== true && account.api === undefined)
+    : list.find((account) => account.api === undefined)
   const chosen = picked === undefined ? remembered : list.find((account) => account.id === picked)
   return { provider, list, chosen, several, mustPick: several && chosen === undefined && picked === undefined }
 }

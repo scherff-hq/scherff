@@ -106,6 +106,21 @@ eachStore('session creates an alarm on another machine and folder', async (env) 
   expect(alarm.createdBy).toEqual({ kind: 'session', conversationId: session })
 })
 
+eachStore('a session cannot pick an API account for a new session alarm but the user can', async (env) => {
+  const { r, service, session } = await setup(env)
+  await r.down('srv')
+  await r.up('srv', {
+    favorites: [{ label: 'api', path: '/srv/api' }],
+    accounts: [
+      { id: 'default', isDefault: true },
+      { id: 'api1', isDefault: false, label: 'Work key', api: { kind: 'anthropic', models: [] } },
+    ],
+  })
+  const target = { kind: 'new' as const, machineId: 'srv', cwd: '/elsewhere', accountId: 'api1' }
+  expect(await service.create({ kind: 'session', conversationId: session }, { when: once, prompt: 'x', target })).toEqual({ ok: false, code: 'action_stale' })
+  expect(ok(await service.create(user, { when: once, prompt: 'x', target })).target).toMatchObject({ accountId: 'api1' })
+})
+
 eachStore('session self target and own machine default', async (env) => {
   const { service, session } = await setup(env)
   const caller: AlarmCaller = { kind: 'session', conversationId: session }

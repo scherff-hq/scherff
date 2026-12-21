@@ -40,7 +40,7 @@ export class UsageBoard {
   }
 
   refresh(force = false): void {
-    this.monitors.get(CLAUDE)?.refresh(this.deps.claudeAccounts(), force)
+    this.monitors.get(CLAUDE)?.refresh(this.subscriptions(), force)
     for (const provider of this.acp()) this.monitorOf(provider).refresh(this.accountsOf(provider).map(asAccount), force)
   }
 
@@ -55,7 +55,7 @@ export class UsageBoard {
   entries(): UsageEntry[] {
     const out: UsageEntry[] = []
     if (this.monitors.has(CLAUDE)) {
-      for (const account of this.deps.claudeAccounts()) out.push(this.entry(undefined, account.id))
+      for (const account of this.subscriptions()) out.push(this.entry(undefined, account.id))
     }
     for (const provider of this.acp()) {
       for (const account of this.accountsOf(provider)) out.push(this.entry(provider.id, account.id))
@@ -65,6 +65,10 @@ export class UsageBoard {
 
   async settled(): Promise<void> {
     await Promise.all([...this.monitors.values()].map((m) => m.settled()))
+  }
+
+  private subscriptions(): Account[] {
+    return this.deps.claudeAccounts().filter((a) => a.api === undefined)
   }
 
   private acp(): ProviderConfig[] {

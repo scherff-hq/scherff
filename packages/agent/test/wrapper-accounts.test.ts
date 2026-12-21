@@ -12,6 +12,29 @@ describe('pickLaunchAccount', () => {
     expect(r).toEqual({ kind: 'account', account: homeAccount, argv: ['-n', 'x'], remember: false })
   })
 
+  test('an API account is never taken from lastAccount, never remembered and never the fallback', async () => {
+    const api = { id: 'a1', isDefault: false, dir: '/s/accounts/a1', label: 'Work key', api: { kind: 'anthropic' as const } }
+    expect(await pickLaunchAccount([], { lastAccount: 'a1', interactive: false }, [def, api], never)).toEqual({
+      kind: 'account',
+      account: def,
+      argv: [],
+      remember: false,
+    })
+    expect(await pickLaunchAccount([], { interactive: true }, [def, api], () => Promise.resolve(api))).toEqual({
+      kind: 'account',
+      account: api,
+      argv: [],
+      remember: false,
+    })
+    expect(await pickLaunchAccount(['--account=a1'], { interactive: true }, [def, api], never)).toMatchObject({
+      kind: 'account',
+      account: api,
+      remember: false,
+    })
+    expect(await pickLaunchAccount([], { interactive: false }, [api, def], never)).toEqual({ kind: 'account', account: def, argv: [], remember: false })
+    expect(await pickLaunchAccount([], { interactive: false }, [api], never)).toEqual({ kind: 'cancelled' })
+  })
+
   test('asks on a tty when lastAccount is missing or stale and remembers the choice', async () => {
     for (const lastAccount of [undefined, 'gone']) {
       const r = await pickLaunchAccount([], { lastAccount, interactive: true }, all, () => Promise.resolve(work))

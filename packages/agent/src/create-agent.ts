@@ -67,6 +67,8 @@ function agentTimers(parts: AgentParts, core: () => AgentCore): AgentTimers {
     menus: () => menus.tick(),
     jobs: jobsTimer(parts),
     usage: parts.usage,
+    models: parts.models,
+    prices: parts.prices,
     pump: () => {
       core().pumpTranscripts()
     },

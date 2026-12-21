@@ -66,21 +66,22 @@ export class Launcher {
     this.home = opts.home ?? scherffHome()
   }
 
-  startNew(cwd: string, name?: string, accountId?: string): Promise<string> {
-    return this.launch(cwd, [], name, undefined, accountId)
+  startNew(cwd: string, name?: string, accountId?: string, model?: string): Promise<string> {
+    return this.launch(cwd, [], name, undefined, accountId, model)
   }
 
   async resume(cwd: string, sessionId: string, accountId?: string, name?: string): Promise<void> {
     await this.launch(cwd, ['--resume', sessionId], name, sessionId, accountId)
   }
 
-  private async launch(cwd: string, args: string[], name?: string, sessionId?: string, accountId?: string): Promise<string> {
+  private async launch(cwd: string, args: string[], name?: string, sessionId?: string, accountId?: string, model?: string): Promise<string> {
     const tag = this.newId()
     const session = sessionName(this.prefix, tag)
     const since = this.now()
     const cmd = [this.wrapperPath, ...args]
     const clean = cleanName(name)
     if (clean) cmd.push('-n', clean)
+    if (model) cmd.push('--model', model)
     const env = this.path ? ['-e', `PATH=${this.path}`] : []
     if (accountId) env.push('-e', `SCHERFF_ACCOUNT=${accountId}`)
     const hint: LaunchHint = {}

@@ -74,7 +74,7 @@ export class AccountSwitch {
       const stopped = await this.stop(t, live, account, force)
       if (stopped !== undefined) return stopped
     }
-    await rememberAccount(this.deps, t.machine.id, account.id, t.provider)
+    await rememberAccount(this.deps, t.machine.id, account, t.provider)
     this.launch.run(
       t.machine,
       `res:${sessionId}`,

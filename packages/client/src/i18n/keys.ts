@@ -1,4 +1,5 @@
 import { MEMORY_KEYS } from './memory-texts'
+import { MODELS_KEYS } from './models-texts'
 import { JOB_KEYS } from './jobs-texts'
 import { TICK_KEYS } from './tick-texts'
 import { FILE_KEYS } from './files-texts'
@@ -389,6 +390,7 @@ export const WEB_KEYS = [
   'desktop.update_restart_failed',
   ...MEMORY_KEYS,
   ...TOOLKIT_KEYS,
+  ...MODELS_KEYS,
   ...JOB_KEYS,
   ...TICK_KEYS,
   ...FILE_KEYS,

@@ -317,6 +317,7 @@ export class AlarmService {
     const cwd = this.folder(machineId, request.cwd)
     if (cwd === undefined) return refuse('alarm_unknown_folder')
     const provider = request.provider ?? DEFAULT_PROVIDER
+    if (this.paidByAgent(caller, machineId, provider, request.accountId)) return refuse('action_stale')
     const accountId = request.accountId ?? (this.deps.links.isOnline(machineId) ? await this.deps.accountFor(machineId, provider) : undefined)
     return {
       kind: 'session',
@@ -326,6 +327,10 @@ export class AlarmService {
       ...(accountId === undefined ? {} : { accountId }),
       ...(request.name === undefined ? {} : { sessionName: request.name }),
     }
+  }
+
+  private paidByAgent(caller: AlarmCaller, machineId: string, provider: string, accountId: string | undefined): boolean {
+    return caller.kind !== 'user' && this.deps.links.accounts(machineId, provider).some((a) => a.id === accountId && a.api !== undefined)
   }
 
   private async callerMachine(caller: AlarmCaller): Promise<string | undefined> {

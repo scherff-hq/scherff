@@ -14,6 +14,7 @@ Tek bir sahip vardır. Başka kullanıcı, rol ya da paylaşım yoktur. Panele g
 - Claude oturumlarının canlı terminalini ve diğer ajanların etkinlik görünümünü görür.
 - Her agent'a, o agent'ın açtığı bağlantı üzerinden komut gönderebilir: oturum başlatma, sürdürme ve durdurma, terminale yazma, izin isteklerini yanıtlama, agent'ın gelen kutusu klasörüne dosya koyma, bir oturumun sunduğu dosyaları alma ve `reposDir` altına depo klonlama. Yol vererek rastgele dosya okuyamaz, ama denetlediği bir oturum okuyabilir. Dolayısıyla ele geçirilmiş bir hub, bağlı her makinenin, agent'ı çalıştıran kullanıcının yetkileriyle ele geçirilmesi demektir.
 - Model API anahtarı ve sağlayıcı kimlik bilgisi saklamaz; girişler her makinede kalır. Araç takımı bunun istisnasıdır: üçüncü taraf MCP sunucuları için girdiğiniz başlık ve ortam değişkeni değerleri, makinelerde durmasın diye hub'da `toolkit/secrets.json` dosyasında (kip 600, bir daha gösterilmez, günlüğe yazılmaz) saklanır ([toolkit.md](toolkit.md)). Tek istisna, Claude dışındaki sağlayıcılar için Santral ekranındaki isteğe bağlı girişlerdir: tek kullanımlık kodu sohbete yapıştırırsınız, agent onu yazar ve mesaj silinir; kod günlüğe yazılmaz ve saklanmaz.
+- Modeller ekranından eklediğiniz API anahtarı, seçtiğiniz makinelere giderken hub'dan geçer. Hub onu saklamaz ve günlüğe yazmaz. Makinede o bağlantının kendi klasöründe, `~/.scherff/accounts/<id>/.claude.json` dosyasında durur (kip 600, klasör 700); Claude Code bu dosyanın yedeklerini aynı klasörde tutabilir. Bağlantıyı kaldırmak klasörü siler. Anahtara artık ihtiyacınız yoksa onu sağlayıcıda da iptal edin.
 - Cihazlarınız ile hub arasında uçtan uca şifreleme yoktur. Trafik yolda TLS ile şifrelenir ve hub onu okuyabilir.
 
 ## Bağlantılar ve TLS
@@ -55,6 +56,7 @@ Hub, kendi derlediğiniz ya da kurduğunuz uygulamalara güncelleme sunabilir. B
 - **Telegram** (açarsanız): bot gönderdiklerini görür ve mesajlar Telegram sunucularında şifresiz durur. Yalnızca ayarlı kullanıcı ve grup kabul edilir. Bkz. [telegram.md](telegram.md).
 - **Firebase push** (kurarsanız): bildirim başlıkları ve önizlemeleri Google'ın push hizmetinden geçer. Bunları `pushTitleMaxChars` ve `pushPreviewMaxChars` ile kısaltın. Servis hesabı dosyası olmadan hiç push gönderilmez.
 - **Yapay zekâ sağlayıcıları:** agent'lar sizin kurduğunuz CLI'ları çalıştırır; onların sağlayıcılarına ne gönderdiği o araçlara bağlıdır.
+- **Fiyat listesi:** bir makinede API bağlantısı varken agent'ı günde bir kez `models.dev` adresinden herkese açık model fiyatlarını indirir. Kapatmak için `agent.json` içinde `prices.url` değerini `null` yapın.
 
 ## İzin istekleri
 

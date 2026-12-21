@@ -70,7 +70,7 @@ export class PluginHost {
   private context(name: string): PluginContext {
     return {
       send: (kind, payload) => this.active && this.sendFrom(name, kind, payload),
-      accounts: () => this.options.accounts(),
+      accounts: () => this.options.accounts().map(({ api, ...rest }) => (api === undefined ? rest : { ...rest, api: { kind: api.kind, models: [] } })),
       home: this.options.home,
       clock: this.options.clock,
       onError: this.options.failure(`plugin:${name}`),

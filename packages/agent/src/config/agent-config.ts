@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import { isAbsolute, join } from 'node:path'
-import { COMMAND_TIMEOUTS_MS, MACHINE_ID, machineFavoriteSchema, type MachineFavorite } from '@scherff/protocol'
+import { COMMAND_TIMEOUTS_MS, CONNECTION_KINDS, MACHINE_ID, machineFavoriteSchema, type MachineFavorite } from '@scherff/protocol'
 import { z } from 'zod'
 import { errorText } from '../util/exec'
 import { writeFileAtomic } from '../util/fs'
@@ -146,6 +146,17 @@ export const jobsConfigSchema = z.object({
   maxRunning: z.number().int().positive().default(50),
 })
 
+export const DEFAULT_PRICES_URL = 'https://models.dev/api.json'
+
+export const pricesConfigSchema = z.object({
+  url: z
+    .string()
+    .refine((value) => value.startsWith('https://'), 'must be https://')
+    .nullable()
+    .default(DEFAULT_PRICES_URL),
+  refreshHours: z.number().positive().default(24),
+})
+
 export const pluginEntrySchema = z.object({
   module: z.string().min(1),
   options: z.record(z.string(), z.unknown()).optional(),
@@ -155,7 +166,13 @@ export type PluginEntry = z.infer<typeof pluginEntrySchema>
 
 export const RESERVED_PROVIDER_IDS: readonly string[] = ['claude']
 
-export const accountEntrySchema = z.object({ id: z.string().min(1), email: z.string().optional(), provider: z.string().regex(PROVIDER_ID).optional() })
+export const accountEntrySchema = z.object({
+  id: z.string().min(1),
+  email: z.string().optional(),
+  provider: z.string().regex(PROVIDER_ID).optional(),
+  label: z.string().optional(),
+  api: z.object({ kind: z.enum(CONNECTION_KINDS) }).optional(),
+})
 
 export type ProviderConfig = z.infer<typeof providerConfigSchema>
 export type ProviderUsage = z.infer<typeof providerUsageSchema>
@@ -196,6 +213,7 @@ export const agentConfigSchema = z.object({
       }
     }),
   jobs: jobsConfigSchema.prefault({}),
+  prices: pricesConfigSchema.prefault({}),
   acp: acpConfigSchema.default({ flushMs: 1500, killMs: 5000, drainMs: 250, maxLineLength: 8_388_608, openDeadlineMs: 45_000, keepDays: 60 }),
 })
 

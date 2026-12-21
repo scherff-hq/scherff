@@ -1,6 +1,7 @@
 import type { MachineFavorite, ProviderAccount } from '@scherff/protocol'
 import type { ActionButton, Author, Block, Message } from '@scherff/sdk'
 import type { Records } from '../bus/records'
+import { accountLabel } from '../control/common'
 import type { HubSession, SessionDirectory } from '../sessions/directory'
 import type { Store } from '../store/store'
 import type { Machine } from '../wire/machine-registry'
@@ -53,7 +54,7 @@ export function sessionAccount(deps: Pick<FlowDeps, 'accounts' | 'directory'>, s
   const id = s.account ?? stored ?? list.find((a) => a.isDefault)?.id
   if (id === undefined) return undefined
   const account = list.find((a) => a.id === id)
-  return { id, label: account?.email ?? id, switchable: list.length > 1 }
+  return { id, label: account === undefined ? id : accountLabel(account), switchable: list.length > 1 }
 }
 
 export interface ContinueTarget {
@@ -77,7 +78,7 @@ export function continueTargets(deps: Pick<FlowDeps, 'accounts' | 'directory'>, 
     for (const account of list) {
       if (account.loggedIn === false) continue
       if (info.id === s.provider && account.id === current) continue
-      targets.push({ provider: info.id, accountId: account.id, label: `${info.label} · ${account.email ?? account.id}` })
+      targets.push({ provider: info.id, accountId: account.id, label: `${info.label} · ${accountLabel(account)}` })
     }
   }
   return targets

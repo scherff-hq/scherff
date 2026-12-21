@@ -2,7 +2,7 @@ import { afterEach, expect, test } from 'bun:test'
 import { cleanup } from '@testing-library/react'
 import { t } from '@scherff/sdk/browser'
 import { en, pickAccount, setUiLocale } from '@scherff/client'
-import { chip, chipOn, chipTexts, controlRig, flush, focus, key, opened, type } from './support'
+import { chip, chipOn, chipTexts, controlRig, dashboard, flush, focus, key, machines, opened, type } from './support'
 import type { ControlRig } from './support'
 
 afterEach(() => {
@@ -194,4 +194,58 @@ test('the preselected account is the remembered one, else the default, else the 
   expect(pickAccount([out, work])).toBe('a2')
   expect(pickAccount([out, { ...work, loggedOut: true as const }])).toBe('a1')
   expect(pickAccount([out, { ...work, last: true as const }])).toBe('a2')
+})
+
+const API_MODELS = [
+  { id: 'model-a', label: 'Model A' },
+  { id: 'model-b', label: 'Model B' },
+]
+
+function withApi(models = API_MODELS, error?: string) {
+  const [first, ...rest] = machines()
+  if (first === undefined) throw new Error('no machine')
+  const api = { id: 'c1', label: 'work-key', isDefault: false, removable: true, api: { kind: 'anthropic', models, ...(error === undefined ? {} : { error }) } }
+  return dashboard({ machines: [{ ...first, connections: true, accounts: { claude: [...(first.accounts.claude ?? []), api] } }, ...rest] as never })
+}
+
+test('an API account is never preselected', async () => {
+  const rig = await opened({ dashboard: withApi() })
+  expect(chipTexts(rig, 'ns-acct')).toContain('work-key')
+  expect(chipOn(rig, 'ns-acct')).toBe('a2')
+  expect(rig.all('ns-model').length).toBe(0)
+  expect(rig.all('ns-paid').length).toBe(0)
+})
+
+test('choosing an API account shows its models and the paid note, and start sends the chosen model', async () => {
+  const rig = await opened({ dashboard: withApi() })
+  chip(rig, 'ns-acct', 'c1')
+  expect(chipTexts(rig, 'ns-model')).toEqual(['Model A', 'Model B'])
+  expect(chipOn(rig, 'ns-model')).toBe('model-a')
+  expect(rig.text('ns-paid')).toBe(en['models.paid'])
+  expect(rig.one('ns-paid').compareDocumentPosition(rig.one('ns-model')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  chip(rig, 'ns-model', 'model-b')
+  rig.press('ns-start')
+  await flush()
+  expect(rig.intents()).toEqual([{ type: 'session.start', machineId: 'm1', cwd: '/work/api', provider: 'claude', accountId: 'c1', model: 'model-b' }])
+})
+
+test('choosing a subscription account hides the model and the note and sends no model', async () => {
+  const rig = await opened({ dashboard: withApi() })
+  chip(rig, 'ns-acct', 'c1')
+  chip(rig, 'ns-acct', 'a1')
+  expect(rig.all('ns-model').length).toBe(0)
+  expect(rig.all('ns-paid').length).toBe(0)
+  rig.press('ns-start')
+  await flush()
+  expect('model' in (rig.intents()[0] as object)).toBe(false)
+})
+
+test('an API account without models disables start and says why', async () => {
+  const rig = await opened({ dashboard: withApi([], 'connection_unreachable') })
+  chip(rig, 'ns-acct', 'c1')
+  expect(rig.one('ns-start').getAttribute('aria-disabled')).toBe('true')
+  expect(rig.text('ns-no-models')).toContain(en['models.no_models'])
+  rig.press('ns-start')
+  await flush()
+  expect(rig.intents()).toEqual([])
 })

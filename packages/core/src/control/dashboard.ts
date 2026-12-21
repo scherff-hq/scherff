@@ -45,6 +45,11 @@ const TRIGGERS: LinkedMessageType[] = ['hello', 'accounts', 'usage', 'favorites'
 
 const MAX_TIMER_MS = 2 ** 31 - 1
 
+function gaugesOf(s: HubSession, withContext: boolean): Pick<Sessions[number], 'context' | 'cost'> {
+  const context = withContext && s.contextUsed !== undefined && s.contextLimit !== undefined ? { used: s.contextUsed, limit: s.contextLimit } : undefined
+  return { ...(context === undefined ? {} : { context }), ...(s.cost === undefined ? {} : { cost: s.cost }) }
+}
+
 function fingerprint(state: DashboardState): string {
   const sessions = state.sessions.map((s) => ({ ...s, actions: s.actions.map((b) => ({ action: b.action, label: b.label })) }))
   return JSON.stringify({ ...state, sessions })
@@ -61,6 +66,7 @@ function accountEntry(
     id: account.id,
     label: accountLabel(account),
     isDefault: account.isDefault,
+    ...(account.api === undefined ? {} : { api: account.api }),
     ...(usage === undefined ? {} : { usage }),
     ...(usage === undefined && usageMissing ? { usageMissing: true as const } : {}),
     removable: removable && !account.isDefault,
@@ -264,6 +270,7 @@ export class Dashboard {
         installing: this.installs.installing(machine.id),
         ...(memory === undefined ? {} : { memory }),
         ...(toolkit === undefined ? {} : { toolkit }),
+        ...(links.supportsConnections(machine.id) ? { connections: true as const } : {}),
       })
     }
     return entries
@@ -329,8 +336,6 @@ export class Dashboard {
     if (capabilities.rollover && continueTargets({ accounts: (m, p) => links.accounts(m, p), directory }, s).length > 0) {
       actions.push({ action: { type: 'session.continueWith', conversationId }, label: { code: 'button_continue_with' } })
     }
-    const context =
-      capabilities.context && s.contextUsed !== undefined && s.contextLimit !== undefined ? { used: s.contextUsed, limit: s.contextLimit } : undefined
     return {
       conversationId,
       title: title ?? directory.lead(s).title,
@@ -340,7 +345,7 @@ export class Dashboard {
       provider: s.provider,
       capabilities,
       ...(account?.switchable === true ? { account: account.label } : {}),
-      ...(context === undefined ? {} : { context }),
+      ...gaugesOf(s, capabilities.context),
       ...(autoAccept === undefined ? {} : { autoAccept }),
       actions,
     }

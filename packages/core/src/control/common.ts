@@ -64,7 +64,7 @@ export function maskedReason(e: unknown): string {
 }
 
 export function accountLabel(account: ProviderAccount): string {
-  return account.email ?? account.id
+  return account.label ?? account.email ?? account.id
 }
 
 export function isRefusal(value: Machine | Refusal): value is Refusal {
@@ -95,8 +95,9 @@ export async function settleLoginOffers(deps: ControlDeps, machineId: string, pr
 const lastKey = (machineId: string, provider: string): string =>
   provider === DEFAULT_PROVIDER ? `lastAccount.${machineId}` : `lastAccount.${machineId}.${provider}`
 
-export function rememberAccount(deps: ControlDeps, machineId: string, accountId: string, provider: string): Promise<void> {
-  return deps.store.settings.set(lastKey(machineId, provider), accountId)
+export async function rememberAccount(deps: ControlDeps, machineId: string, account: ProviderAccount, provider: string): Promise<void> {
+  if (account.api !== undefined) return
+  await deps.store.settings.set(lastKey(machineId, provider), account.id)
 }
 
 export async function forgetAccount(deps: ControlDeps, machineId: string, accountId: string, provider: string): Promise<void> {
@@ -114,10 +115,10 @@ export async function chosenAccount(
   list: ProviderAccount[],
   provider: string,
 ): Promise<ProviderAccount | undefined> {
-  if (list.length <= 1) return list[0]
+  if (list.length <= 1) return list[0]?.api === undefined ? list[0] : undefined
   const last = await lastAccount(deps, machineId, provider)
-  const remembered = list.find((a) => a.id === last && a.loggedIn !== false)
+  const remembered = list.find((a) => a.id === last && a.loggedIn !== false && a.api === undefined)
   if (remembered !== undefined) return remembered
   const standard = list.find((a) => a.isDefault)
-  return standard?.loggedIn === false ? list.find((a) => a.loggedIn !== false) : undefined
+  return standard?.loggedIn === false ? list.find((a) => a.loggedIn !== false && a.api === undefined) : undefined
 }

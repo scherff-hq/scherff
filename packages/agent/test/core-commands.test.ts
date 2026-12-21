@@ -81,6 +81,12 @@ describe('commands', () => {
     expect(s.fakes.called('isHosted')).toEqual([])
   })
 
+  test('launch passes the model to the launcher', async () => {
+    const s = setup()
+    await command(s, 'launch', { provider: 'claude', cwd: '/x/demo', accountId: 'h2', model: 'm1' })
+    expect(s.fakes.calls).toEqual([['startNew', '/x/demo', undefined, 'h2', 'm1']])
+  })
+
   test('launch and resume pass the account to the ACP backend', async () => {
     const calls: unknown[][] = []
     const s = setup({ acp: recordingAcp(calls) })

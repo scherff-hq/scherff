@@ -54,6 +54,7 @@ interface Up {
   handlers?: CommandHandlers
   memory?: true
   toolkit?: true
+  connections?: true
 }
 
 export interface ControlRig extends InteractRig {
@@ -149,6 +150,7 @@ export async function controlRig(env: StoreEnv, options: ControlRigOptions = {})
           ...(over.installable === undefined ? {} : { installable: over.installable }),
           ...(over.memory === undefined ? {} : { memory: over.memory }),
           ...(over.toolkit === undefined ? {} : { toolkit: over.toolkit }),
+          ...(over.connections === undefined ? {} : { connections: over.connections }),
         },
         { ...defaults, ...controlDefaults, ...interactDefaults, ...over.handlers },
       )

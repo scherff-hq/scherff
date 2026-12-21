@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 import { data as shown, labelText, notice, perform, select, statusLabel, ui } from '@scherff/client'
 import type { DashboardState } from '@scherff/client/schemas'
-import { formatContext } from '@scherff/sdk/browser'
+import { formatContext, formatCost } from '@scherff/sdk/browser'
 import type { Action } from '@scherff/sdk/browser'
 import { fade, hoveredOf } from '../list/touch'
 import { useAppState, useSession } from '../session'
@@ -139,6 +139,11 @@ function SessionRow({
         {context === undefined ? null : (
           <Txt testID="session-context" style={styles.sub}>
             {shown(context)}
+          </Txt>
+        )}
+        {entry.cost === undefined ? null : (
+          <Txt testID="session-cost" style={styles.sub}>
+            {shown(formatCost({ tokens: entry.cost.tokens, ...(entry.cost.usd === undefined ? {} : { usd: entry.cost.usd }) }, locale))}
           </Txt>
         )}
         <Buttons entry={entry} confirming={confirming} setConfirming={setConfirming} />

@@ -40,6 +40,7 @@ import type { RolloverConfig } from './rollover-text'
 import { SubagentRollover } from './subagent-rollover'
 import { AlarmRequests } from './alarms'
 import { SyncService } from './sync'
+import { reportCost } from './cost-report'
 import { TranscriptStreams } from './transcripts'
 import { TrustRequests } from './trust'
 import type { FileResult, HandoffResult } from '../local/results'
@@ -95,7 +96,9 @@ export class AgentCore {
       })
     const guard = new CwdGuard(ctx, this.remotes)
     this.hooks = new HookRelay(ctx)
-    this.transcripts = new TranscriptStreams(ctx)
+    this.transcripts = new TranscriptStreams(ctx, (sessionId) => {
+      reportCost(ctx, sessionId, (s) => this.withRemote(s))
+    })
     this.sync = new SyncService(ctx, guard)
     this.alarms = new AlarmRequests(ctx, deps.alarmReplyTimeoutMs)
     this.trusts = new TrustRequests(ctx)
@@ -166,6 +169,7 @@ export class AgentCore {
       permissions: this.hooks.open(),
       ...(this.deps.onMemorySettings ? { memory: true as const } : {}),
       ...(this.deps.toolkit ? { toolkit: true as const } : {}),
+      ...(this.deps.connections ? { connections: true as const } : {}),
     }
   }
 

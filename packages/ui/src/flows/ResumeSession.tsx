@@ -210,7 +210,7 @@ export function ResumeSession({ onClose }: { onClose: () => void }): React.JSX.E
         />
       ) : null}
       <ProviderChoice prefix="rs" target={target} />
-      <AccountChoice prefix="rs" target={target} keepSingle={false} />
+      <AccountChoice prefix="rs" target={target} keepSingle={false} paidNote />
       <Field
         testID="rs-search"
         inputMode="search"

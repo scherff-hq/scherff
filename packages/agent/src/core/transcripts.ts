@@ -22,7 +22,10 @@ export function isMainTranscript(sessionId: string, path: string): boolean {
 export class TranscriptStreams {
   private entries = new Map<string, TranscriptEntry>()
 
-  constructor(private readonly ctx: CoreContext) {}
+  constructor(
+    private readonly ctx: CoreContext,
+    private readonly grown: (sessionId: string) => void = () => undefined,
+  ) {}
 
   pathOf(sessionId: string): string | undefined {
     return this.entries.get(sessionId)?.path
@@ -66,6 +69,7 @@ export class TranscriptStreams {
       }
       if (!this.lines(sessionId, r.offset, r.lines, r.reset)) return false
       entry.next = r.next
+      this.grown(sessionId)
     }
     return false
   }

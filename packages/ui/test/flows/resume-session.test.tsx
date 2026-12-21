@@ -3,7 +3,7 @@ import { act } from 'react'
 import { cleanup } from '@testing-library/react'
 import { applyEvent, en, setUiLocale } from '@scherff/client'
 import { conversation } from '../support'
-import { chip, controlRig, dashboard, flush, key, type } from './support'
+import { chip, controlRig, dashboard, flush, key, machines, type } from './support'
 import { session } from '../control/support'
 import { must } from '../list/support'
 import type { ControlRig } from './support'
@@ -125,4 +125,17 @@ test('changing the machine loads that machine and its account', async () => {
   key(rig, 'rs-search', 'Enter')
   await flush()
   expect(rig.intents()).toEqual([{ type: 'session.resumePast', machineId: 'm2', cwd: '/srv/lab', sessionId: 's-9', provider: 'claude', accountId: 'b1' }])
+})
+
+test('the paid note shows when an API account is selected', async () => {
+  const [first, ...rest] = machines()
+  if (first === undefined) throw new Error('no machine')
+  const api = { id: 'c1', label: 'work-key', isDefault: false, removable: true, api: { kind: 'anthropic', models: [{ id: 'model-a', label: 'A' }] } }
+  const data = dashboard({ machines: [{ ...first, accounts: { claude: [...(first.accounts.claude ?? []), api] } }, ...rest] as never })
+  const rig = await controlRig({ dashboard: data })
+  rig.press('ctl-resume')
+  await flush()
+  expect(rig.all('rs-paid').length).toBe(0)
+  chip(rig, 'rs-acct', 'c1')
+  expect(rig.text('rs-paid')).toBe(en['models.paid'])
 })

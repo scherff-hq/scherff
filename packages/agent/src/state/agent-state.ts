@@ -20,6 +20,7 @@ export interface AgentStateData {
   cwds: Record<string, string>
   activity: Record<string, number>
   sessionAccounts: Record<string, string>
+  accountSince: Record<string, number>
   lastAccounts: Record<string, string>
   acp: Record<string, AcpEntry>
 }
@@ -53,6 +54,7 @@ export class AgentState {
       cwds: entries(raw.cwds, isString),
       activity: entries(raw.activity, isFiniteNumber),
       sessionAccounts: entries(raw.sessionAccounts, isString),
+      accountSince: entries(raw.accountSince, isFiniteNumber),
       lastAccounts: entries(raw.lastAccounts, isString),
       acp: entries(raw.acp, isAcpEntry),
     }
@@ -89,8 +91,13 @@ export class AgentState {
     return this.load().sessionAccounts[sessionId]
   }
 
-  setAccountForSession(sessionId: string, accountId: string): void {
+  accountSince(sessionId: string): number | undefined {
+    return this.load().accountSince[sessionId]
+  }
+
+  setAccountForSession(sessionId: string, accountId: string, now: number): void {
     this.update((data) => {
+      if (data.sessionAccounts[sessionId] !== accountId) data.accountSince[sessionId] = now
       data.sessionAccounts[sessionId] = accountId
     })
   }
@@ -108,7 +115,11 @@ export class AgentState {
   forgetAccount(accountId: string): void {
     this.update((data) => {
       for (const map of [data.sessionAccounts, data.lastAccounts]) {
-        for (const [key, value] of Object.entries(map)) if (value === accountId) Reflect.deleteProperty(map, key)
+        for (const [key, value] of Object.entries(map)) {
+          if (value !== accountId) continue
+          Reflect.deleteProperty(map, key)
+          if (map === data.sessionAccounts) Reflect.deleteProperty(data.accountSince, key)
+        }
       }
     })
   }

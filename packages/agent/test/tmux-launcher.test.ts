@@ -31,6 +31,15 @@ describe('launcher', () => {
     ])
   })
 
+  test('adds the model after the name and leaves the command alone without one', async () => {
+    const { launcher, calls } = setup([READY_NEEDLE])
+    await launcher.startNew('/x/demo', 'feat', undefined, 'm1')
+    expect(calls[0]?.slice(-5)).toEqual(['/w/claude-scherff', '-n', 'feat', '--model', 'm1'])
+    const plain = setup([READY_NEEDLE])
+    await plain.launcher.startNew('/x/demo', 'feat')
+    expect(plain.calls[0]?.slice(-3)).toEqual(['/w/claude-scherff', '-n', 'feat'])
+  })
+
   test('passes the login shell PATH to tmux when configured', async () => {
     const { launcher, calls } = setup([READY_NEEDLE], undefined, '/opt/homebrew/bin:/usr/bin:/bin')
     await launcher.startNew('/x/demo')

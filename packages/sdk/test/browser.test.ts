@@ -20,6 +20,7 @@ test('the browser entry exposes only catalogs, formatters, the provider label an
       'SEND_FILES_MAX',
       'en',
       'formatContext',
+      'formatCost',
       'formatDuration',
       'formatReset',
       'formatUsage',

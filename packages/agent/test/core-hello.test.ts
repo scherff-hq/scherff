@@ -33,6 +33,12 @@ describe('hello', () => {
     ])
   })
 
+  test('hello says connections only when the agent can add them', () => {
+    expect(setup().core.hello().connections).toBeUndefined()
+    const connections = { add: () => Promise.resolve({ accountId: 'c1' }), apiOf: () => undefined }
+    expect(setup({ connections }).core.hello().connections).toBe(true)
+  })
+
   test('every reconnect announces the current state and resends the last usage', async () => {
     const { core, received, pair, fakes } = setup()
     core.announce()

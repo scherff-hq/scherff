@@ -23,6 +23,10 @@ import { Launcher } from '../tmux/launcher'
 import { ProviderLogins } from '../acp/login'
 import type { AcpSessions } from '../acp/sessions'
 import { ProviderInstaller } from '../providers/install'
+import { PriceList } from '../cost/price-list'
+import { TranscriptCost } from '../cost/transcript-cost'
+import { ConnectionService } from '../connections/connection-service'
+import { ModelMonitor } from '../connections/model-monitor'
 import { ProviderRegistry } from '../providers/registry'
 import { realClock, type Clock } from '../util/clock'
 import { logError, runCommand, type Exec } from '../util/exec'
@@ -49,6 +53,9 @@ export interface AgentParts {
   providers: ProviderRegistry
   installer: ProviderInstaller
   accounts: AccountManager
+  connections: ConnectionService
+  models: ModelMonitor
+  prices: PriceList
   providerAccounts: ProviderAccounts
   tails: TranscriptTails
   awake: KeepAwake | undefined
@@ -57,7 +64,15 @@ export interface AgentParts {
   failure(scope: string): (e: unknown) => void
 }
 
-function buildSessions(options: CreateAgentOptions, state: AgentState, projectsDir: string, clock: Clock, exec: Exec, home: string) {
+function buildSessions(
+  options: CreateAgentOptions,
+  state: AgentState,
+  projectsDir: string,
+  clock: Clock,
+  exec: Exec,
+  home: string,
+  costs: ReturnType<typeof buildCost>,
+) {
   const { config } = options
   const launcher: Launcher = new Launcher(exec, options.runtime?.wrapperPath, {
     registered: (tag) => table.get(tag)?.connected === true,
@@ -70,9 +85,10 @@ function buildSessions(options: CreateAgentOptions, state: AgentState, projectsD
     projectsDir,
     hint: (tag) => launcher.expected.get(tag),
     clock,
+    cost: costs.cost,
     ...(config.contextLimit === undefined ? {} : { contextLimit: config.contextLimit }),
   })
-  return { launcher, table }
+  return { launcher, table, prices: costs.prices }
 }
 
 type UsageParts = Pick<AgentParts, 'clock' | 'accounts' | 'providerAccounts' | 'lifecycle' | 'failure'>
@@ -94,6 +110,58 @@ function buildUsage(options: CreateAgentOptions, parts: UsageParts, providers: r
       if (!parts.lifecycle.stopped) core().onUsage(entries)
     },
     onError: parts.failure('usage'),
+  })
+}
+
+function buildCost(options: CreateAgentOptions, home: string, clock: Clock, failure: AgentParts['failure'], accounts: () => AccountManager) {
+  const prices = new PriceList({
+    home,
+    config: options.config.prices,
+    fetch,
+    clock,
+    hasApi: () =>
+      accounts()
+        .list()
+        .some((a) => a.api !== undefined),
+    onError: failure('prices'),
+  })
+  const cost = {
+    transcripts: new TranscriptCost(prices),
+    apiKind: (id: string) =>
+      accounts()
+        .list()
+        .find((a) => a.id === id)?.api?.kind,
+  }
+  return { prices, cost }
+}
+
+function buildModels(
+  accounts: AccountManager,
+  clock: Clock,
+  lifecycle: AgentParts['lifecycle'],
+  failure: AgentParts['failure'],
+  core: () => AgentCore,
+): ModelMonitor {
+  return new ModelMonitor({
+    accounts: () => accounts.list(),
+    fetch,
+    clock,
+    onChange: () => {
+      if (!lifecycle.stopped) core().onAccountsChanged()
+    },
+    onError: failure('connections'),
+  })
+}
+
+function buildConnections(scherffHome: string, home: string, models: ModelMonitor, prices: PriceList, failure: AgentParts['failure']): ConnectionService {
+  return new ConnectionService({
+    scherffHome,
+    home,
+    fetch,
+    models,
+    onAdded: () => {
+      prices.refresh().catch(failure('prices'))
+    },
   })
 }
 
@@ -196,6 +264,19 @@ function buildJobs(
   })
 }
 
+function failureLogger(home: string): AgentParts['failure'] {
+  return (scope) => (e) => {
+    logError(home, scope, e)
+  }
+}
+
+function buildAwake(options: CreateAgentOptions): KeepAwake | undefined {
+  const { config, runtime } = options
+  if (config.keepAwake !== true) return undefined
+  if ((runtime?.platform ?? process.platform) !== 'darwin') throw new Error('keepAwake works only on macOS')
+  return new KeepAwake(runtime?.awake)
+}
+
 export function buildParts(createOptions: CreateAgentOptions, core: () => AgentCore): AgentParts {
   const { config } = createOptions
   const runtime = createOptions.runtime ?? {}
@@ -203,13 +284,11 @@ export function buildParts(createOptions: CreateAgentOptions, core: () => AgentC
   const userHome = runtime.userHome ?? homedir()
   const clock = runtime.clock ?? realClock
   const exec = runtime.exec ?? runCommand
-  if (config.keepAwake === true && (runtime.platform ?? process.platform) !== 'darwin') throw new Error('keepAwake works only on macOS')
-  const failure = (scope: string) => (e: unknown) => {
-    logError(home, scope, e)
-  }
+  const failure = failureLogger(home)
   const state = new AgentState(join(home, 'state.json'))
   const projectsDir = runtime.projectsDir ?? join(userHome, '.claude', 'projects')
-  const { launcher, table } = buildSessions(createOptions, state, projectsDir, clock, exec, home)
+  const costs = buildCost(createOptions, home, clock, failure, () => accounts)
+  const { launcher, table, prices } = buildSessions(createOptions, state, projectsDir, clock, exec, home, costs)
   const accounts = new AccountManager({
     exec,
     state,
@@ -228,7 +307,8 @@ export function buildParts(createOptions: CreateAgentOptions, core: () => AgentC
   const providerAccounts = buildProviderAccounts(createOptions, providers, home, userHome, exec, state, lifecycle, failure, core)
   const base = { clock, accounts, providerAccounts, lifecycle, failure }
   const usage = buildUsage(createOptions, base, providers, runtime.acpUsageExec ?? runCommand, core)
-  const awake = config.keepAwake === true ? new KeepAwake(runtime.awake) : undefined
+  const models = buildModels(accounts, clock, lifecycle, failure, core)
+  const awake = buildAwake(createOptions)
   return {
     ...base,
     options: createOptions,
@@ -251,5 +331,8 @@ export function buildParts(createOptions: CreateAgentOptions, core: () => AgentC
     }),
     awake,
     usage,
+    models,
+    prices,
+    connections: buildConnections(home, userHome, models, prices, failure),
   }
 }

@@ -44,6 +44,15 @@ In Docker, `docker compose logs hub` shows only the hub's console output; the co
 - A session sits at the folder trust prompt: add its folder to `trustedDirs`.
 - Add repo is refused: set `reposDir` in `agent.json` to an absolute folder.
 
+## API connections
+
+- "The provider rejected this key": the key is mistyped, revoked, or belongs to another provider. Create a new one, remove the connection and add it again.
+- "The provider could not be reached": the machine itself could not reach the provider within 15 seconds. Check its internet access or proxy.
+- "This key works but the provider listed no models": the key's workspace has no model access; check its limits at the provider.
+- "A connection with this name already exists": names are unique per machine, also against account emails.
+- A session is never started on an API connection unless you pick it; the next new session goes back to your subscription account.
+- The dollar figure of a session is an estimate from its transcript and public prices. It covers the time since the session moved to that connection and leaves out requests Claude Code does not write to the transcript, so the provider's bill can be somewhat higher. Tokens without dollars mean the price list has no entry for that model or was not downloaded yet.
+
 ## The panel
 
 - **Login says the link is invalid or expired:** login links work once and for 10 minutes. Create a new one with `bun packages/adapter-web/bin/scherff-web.ts login-link` in the hub's folder. In Docker: `docker compose exec hub bun packages/adapter-web/bin/scherff-web.ts login-link`.

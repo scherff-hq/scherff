@@ -38,6 +38,14 @@ afterEach(() => {
 })
 
 describe('loadAgentConfig', () => {
+  test('the price list can be turned off with a null url', () => {
+    const dir = tempDir()
+    write(dir, { ...base, prices: { url: null } })
+    expect(loadAgentConfig(dir).prices).toEqual({ url: null, refreshHours: 24 })
+    write(dir, { ...base, prices: { url: 'http://x.example/p.json' } })
+    expect(() => loadAgentConfig(dir)).toThrow(/https/)
+  })
+
   test('reads agent.json and fills the defaults', () => {
     const dir = tempDir()
     write(dir, base)
@@ -50,6 +58,7 @@ describe('loadAgentConfig', () => {
       alarmReplyTimeoutSeconds: 30,
       providers: [],
       jobs: JOBS,
+      prices: { url: 'https://models.dev/api.json', refreshHours: 24 },
       acp: { flushMs: 1500, killMs: 5000, drainMs: 250, maxLineLength: 8_388_608, openDeadlineMs: 45_000, keepDays: 60 },
     })
   })
@@ -78,6 +87,7 @@ describe('loadAgentConfig', () => {
       subagents: { maxListed: 3, tailBytes: 65_536 },
       providers: [],
       jobs: JOBS,
+      prices: { url: 'https://models.dev/api.json', refreshHours: 24 },
       acp: { flushMs: 1500, killMs: 5000, drainMs: 250, maxLineLength: 8_388_608, openDeadlineMs: 45_000, keepDays: 60 },
     })
   })

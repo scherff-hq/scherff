@@ -44,6 +44,15 @@ Docker'da `docker compose logs hub` yalnızca hub'ın konsol çıktısını gös
 - Bir oturum klasör güveni sorusunda bekliyor: klasörünü `trustedDirs` listesine ekleyin.
 - Repo ekle reddediliyor: `agent.json` içinde `reposDir` değerini mutlak bir klasör olarak ayarlayın.
 
+## API bağlantıları
+
+- "Sağlayıcı bu anahtarı kabul etmedi": anahtar yanlış yazılmış, iptal edilmiş ya da başka bir sağlayıcıya ait. Yenisini oluşturun, bağlantıyı kaldırıp yeniden ekleyin.
+- "Sağlayıcıya ulaşılamadı": makinenin kendisi 15 saniye içinde sağlayıcıya ulaşamadı. İnternet erişimini ya da vekil sunucusunu kontrol edin.
+- "Anahtar çalışıyor ama sağlayıcı hiç model listelemedi": anahtarın çalışma alanının model erişimi yok; sağlayıcıdaki sınırlarına bakın.
+- "Bu adla bir bağlantı zaten var": adlar makine başına tektir, hesap e-postalarıyla da çakışamaz.
+- Siz seçmedikçe hiçbir oturum API bağlantısıyla başlamaz; sonraki yeni oturum yine abonelik hesabınızla açılır.
+- Oturumun dolar tutarı, konuşma kaydından ve herkese açık fiyatlardan yapılan bir tahmindir. Oturumun o bağlantıya geçtiği andan sonrasını kapsar ve Claude Code'un konuşma kaydına yazmadığı istekleri içermez; sağlayıcının faturası bu yüzden biraz daha yüksek olabilir. Yalnızca token görünüyorsa fiyat listesinde o model yoktur ya da liste henüz inmemiştir.
+
 ## Panel
 
 - **Giriş, bağlantının geçersiz ya da süresi dolmuş olduğunu söylüyor:** giriş bağlantıları bir kez ve 10 dakika çalışır. hub'ın klasöründe `bun packages/adapter-web/bin/scherff-web.ts login-link` ile yenisini oluşturun. Docker'da: `docker compose exec hub bun packages/adapter-web/bin/scherff-web.ts login-link`.

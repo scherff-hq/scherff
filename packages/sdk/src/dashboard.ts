@@ -1,4 +1,5 @@
 import {
+  accountApiSchema,
   installableProviderSchema,
   memorySettingsSchema,
   memoryStatusSchema,
@@ -21,6 +22,7 @@ const accountSchema = z.object({
   isDefault: z.boolean(),
   usage: usageSchema.optional(),
   usageMissing: z.literal(true).optional(),
+  api: accountApiSchema.optional(),
   removable: z.boolean(),
   loggedOut: z.literal(true).optional(),
   loggedIn: z.literal(true).optional(),
@@ -37,6 +39,7 @@ const sessionEntrySchema = z.object({
   capabilities: providerCapabilitiesSchema,
   account: z.string().optional(),
   context: z.object({ used: z.number(), limit: z.number() }).optional(),
+  cost: z.object({ usd: z.number().optional(), tokens: z.number() }).optional(),
   autoAccept: z.boolean().optional(),
   offline: z.literal(true).optional(),
   actions: z.array(dashboardActionSchema),
@@ -54,6 +57,7 @@ const machineEntrySchema = z.object({
   installing: z.array(z.string()).optional(),
   memory: memoryStatusSchema.optional(),
   toolkit: toolkitStatusSchema.optional(),
+  connections: z.literal(true).optional(),
 })
 
 export const PLUGIN_DASHBOARD_BUTTONS_MAX = 8

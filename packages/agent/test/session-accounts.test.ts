@@ -12,7 +12,7 @@ describe('the account reaches the session table', () => {
   test('a hello without an account keeps the stored account of a known conversation', () => {
     const { open } = persisted()
     const state = open()
-    state.setAccountForSession('sess-k', 'h2')
+    state.setAccountForSession('sess-k', 'h2', 1)
     const table = new SessionTable({ state, projectsDir: join(tempDir(), 'p') })
     const s = table.onBridgeHello({ tag: 'tagK', cwd: '/x' })
     table.applyHook(hookEvent({ tag: 'tagK', session_id: 'sess-k', cwd: '/x' }))

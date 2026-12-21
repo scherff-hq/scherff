@@ -158,4 +158,35 @@ describe('usage board', () => {
     expect(errors).toHaveLength(1)
     expect(board.get('gemini', 'a1b2c3d4')).toBeUndefined()
   })
+
+  test('the quota probe never runs for an API account', async () => {
+    const { scherffHome } = accountRoots()
+    const providerAccounts = new ProviderAccounts({ home: scherffHome, providers: [], onChange: () => undefined, onError: () => undefined })
+    const accounts: Account[] = [
+      { id: 'default', isDefault: true },
+      { id: 'a1b2c3d4', isDefault: false, dir: '/acc/a1b2c3d4' },
+      { id: 'c1', isDefault: false, dir: '/acc/c1', label: 'Work API', api: { kind: 'anthropic' } },
+    ]
+    const probed: string[] = []
+    const board = new UsageBoard({
+      claude: (account) => {
+        probed.push(account.id)
+        return Promise.resolve(undefined)
+      },
+      claudeAccounts: () => accounts,
+      providerAccounts,
+      providers: [],
+      acpProbe: () => Promise.resolve({ loggedIn: false }),
+      clock: new ManualClock(),
+      onChange: () => undefined,
+      onError: () => undefined,
+    })
+    board.refresh(true)
+    await board.settled()
+    board.refresh(true)
+    await board.settled()
+    expect(probed.sort()).toEqual(['a1b2c3d4', 'a1b2c3d4', 'default', 'default'])
+    expect(board.entries().map((e) => e.accountId)).toEqual(['default', 'a1b2c3d4'])
+    expect(board.get('claude', 'c1')).toBeUndefined()
+  })
 })

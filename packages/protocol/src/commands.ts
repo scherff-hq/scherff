@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { branchNameSchema, objectIdSchema, WIP_PREFIX } from './ids'
 import { gitTargetSchema } from './git'
 import { memoryGitUrlSchema } from './memory'
+import { connectionKeySchema, connectionLabelSchema, modelIdSchema, CONNECTION_KINDS } from './connections'
 import { toolkitTargetSchema } from './toolkit'
 import { isSingleLine } from './terminal-line'
 import {
@@ -40,7 +41,13 @@ const syncTargetSchema = gitTargetSchema
 export const commandArgsSchemas = {
   inbound: z.object({ tag, text: z.string() }),
   verdict: z.object({ tag, requestId: z.string().min(1), behavior: z.enum(['allow', 'deny']), optionId: z.string().min(1).optional() }),
-  launch: z.object({ cwd: z.string().min(1), provider: z.string().min(1), name: z.string().optional(), accountId: z.string().optional() }),
+  launch: z.object({
+    cwd: z.string().min(1),
+    provider: z.string().min(1),
+    name: z.string().optional(),
+    accountId: z.string().optional(),
+    model: modelIdSchema.optional(),
+  }),
   resume: z.object({
     cwd: z.string().min(1),
     provider: z.string().min(1),
@@ -124,6 +131,7 @@ export const commandArgsSchemas = {
   toolkitImport: toolkitTargetSchema,
   toolkitReplace: toolkitTargetSchema,
   toolkitForget: toolkitTargetSchema,
+  connectionAdd: z.object({ kind: z.enum(CONNECTION_KINDS), label: connectionLabelSchema, key: connectionKeySchema }),
 } as const
 
 export type CommandName = keyof typeof commandArgsSchemas
@@ -154,6 +162,7 @@ const timeoutOverrides: Partial<Record<CommandName, number>> = {
   memoryHandover: 600_000,
   toolkitImport: 30_000,
   toolkitReplace: 30_000,
+  connectionAdd: 30_000,
 }
 
 export const COMMAND_TIMEOUTS_MS = Object.fromEntries(COMMAND_NAMES.map((name) => [name, timeoutOverrides[name] ?? DEFAULT_TIMEOUT_MS])) as Readonly<
@@ -188,4 +197,5 @@ export const NON_RETRYABLE: ReadonlySet<CommandName> = new Set<CommandName>([
   'toolkitImport',
   'toolkitReplace',
   'toolkitForget',
+  'connectionAdd',
 ])

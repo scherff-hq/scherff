@@ -118,8 +118,9 @@ export function coreDeps(parts: AgentParts, links: CoreLinks): AgentCoreDeps {
     markIdle: (tag) => {
       table.markIdle(tag)
     },
+    refreshCost: (tag) => table.refreshCostOf(tag),
     setAccountForSession: (sessionId, accountId) => {
-      state.setAccountForSession(sessionId, accountId)
+      state.setAccountForSession(sessionId, accountId, parts.clock.now())
     },
     launcher: parts.launcher,
     acp: parts.acp,
@@ -140,6 +141,7 @@ export function coreDeps(parts: AgentParts, links: CoreLinks): AgentCoreDeps {
     },
     memory,
     toolkit: toolkitService(parts, links),
+    connections: parts.connections,
     alarmReplyTimeoutMs: config.alarmReplyTimeoutSeconds * 1000,
     clock: parts.clock,
     onError: parts.failure('agent'),

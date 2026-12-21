@@ -7,6 +7,8 @@ const MENU_WATCH_MS = 1000
 export interface TimerHost {
   clock: Clock
   usage: { refresh(force?: boolean): void }
+  models?: { refresh(force?: boolean): Promise<void> }
+  prices?: { refresh(): Promise<void> }
   pump(): void
   menus(): Promise<void>
   jobs?: { tick(): void; everyMs: number }
@@ -23,6 +25,8 @@ export class AgentTimers {
 
   start(): void {
     this.stopped = false
+    this.refreshModels(true)
+    this.refreshPrices()
     this.scheduleUsage()
     this.later('retry', USAGE_FAIL_TTL_MS, () => {
       this.tickUsage()
@@ -70,9 +74,23 @@ export class AgentTimers {
     })
   }
 
+  private refreshModels(force: boolean): void {
+    this.host.models?.refresh(force).catch((e: unknown) => {
+      this.host.onError(e)
+    })
+  }
+
+  private refreshPrices(): void {
+    this.host.prices?.refresh().catch((e: unknown) => {
+      this.host.onError(e)
+    })
+  }
+
   private tickUsage(): void {
     if (this.stopped) return
     this.host.usage.refresh()
+    this.refreshModels(false)
+    this.refreshPrices()
     this.later('retry', USAGE_FAIL_TTL_MS, () => {
       this.tickUsage()
     })

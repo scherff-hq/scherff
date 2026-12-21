@@ -60,11 +60,11 @@ describe('switchAccount', () => {
 
   test('a failed switch launch keeps the old account', async () => {
     const state = tempState()
-    state.setAccountForSession('sid-old', 'default')
+    state.setAccountForSession('sid-old', 'default', 1)
     const s = setup(
       {
         setAccountForSession: (sid, acc) => {
-          state.setAccountForSession(sid, acc)
+          state.setAccountForSession(sid, acc, 1)
         },
       },
       (f) => {
@@ -78,10 +78,10 @@ describe('switchAccount', () => {
 
   test('a successful switch launch records the new account', async () => {
     const state = tempState()
-    state.setAccountForSession('sid-old', 'default')
+    state.setAccountForSession('sid-old', 'default', 1)
     const s = setup({
       setAccountForSession: (sid, acc) => {
-        state.setAccountForSession(sid, acc)
+        state.setAccountForSession(sid, acc, 1)
       },
     })
     done(await command(s, 'switchAccount', { sessionId: 'sid-old', accountId: 'h2' }))
@@ -210,5 +210,47 @@ describe('accounts message', () => {
     bare.core.onAccountsChanged()
     await tick()
     expect(ofType(bare.received, 'accounts').at(-1)?.providerAccounts).toBeUndefined()
+  })
+})
+
+describe('connections', () => {
+  const api = { kind: 'anthropic', models: [{ id: 'm1', label: 'Model One' }] }
+
+  test('a connection account carries its label and models', () => {
+    const connections = { add: () => Promise.resolve({ accountId: 'c1' }), apiOf: (id: string) => (id === 'c1' ? api : undefined) }
+    const s = setup({ connections }, (f) => {
+      f.accounts = [
+        { id: 'default', isDefault: true },
+        { id: 'c1', isDefault: false, dir: '/acc/c1', label: 'Work API', api: { kind: 'anthropic' } },
+        { id: 'c2', isDefault: false, dir: '/acc/c2', label: 'Gone', api: { kind: 'anthropic' }, loggedIn: false },
+      ]
+    })
+    expect(s.core.hello().accounts).toEqual([
+      { id: 'default', isDefault: true },
+      { id: 'c1', isDefault: false, dir: '/acc/c1', label: 'Work API', api },
+      { id: 'c2', isDefault: false, dir: '/acc/c2', label: 'Gone', loggedIn: false },
+    ])
+  })
+
+  test('connectionAdd adds through the service and announces the accounts', async () => {
+    const added: unknown[] = []
+    const connections = {
+      add: (args: unknown) => {
+        added.push(args)
+        return Promise.resolve({ accountId: 'c1' })
+      },
+      apiOf: () => undefined,
+    }
+    const s = setup({ connections })
+    const args = { kind: 'anthropic' as const, label: 'Work API', key: 'sk-ant-test-0000000000000000' }
+    expect(dataOf(await command(s, 'connectionAdd', args))).toEqual({ accountId: 'c1' })
+    expect(added).toEqual([args])
+    expect(ofType(s.received, 'accounts')).toHaveLength(1)
+  })
+
+  test('connectionAdd without a service is not implemented', async () => {
+    expect(errorOf(await command(setup(), 'connectionAdd', { kind: 'anthropic', label: 'Work API', key: 'sk-ant-test-0000000000000000' })).code).toBe(
+      'not_implemented',
+    )
   })
 })

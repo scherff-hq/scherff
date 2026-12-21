@@ -198,3 +198,37 @@ describe('after the link drops', () => {
     expect(s.core.transcriptOffset('sid-1')).toBe(size(L1, L2))
   })
 })
+
+describe('cost after the turn ended', () => {
+  const run = async (status: 'idle' | 'busy', changed: boolean) => {
+    const path = transcript(L1)
+    const asked: string[] = []
+    const s = setup({
+      refreshCost: (tag) => {
+        asked.push(tag)
+        return changed
+      },
+    })
+    s.fakes.sessions = [session({ transcriptPath: path, status, cost: { usd: 0.5, tokens: 10 } })]
+    s.hub.send({ type: 'transcriptOffsets', offsets: [{ sessionId: 'sid-1', offset: size(L1) }] })
+    await ticks(3)
+    appendFileSync(path, `${L2}\n`)
+    s.core.pumpTranscripts()
+    s.core.pumpTranscripts()
+    await ticks(3)
+    return { asked, events: ofType(s.received, 'sessionEvent').map((m) => m.event) }
+  }
+
+  test('a late transcript line reports the new cost once', async () => {
+    const { asked, events } = await run('idle', true)
+    expect(asked).toEqual(['tag-1'])
+    expect(events).toMatchObject([{ kind: 'bridge', session: { tag: 'tag-1', cost: { usd: 0.5, tokens: 10 } } }])
+  })
+
+  test('an unchanged cost and a running turn report nothing', async () => {
+    expect((await run('idle', false)).events).toEqual([])
+    const busy = await run('busy', true)
+    expect(busy.asked).toEqual([])
+    expect(busy.events).toEqual([])
+  })
+})

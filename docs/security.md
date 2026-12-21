@@ -14,6 +14,7 @@ There is one owner. There are no other users, roles or sharing. Anyone who can s
 - It sees the live terminal of Claude sessions and the activity view of other agents.
 - It can send commands to each agent over the connection that agent opened: launch, resume and stop sessions, type into a terminal, answer permission requests, put files into the agent's inbox folder, receive files that a session offers, and clone repositories under `reposDir`. It cannot read arbitrary files by path, but a session it controls can. A compromised hub is therefore a compromise of every connected machine, with the rights of the user that runs the agent.
 - It stores no model API keys and no provider credentials; logins stay on each machine. The one exception is the Toolkit: the header and environment values you enter for third-party MCP servers are kept on the hub in `toolkit/secrets.json` (mode 600, never shown again, never logged) so that machines do not hold them ([toolkit.md](toolkit.md)). The other exception is the optional login from the Control screen for non-Claude providers: you paste the one-time code into the chat, the agent types it and the message is deleted; the code is not logged or stored.
+- An API key you add in the Models screen passes through the hub on its way to the machines you chose. The hub does not store or log it. On the machine it is kept in that connection's own folder, `~/.scherff/accounts/<id>/.claude.json` (mode 600, folder 700); Claude Code may keep backups of that file in the same folder. Removing the connection deletes the folder. Revoke the key at the provider as well if you no longer need it.
 - There is no end-to-end encryption between your devices and the hub. Traffic is encrypted in transit with TLS, and the hub can read it.
 
 ## Connections and TLS
@@ -55,6 +56,7 @@ The hub can serve updates to the apps you built or installed. Uploading one need
 - **Telegram** (if you enable it): the bot sees what it sends, and messages sit on Telegram's servers unencrypted. Only the configured user and group are accepted. See [telegram.md](telegram.md).
 - **Firebase push** (if you set it up): notification titles and previews go through Google's push service. Shorten them with `pushTitleMaxChars` and `pushPreviewMaxChars`. Without a service account file no push is sent.
 - **AI providers:** the agents run the CLIs you installed; what they send to their providers is up to those tools.
+- **Price list:** while a machine has an API connection, its agent downloads public model prices from `models.dev` once a day. Set `prices.url` to `null` in `agent.json` to turn it off.
 
 ## Permission requests
 

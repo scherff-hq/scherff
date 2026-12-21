@@ -105,8 +105,8 @@ export class Fakes {
       markIdle: (tag) => this.calls.push(['idle', tag]),
       setAccountForSession: (sid, acc) => this.calls.push(['setAccount', sid, acc]),
       launcher: {
-        startNew: (cwd, name, acc) => {
-          this.calls.push(['startNew', cwd, name, acc])
+        startNew: (cwd, name, acc, model) => {
+          this.calls.push(model === undefined ? ['startNew', cwd, name, acc] : ['startNew', cwd, name, acc, model])
           return this.failStart ? Promise.reject(new Error('boom')) : Promise.resolve(this.newTag)
         },
         resume: (cwd, sid, acc, name) => {

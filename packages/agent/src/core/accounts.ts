@@ -16,6 +16,11 @@ export class AccountService {
       if (a.email !== undefined) out.email = a.email
       if (a.dir !== undefined) out.dir = a.dir
       if (a.loggedIn === false) out.loggedIn = false
+      if (a.label !== undefined) out.label = a.label
+      if (a.api !== undefined) {
+        const api = this.ctx.deps.connections?.apiOf(a.id)
+        if (api !== undefined) out.api = api
+      }
       return out
     })
   }

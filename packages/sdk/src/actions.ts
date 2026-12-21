@@ -8,6 +8,10 @@ import {
   TERMINAL_TEXT_MAX,
   jsonWithinBytes,
   TOOLKIT_VALUE_MAX,
+  CONNECTION_KINDS,
+  connectionKeySchema,
+  connectionLabelSchema,
+  modelIdSchema,
   memorySettingsSchema,
   toolkitEntrySchema,
   toolkitIdSchema,
@@ -120,6 +124,7 @@ export const actionSchema = z.discriminatedUnion('type', [
     name: z.string().optional(),
     ref: z.string().min(1).optional(),
     remember: z.literal(false).optional(),
+    model: modelIdSchema.optional(),
   }),
   z.object({
     type: z.literal('session.resumePast'),
@@ -168,6 +173,7 @@ export const actionSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('toolkit.replace'), machineId, id: toolkitIdSchema, provider, accountId: z.string().min(1).max(64) }),
   z.object({ type: z.literal('toolkit.forget'), machineId, ...toolkitTargetSchema.shape }),
   z.object({ type: z.literal('toolkit.rotateCredential'), machineId }),
+  z.object({ type: z.literal('connection.add'), machineId, kind: z.enum(CONNECTION_KINDS), label: connectionLabelSchema, key: connectionKeySchema }),
   z.object({ type: z.literal('repo.add'), machineId, label: z.string().min(1), repo: z.string().min(1).max(500) }),
   z.object({
     type: z.literal('plugin.action'),

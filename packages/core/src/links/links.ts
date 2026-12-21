@@ -53,6 +53,7 @@ export interface Links extends ProviderLookup {
   toolkitSettings(machineId: string, settings: ToolkitSettings): boolean
   supportsToolkit(machineId: string): boolean
   toolkitOf(machineId: string): ToolkitStatus | undefined
+  supportsConnections(machineId: string): boolean
   onMessage<T extends LinkedMessageType>(type: T, fn: (machineId: string, msg: LinkedMessageOf<T>) => void): () => void
   onGone(fn: (machineId: string, reason: CloseReason) => void): () => void
   sendPlugin(machineId: string, plugin: string, kind: string, payload: unknown): boolean
@@ -240,6 +241,10 @@ class HubLinks implements Links {
 
   toolkitOf(machineId: string): ToolkitStatus | undefined {
     return this.links.get(machineId)?.toolkit
+  }
+
+  supportsConnections(machineId: string): boolean {
+    return this.links.get(machineId)?.conn.hello.connections === true
   }
 
   providerLabelsOf(machineId: string): Record<string, string> {

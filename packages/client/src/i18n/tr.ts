@@ -1,6 +1,6 @@
 import type { WebKey } from './keys'
 import { memoryTr } from './memory-texts'
-import { toolkitTr } from './toolkit-texts'
+import { toolsTr } from './tools-texts'
 import { voiceTr } from './voice-texts'
 import { jobsTr } from './jobs-texts'
 import { tickTr } from './tick-texts'
@@ -391,7 +391,7 @@ export const tr: Record<WebKey, string> = {
   'desktop.pair_hint':
     'Panelde (Santral, Cihazlar) bir eşleme linki yap ya da sunucuda "scherff-web pair-link" komutunu çalıştır, sonra linki aşağıya yapıştır.',
   ...memoryTr,
-  ...toolkitTr,
+  ...toolsTr,
   ...jobsTr,
   ...tickTr,
   ...filesTr,

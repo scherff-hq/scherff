@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { basename } from 'node:path'
-import { nextTitle } from '@scherff/protocol'
+import { modelIdSchema, nextTitle } from '@scherff/protocol'
 import type { AgentError, SessionInfo } from '@scherff/protocol'
 import type { HandoffResult } from '../local/results'
 import { AgentFailure, agentErrorOf } from '../util/failure'
@@ -138,7 +138,7 @@ export class Rollover {
     )
     const target = this.targets.get(tag) ?? { provider: old.provider, accountId: old.account, keep: false }
     this.requireProvider(target.provider)
-    const newTag = await this.open(target, old.cwd, title)
+    const newTag = await this.open(target, old.cwd, title, this.modelFor(target, old))
     const fresh = await this.waitForHello(newTag, cfg.helloTimeoutMs)
     if (!fresh) {
       await this.closeQuietly(newTag)
@@ -171,9 +171,15 @@ export class Rollover {
     throw new AgentFailure('session_not_connected', { tag })
   }
 
-  private open(target: RolloverTarget, cwd: string, title: string): Promise<string> {
+  private modelFor(target: RolloverTarget, old: SessionInfo): string | undefined {
+    if (target.provider !== CLAUDE_PROVIDER.id || target.accountId === undefined || target.accountId !== old.account) return undefined
+    const paid = this.ctx.deps.accounts().some((a) => a.id === target.accountId && a.api !== undefined)
+    return paid && modelIdSchema.safeParse(old.model).success ? old.model : undefined
+  }
+
+  private open(target: RolloverTarget, cwd: string, title: string, model?: string): Promise<string> {
     const { launcher, acp } = this.ctx.deps
-    if (target.provider === CLAUDE_PROVIDER.id) return launcher.startNew(cwd, title, target.accountId)
+    if (target.provider === CLAUDE_PROVIDER.id) return launcher.startNew(cwd, title, target.accountId, model)
     if (acp === undefined) throw this.providerUnknown(target.provider)
     return acp.start(target.provider, cwd, title, target.accountId)
   }

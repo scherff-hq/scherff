@@ -10,6 +10,7 @@ import type { Store } from '../store/store'
 import type { Clock } from '../util/clock'
 import type { Machine, MachineRegistry } from '../wire/machine-registry'
 import { AccountSwitch, removeAction } from './accounts'
+import { connectionAddAction } from './connections'
 import { continueWithAction } from './continue-with'
 import { dismissAction } from './dismiss'
 import { ControlChat } from './chat'
@@ -122,6 +123,7 @@ function buildActions(deps: ControlDeps, registry: ControlOptions['registry'], p
     'trust.answer': trust.answer(),
     'provider.install': parts.installs.action(),
     'repo.add': repoAddAction(deps),
+    'connection.add': connectionAddAction(deps),
     'machine.add': machineAddAction(deps, registry),
     'provider.login': providerLogin.start(),
     'provider.loginCode': providerLogin.code(),

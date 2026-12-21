@@ -1,6 +1,6 @@
 import type { WebKey } from './keys'
 import { memoryEn } from './memory-texts'
-import { toolkitEn } from './toolkit-texts'
+import { toolsEn } from './tools-texts'
 import { voiceEn } from './voice-texts'
 import { jobsEn } from './jobs-texts'
 import { tickEn } from './tick-texts'
@@ -391,7 +391,7 @@ export const en: Record<WebKey, string> = {
   'desktop.confirm_replace': 'This computer is connected to {current}. Connecting to {hub} replaces that.',
   'desktop.pair_hint': 'Make a pair link in the panel (Control, Devices) or run "scherff-web pair-link" on the hub machine, then paste it below.',
   ...memoryEn,
-  ...toolkitEn,
+  ...toolsEn,
   ...jobsEn,
   ...tickEn,
   ...filesEn,

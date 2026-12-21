@@ -45,6 +45,10 @@ function refusalNotice(e: unknown): Block | undefined {
   return noticeBlock(error.code, error.params)
 }
 
+function offersModel(list: ProviderAccount[], accountId: string | undefined, model: string): boolean {
+  return list.find((a) => a.id === accountId)?.api?.models.some((m) => m.id === model) === true
+}
+
 function unknownProvider(machine: Machine, provider: string): Refusal {
   return refuse('provider_unknown', { provider, machine: machine.name })
 }
@@ -95,11 +99,19 @@ export class Launch {
       if (isRefusal(machine)) return machine
       if (!this.deps.links.canLaunch(machine.id, provider)) return unknownProvider(machine, provider)
       const list = this.deps.links.accounts(machine.id, provider)
+      const { model } = action
+      if (model !== undefined && !offersModel(list, action.accountId, model)) return refuse('action_stale')
       const picked = await this.accountFor(machine, provider, list, action.accountId, undefined, action.remember !== false)
       if (picked === undefined) return refuse('action_stale')
       const { accountId } = picked
       const name = action.name?.trim()
-      const args = { cwd: action.cwd, provider, ...(name === undefined || name === '' ? {} : { name }), ...(accountId === undefined ? {} : { accountId }) }
+      const args = {
+        cwd: action.cwd,
+        provider,
+        ...(name === undefined || name === '' ? {} : { name }),
+        ...(accountId === undefined ? {} : { accountId }),
+        ...this.modelArg(machine.id, model),
+      }
       const { ref } = action
       if (ref !== undefined) this.refs.begin(ref, machine.id)
       this.run(
@@ -114,6 +126,10 @@ export class Launch {
       )
       return OK
     }
+  }
+
+  private modelArg(machineId: string, model: string | undefined): { model?: string } {
+    return model !== undefined && this.deps.links.supportsConnections(machineId) ? { model } : {}
   }
 
   resumePast(): ActionHandler<'session.resumePast'> {
@@ -191,8 +207,9 @@ export class Launch {
     remember = true,
   ): Promise<{ accountId: string | undefined } | undefined> {
     if (named !== undefined) {
-      if (!list.some((a) => a.id === named)) return undefined
-      if (remember) await rememberAccount(this.deps, machine.id, named, provider)
+      const account = list.find((a) => a.id === named)
+      if (account === undefined) return undefined
+      if (remember) await rememberAccount(this.deps, machine.id, account, provider)
       return { accountId: named }
     }
     const mine = own === undefined ? undefined : list.find((a) => a.id === own)

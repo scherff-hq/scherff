@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test } from 'bun:test'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { TranscriptCost } from '../src/cost/transcript-cost'
 import { SessionTable } from '../src/index'
 import { cleanupDirs, hookEvent as ev, tempDir, tempState } from './support/sessions'
 
@@ -99,5 +100,35 @@ describe('titles from transcripts', () => {
     expect(table.hasConversation(s)).toBe(false)
     table.applyHook(ev({ transcript_path: path }))
     expect(table.hasConversation(s)).toBe(true)
+  })
+})
+
+describe('cost of a session on an API connection', () => {
+  test('a message written after Stop is counted when the cost is refreshed', () => {
+    const dir = tempDir()
+    const path = join(dir, 't.jsonl')
+    writeFileSync(path, '')
+    const transcripts = new TranscriptCost({ priceOf: () => undefined })
+    const table = new SessionTable({ state: tempState(), projectsDir: dir, cost: { transcripts, apiKind: () => 'anthropic' } })
+    table.onBridgeHello({ tag: 't1', cwd: '/x', account: 'c1' })
+    table.applyHook({ tag: 't1', hook_event_name: 'Stop', session_id: 's', cwd: '/x', transcript_path: path })
+    expect(table.get('t1')?.cost).toBeUndefined()
+    writeFileSync(path, asst({ input_tokens: 20 }))
+    expect(table.refreshCostOf('t1')).toBe(true)
+    expect(table.get('t1')?.cost).toEqual({ tokens: 20 })
+    expect(table.refreshCostOf('t1')).toBe(false)
+    expect(table.refreshCostOf('missing')).toBe(false)
+  })
+})
+
+describe('cost of a session without an API connection', () => {
+  test('a table without a connection never shows a cost', () => {
+    const dir = tempDir()
+    const path = join(dir, 't.jsonl')
+    writeFileSync(path, line({ type: 'assistant', message: { id: 'm1', model: 'm', usage: { input_tokens: 5 } } }) + '\n')
+    const table = new SessionTable({ state: tempState(), projectsDir: dir })
+    table.onBridgeHello({ tag: 't1', cwd: '/x', name: 'a' })
+    table.applyHook({ tag: 't1', hook_event_name: 'Stop', session_id: 's', cwd: '/x', transcript_path: path })
+    expect(table.get('t1')?.cost).toBeUndefined()
   })
 })

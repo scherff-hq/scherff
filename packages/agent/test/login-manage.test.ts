@@ -37,8 +37,8 @@ describe('account removal', () => {
       ],
     })
     a.state.setLastAccount('mac', 'eeee0000')
-    a.state.setAccountForSession('s1', 'eeee0000')
-    a.state.setAccountForSession('s2', 'ffff1111')
+    a.state.setAccountForSession('s1', 'eeee0000', 1)
+    a.state.setAccountForSession('s2', 'ffff1111', 1)
     const dir = join(a.scherffHome, 'accounts', 'eeee0000')
     expect(await a.manager.remove('eeee0000')).toBe('removed')
     expect(a.auth.map((c) => [c.cmd.slice(1), c.dir])).toEqual([[['auth', 'logout'], dir]])
@@ -47,6 +47,16 @@ describe('account removal', () => {
     const data = a.state.load()
     expect(data.lastAccounts).toEqual({})
     expect(data.sessionAccounts).toEqual({ s2: 'ffff1111' })
+  })
+
+  test('removing a connection does not call claude auth logout', async () => {
+    const a = setupLogin({ accounts: [{ id: 'cccc0000', label: 'Work API', api: { kind: 'anthropic' } }] })
+    const dir = join(a.scherffHome, 'accounts', 'cccc0000')
+    writeFileSync(join(dir, '.claude.json'), '{"primaryApiKey":"sk-ant-test-0000000000000000"}')
+    expect(await a.manager.remove('cccc0000')).toBe('removed')
+    expect(a.auth).toEqual([])
+    expect(existsSync(dir)).toBe(false)
+    expect(a.configAccounts()).toEqual([])
   })
 
   test('keeps the account when the logout fails', async () => {
