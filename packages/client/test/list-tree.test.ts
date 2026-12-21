@@ -1,5 +1,18 @@
 import { expect, test } from 'bun:test'
-import { applyBoot, applyEvent, createCollapsed, pinnedList, createState, inFolder, listTime, listTree, rowPartsOf, tabOf } from '../src/index'
+import {
+  applyBoot,
+  applyEvent,
+  createCollapsed,
+  pinnedList,
+  createState,
+  inFolder,
+  listTime,
+  listTree,
+  rowPartsOf,
+  tabOf,
+  totalUnread,
+  unreadIn,
+} from '../src/index'
 import type { ListNode } from '../src/index'
 import { bootPayload, conversation, message, ulid } from './support'
 
@@ -79,6 +92,22 @@ test('a search with no match shows the no results text and an empty hub shows th
 
 test('live only keeps folders that hold a live conversation', () => {
   const state = sample()
+  state.prefs = { ...state.prefs, liveOnly: true }
+  expect(shape(listTree(state, '', none))).toEqual([['plugin:tools:false', ['Plugin chat']]])
+})
+
+test('a live only folder without a live conversation stays listed with its newest conversation while the list shows all', () => {
+  const state = sample()
+  state.conversations.set(ulid(6), conversation(6, { title: 'Older work', updatedAt: 1 }))
+  state.placements = [...state.placements, { conversationId: ulid(6), folderId: 'work', order: -1 }]
+  state.folders = [...state.folders, folder('bare')]
+  state.prefs = { ...state.prefs, liveOnlyFolders: { work: true, bare: true } }
+  const tree = shape(listTree(state, '', none))
+  expect(tree).toContainEqual(['folder:work:false', ['folder:sub:false', 'In sub'], 'In work'])
+  expect(tree).toContainEqual(['folder:bare:false'])
+  expect(shape(listTree(state, 'in work', none))).toEqual([['folder:work:false', 'In work']])
+  expect(shape(listTree(state, 'older', none))).toEqual(['list.no_results'])
+  expect([unreadIn(state, 'work'), totalUnread(state)]).toEqual([3, 3])
   state.prefs = { ...state.prefs, liveOnly: true }
   expect(shape(listTree(state, '', none))).toEqual([['plugin:tools:false', ['Plugin chat']]])
 })

@@ -3,7 +3,7 @@ import type { Folder } from '../api/schemas'
 import type { State } from '../state'
 import { unreadOf } from '../state'
 import type { Collapsed, Tab } from './collapse'
-import { filteringAt, folderShown, inFolder, pinnedList, pluginGroups, shownKids, visible } from './model'
+import { filteringAt, folderShown, inFolder, pinnedList, pluginGroups, shownIn, shownKids, visible } from './model'
 
 export type ListNode =
   | { kind: 'section'; id: 'pinned' | 'ungrouped' }
@@ -23,9 +23,7 @@ function folderNode(state: State, folder: Folder, level: number, query: string, 
     ...shownKids(state, folder.id)
       .filter((item) => folderShown(state, item, query))
       .map((kid) => folderNode(state, kid, level + 1, query, collapsed)),
-    ...inFolder(state, folder.id)
-      .filter((item) => visible(state, item, query))
-      .map((conversation): ListNode => ({ kind: 'conversation', conversation })),
+    ...shownIn(state, folder.id, query).map((conversation): ListNode => ({ kind: 'conversation', conversation })),
   ]
   return { kind: 'folder', folder, level, closed, children }
 }

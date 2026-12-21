@@ -117,11 +117,17 @@ export function shareTargets(state: State, query: string): Conversation[] {
     .sort((a, b) => activityOf(state, b) - activityOf(state, a) || a.id.localeCompare(b.id))
 }
 
+export function shownIn(state: State, folderId: string, query: string): Conversation[] {
+  const all = inFolder(state, folderId)
+  if (state.prefs.liveOnly || all.some((conversation) => visible(state, conversation, ''))) {
+    return all.filter((conversation) => visible(state, conversation, query))
+  }
+  const newest = [...all].sort((a, b) => activityOf(state, b) - activityOf(state, a) || a.id.localeCompare(b.id)).slice(0, 1)
+  return newest.filter((conversation) => query === '' || titleOf(conversation).toLocaleLowerCase(state.locale).includes(query))
+}
+
 export function hasVisible(state: State, folderId: string, query: string): boolean {
-  return (
-    inFolder(state, folderId).some((conversation) => visible(state, conversation, query)) ||
-    shownKids(state, folderId).some((kid) => hasVisible(state, kid.id, query))
-  )
+  return shownIn(state, folderId, query).length > 0 || shownKids(state, folderId).some((kid) => hasVisible(state, kid.id, query))
 }
 
 export function filteringAt(state: State, folderId: string | null, query: string): boolean {
@@ -129,20 +135,19 @@ export function filteringAt(state: State, folderId: string | null, query: string
 }
 
 export function folderShown(state: State, folder: Folder, query: string): boolean {
-  return !filteringAt(state, folder.id, query) || hasVisible(state, folder.id, query)
+  return (query === '' && !state.prefs.liveOnly) || !filteringAt(state, folder.id, query) || hasVisible(state, folder.id, query)
 }
 
 export function unreadIn(state: State, folderId: string): number {
-  const own = inFolder(state, folderId)
-    .filter((conversation) => visible(state, conversation, ''))
-    .reduce((sum, conversation) => sum + unreadOf(state, conversation.id), 0)
+  const own = shownIn(state, folderId, '').reduce((sum, conversation) => sum + unreadOf(state, conversation.id), 0)
   return own + shownKids(state, folderId).reduce((sum, kid) => sum + unreadIn(state, kid.id), 0)
 }
 
 export function totalUnread(state: State): number {
   const lookup = folderLookup(state)
+  const kept = new Set(state.folders.flatMap((folder) => (isLiveOnly(state, folder.id) ? shownIn(state, folder.id, '') : [])).map((item) => item.id))
   return listed(state, lookup)
-    .filter((conversation) => visible(state, conversation, ''))
+    .filter((conversation) => visible(state, conversation, '') || kept.has(conversation.id))
     .reduce((sum, conversation) => (mutedIn(state, lookup(conversation.id)) ? sum : sum + unreadOf(state, conversation.id)), 0)
 }
 
