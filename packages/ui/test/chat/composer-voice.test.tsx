@@ -29,6 +29,36 @@ function voiceRig(options: { recorder?: VoiceRecorder | null; enabled?: boolean;
   return rig
 }
 
+async function hold(node: HTMLElement): Promise<void> {
+  act(() => {
+    fireEvent.touchStart(node, { touches: [{ identifier: 1, target: node }], changedTouches: [{ identifier: 1, target: node }] })
+  })
+  await act(() => new Promise((resolve) => setTimeout(resolve, 350)))
+}
+
+function lift(node: HTMLElement): void {
+  act(() => {
+    fireEvent.touchEnd(node, { touches: [], changedTouches: [{ identifier: 1, target: node }] })
+  })
+}
+
+const mic = (rig: ReturnType<typeof voiceRig>): HTMLElement => rig.view.getByTestId('composer-voice')
+
+function stop(rig: ReturnType<typeof voiceRig>): void {
+  const node = mic(rig)
+  act(() => {
+    fireEvent.touchStart(node, { touches: [{ identifier: 1, target: node }], changedTouches: [{ identifier: 1, target: node }] })
+  })
+  lift(node)
+  click(node)
+}
+
+async function record(rig: ReturnType<typeof voiceRig>): Promise<void> {
+  await hold(mic(rig))
+  lift(mic(rig))
+  await flush()
+}
+
 test('mic hidden without recorder', async () => {
   const rig = voiceRig({ recorder: null })
   await rig.open(CONV)
@@ -46,12 +76,61 @@ test('mic hidden when status disabled', async () => {
   expect(rig.view.getByTestId('composer-send')).toBeTruthy()
 })
 
-test('mic and auto switch show next to send with their labels', async () => {
+test('the mic carries the automatic sending badge next to send', async () => {
   const rig = voiceRig()
   await rig.open(CONV)
   await flush()
-  expect(rig.view.getByTestId('composer-voice').getAttribute('aria-label')).toBe(en['voice.record'])
-  expect(rig.view.getByTestId('composer-voice-auto').getAttribute('aria-label')).toBe(en['voice.auto'])
+  expect(mic(rig).getAttribute('aria-label')).toBe(en['voice.hold'])
+  expect(rig.view.getByTestId('composer-voice-badge').getAttribute('data-on')).toBe('false')
+  click(mic(rig))
+  await flush()
+  expect(rig.view.getByTestId('composer-voice-badge').getAttribute('data-on')).toBe('true')
+  expect(rig.view.queryByTestId('composer-voice-recording')).toBeNull()
+})
+
+test('on the web the recording goes on after letting go, shows its time, and a click ends it', async () => {
+  const rig = voiceRig()
+  await rig.open(CONV)
+  await flush()
+  await record(rig)
+  expect(mic(rig).getAttribute('aria-label')).toBe(en['voice.stop'])
+  expect(rig.view.getByTestId('composer-voice-recording').textContent).toBe('Recording 0:00')
+  expect(rig.view.queryByTestId('composer-send')).toBeNull()
+  now += 7000
+  await act(() => new Promise((resolve) => setTimeout(resolve, 1100)))
+  expect(rig.view.getByTestId('composer-voice-recording').textContent).toBe('Recording 0:07')
+  stop(rig)
+  await flush()
+  expect(rig.view.queryByTestId('composer-voice-recording')).toBeNull()
+  expect(input(rig).value).toBe('spoken words')
+})
+
+test('the recording can be dropped on the web', async () => {
+  const rig = voiceRig()
+  await rig.open(CONV)
+  await flush()
+  await record(rig)
+  now += 4000
+  click(rig.view.getByTestId('composer-voice-cancel'))
+  await flush()
+  expect(rig.view.queryByTestId('composer-voice-recording')).toBeNull()
+  expect(input(rig).value).toBe('')
+})
+
+test('leaving the conversation stops the recording and keeps its text in the draft', async () => {
+  const rig = voiceRig()
+  await rig.open(CONV)
+  await flush()
+  click(mic(rig))
+  await flush()
+  await record(rig)
+  now += 4000
+  await rig.open(2)
+  await flush()
+  expect(rig.view.queryByTestId('composer-voice-recording')).toBeNull()
+  expect(rig.state.drafts.get(ulid(CONV))).toBe('spoken words')
+  expect(input(rig).value).toBe('')
+  expect(intentsOf(rig)).toEqual([])
 })
 
 test('spoken text is appended with one space to existing composer text and not sent', async () => {
@@ -59,11 +138,10 @@ test('spoken text is appended with one space to existing composer text and not s
   await rig.open(CONV)
   await flush()
   type(rig, 'typed words ')
-  click(rig.view.getByTestId('composer-voice'))
-  await flush()
-  expect(rig.view.getByTestId('composer-voice').getAttribute('aria-label')).toBe(en['voice.stop'])
+  await record(rig)
+  expect(mic(rig).getAttribute('aria-label')).toBe(en['voice.stop'])
   now += 4000
-  click(rig.view.getByTestId('composer-voice'))
+  stop(rig)
   await flush()
   expect(input(rig).value).toBe('typed words spoken words')
   expect(intentsOf(rig)).toEqual([])
@@ -73,12 +151,11 @@ test('auto switch sends the spoken text', async () => {
   const rig = voiceRig()
   await rig.open(CONV)
   await flush()
-  click(rig.view.getByTestId('composer-voice-auto'))
+  click(mic(rig))
   await flush()
-  click(rig.view.getByTestId('composer-voice'))
-  await flush()
+  await record(rig)
   now += 4000
-  click(rig.view.getByTestId('composer-voice'))
+  stop(rig)
   await flush()
   expect(intentsOf(rig).at(-1)).toMatchObject({ type: 'userMessage', conversationId: ulid(CONV), text: 'spoken words' })
 })
@@ -87,16 +164,15 @@ test('text spoken in one conversation lands in its draft after switching, never 
   const rig = voiceRig()
   await rig.open(CONV)
   await flush()
-  click(rig.view.getByTestId('composer-voice-auto'))
+  click(mic(rig))
   await flush()
-  click(rig.view.getByTestId('composer-voice'))
-  await flush()
+  await record(rig)
   now += 4000
   let release = (): void => undefined
   rig.voice.wait = new Promise<void>((resolve) => {
     release = resolve
   })
-  click(rig.view.getByTestId('composer-voice'))
+  stop(rig)
   await flush()
   await rig.open(2)
   await flush()
@@ -118,10 +194,9 @@ async function working(rig: ReturnType<typeof voiceRig>): Promise<() => void> {
   await rig.open(CONV)
   await flush()
   type(rig, 'typed words')
-  click(rig.view.getByTestId('composer-voice'))
-  await flush()
+  await record(rig)
   now += 4000
-  click(rig.view.getByTestId('composer-voice'))
+  stop(rig)
   await flush()
   return release
 }
@@ -167,19 +242,6 @@ test('another conversation keeps its input while a recording is being transcribe
   await flush()
 })
 
-async function hold(node: HTMLElement): Promise<void> {
-  act(() => {
-    fireEvent.touchStart(node, { touches: [{ identifier: 1, target: node }], changedTouches: [{ identifier: 1, target: node }] })
-  })
-  await act(() => new Promise((resolve) => setTimeout(resolve, 350)))
-}
-
-function lift(node: HTMLElement): void {
-  act(() => {
-    fireEvent.touchEnd(node, { touches: [], changedTouches: [{ identifier: 1, target: node }] })
-  })
-}
-
 test('on the phone a tap on the mic switches automatic sending and never records', async () => {
   const rig = voiceRig({ platform: 'android' })
   await rig.open(CONV)
@@ -199,12 +261,12 @@ test('on the phone holding the mic records and lifting the finger turns it into 
   const rig = voiceRig({ platform: 'android' })
   await rig.open(CONV)
   await flush()
-  const mic = rig.view.getByTestId('composer-voice')
-  await hold(mic)
+  await hold(mic(rig))
   await flush()
+  expect(rig.view.getByTestId('composer-voice-recording').textContent).toBe('Recording 0:00 · let go when done')
   now += 4000
   expect(input(rig).value).toBe('')
-  lift(mic)
+  lift(mic(rig))
   await flush()
   expect(input(rig).value).toBe('spoken words')
   expect(rig.view.getByTestId('composer-voice-badge').getAttribute('data-on')).toBe('false')
@@ -215,11 +277,10 @@ test('denied shows a line and keeps the typed text', async () => {
   await rig.open(CONV)
   await flush()
   type(rig, 'keep me')
-  click(rig.view.getByTestId('composer-voice'))
-  await flush()
+  await record(rig)
   expect(rig.toasts).toEqual([en['voice.denied']])
   expect(input(rig).value).toBe('keep me')
-  expect(rig.view.getByTestId('composer-voice').getAttribute('aria-label')).toBe(en['voice.record'])
+  expect(rig.view.getByTestId('composer-voice').getAttribute('aria-label')).toBe(en['voice.hold'])
 })
 
 test('a rejected voice request shows the rejected text', async () => {
@@ -228,10 +289,9 @@ test('a rejected voice request shows the rejected text', async () => {
   rig.voice.status = 422
   await rig.open(CONV)
   await flush()
-  click(rig.view.getByTestId('composer-voice'))
-  await flush()
+  await record(rig)
   now += 4000
-  click(rig.view.getByTestId('composer-voice'))
+  stop(rig)
   await flush()
   expect(rig.toasts).toEqual(['The voice server rejected the request'])
   expect(input(rig).value).toBe('')

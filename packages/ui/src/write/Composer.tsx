@@ -21,7 +21,7 @@ import { useFieldSize } from './field-size'
 import { enterProps, useGrow, usePaste } from './input'
 import { pickedOf } from './upload-control'
 import { RoundButton } from './RoundButton'
-import { useVoiceCancel, VoiceButtons, VoiceWorking } from './VoiceButton'
+import { useHeld, useVoiceActivity, VoiceButtons, VoiceRecording, VoiceWorking } from './VoiceButton'
 
 function frameOf(wide: boolean, safe: string | number, sides: Insets): ViewStyle {
   return wide
@@ -56,12 +56,24 @@ function AttachButton(): React.JSX.Element {
   )
 }
 
+function SendButton({ recording }: { recording: boolean }): React.JSX.Element | null {
+  const { busy } = useComposer()
+  const control = useComposerControl()
+  const held = useHeld()
+  if (recording) return held ? <View style={styles.sendSpace} /> : null
+  return (
+    <RoundButton testID="composer-send" label={ui('chat.send')} onPress={control.submit} background={tokens.color.accent} busy={busy}>
+      <Icon color={tokens.color.onAccent} name="send" size={20} width={1.7} />
+    </RoundButton>
+  )
+}
+
 export function Composer({ tag }: { tag: string }): React.JSX.Element {
   const snap = useComposer()
   const control = useComposerControl()
   const upload = useUploadControl()
-  const cancelVoice = useVoiceCancel(tag)
-  const working = cancelVoice !== undefined
+  const { recordingSince, working, cancel } = useVoiceActivity(tag)
+  const recording = recordingSince !== undefined
   const host = useHost()
   const wide = useLayout().mode === 'wide'
   const inset = useSafeBottom()
@@ -84,30 +96,31 @@ export function Composer({ tag }: { tag: string }): React.JSX.Element {
       <ContextBar />
       <CommandList />
       <View testID="composer-row" style={[styles.row, wide ? floating.wide.composerRow : styles.rowNarrow]}>
-        {working ? <VoiceWorking onCancel={cancelVoice} /> : <AttachButton />}
-        <TextInput
-          ref={ref}
-          testID="composer-input"
-          multiline
-          editable={!working}
-          {...({ autoComplete: 'off', ...size.props } as object)}
-          value={snap.text}
-          onChangeText={control.change}
-          onContentSizeChange={size.onContentSizeChange}
-          onBlur={control.closeMenu}
-          placeholder={ui('chat.input')}
-          placeholderTextColor={tokens.color.dim}
-          accessibilityLabel={ui('chat.input')}
-          underlineColorAndroid="transparent"
-          {...enterProps(control.key, control.submit)}
-          style={[styles.input, wide ? floating.wide.composerField : styles.fieldNarrow, wide && styles.fieldWide, size.style, working && styles.gone]}
-        />
+        <View style={[styles.field, wide ? floating.wide.composerRow : styles.rowNarrow]}>
+          {working ? <VoiceWorking onCancel={cancel} /> : <AttachButton />}
+          <TextInput
+            ref={ref}
+            testID="composer-input"
+            multiline
+            editable={!working}
+            {...({ autoComplete: 'off', ...size.props } as object)}
+            value={snap.text}
+            onChangeText={control.change}
+            onContentSizeChange={size.onContentSizeChange}
+            onBlur={control.closeMenu}
+            placeholder={ui('chat.input')}
+            placeholderTextColor={tokens.color.dim}
+            accessibilityLabel={ui('chat.input')}
+            underlineColorAndroid="transparent"
+            {...enterProps(control.key, control.submit)}
+            style={[styles.input, wide ? floating.wide.composerField : styles.fieldNarrow, wide && styles.fieldWide, size.style, working && styles.gone]}
+          />
+          {recording ? <VoiceRecording since={recordingSince} onCancel={cancel} /> : null}
+        </View>
         {working ? null : (
           <>
             <VoiceButtons tag={tag} />
-            <RoundButton testID="composer-send" label={ui('chat.send')} onPress={control.submit} background={tokens.color.accent} busy={snap.busy}>
-              <Icon color={tokens.color.onAccent} name="send" size={20} width={1.7} />
-            </RoundButton>
+            <SendButton recording={recording} />
           </>
         )}
       </View>
@@ -118,6 +131,8 @@ export function Composer({ tag }: { tag: string }): React.JSX.Element {
 const styles = StyleSheet.create({
   compose: { position: 'relative', backgroundColor: tokens.color.panel, borderTopColor: tokens.color.line },
   row: { flexDirection: 'row', gap: 4 },
+  field: { flex: 1, minWidth: 0, flexDirection: 'row', gap: 4 },
+  sendSpace: { width: 40 },
   rowNarrow: { alignItems: 'flex-end' },
   input: {
     flex: 1,

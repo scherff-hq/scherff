@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
-import { ui } from '@scherff/client'
+import { countdownText, ui } from '@scherff/client'
 import { useHost } from '../host'
 import type { VoiceRecorder } from '../host'
 import { slopFor } from '../list/touch'
 import { useSession } from '../session'
 import { Spinner } from '../shell/Loader'
+import { useNow } from '../shell/useNow'
 import { tokens } from '../theme/tokens'
+import { Animate } from '../ui/Animate'
 import { data } from '../ui/data'
 import { Icon } from '../ui/Icon'
 import { Txt } from '../ui/Txt'
@@ -16,6 +18,11 @@ import type { VoiceControl } from './voice-control'
 
 const HOLD_MS = 250
 
+export function useHeld(): boolean {
+  const { platform } = useHost()
+  return platform === 'android' || platform === 'ios'
+}
+
 interface ButtonProps {
   tag: string
   control: VoiceControl
@@ -23,69 +30,46 @@ interface ButtonProps {
   auto: boolean
 }
 
-function HoldButton({ tag, control, recording, auto }: ButtonProps): React.JSX.Element {
-  const held = useRef(false)
+function MicButton({ tag, control, recording, auto }: ButtonProps): React.JSX.Element {
+  const held = useHeld()
+  const down = useRef(false)
   const letGo = () => {
-    if (!held.current) return
-    held.current = false
+    if (!down.current) return
+    down.current = false
     control.release()
   }
-  useEffect(
-    () => () => {
-      if (held.current) control.release()
-      held.current = false
-    },
-    [control],
-  )
+  const stops = recording && !held
+  const label = stops ? ui('voice.stop') : ui('voice.hold')
   return (
     <Pressable
       testID="composer-voice"
       role="button"
-      accessibilityLabel={ui('voice.hold')}
-      aria-label={ui('voice.hold')}
+      accessibilityLabel={label}
+      aria-label={label}
       hitSlop={slopFor(40)}
       delayLongPress={HOLD_MS}
-      onPress={control.toggleAuto}
+      onPress={() => {
+        if (stops) control.press(tag)
+        else control.toggleAuto()
+      }}
       onLongPress={() => {
-        held.current = true
+        if (recording) return
+        down.current = held
         control.press(tag)
       }}
       onTouchEnd={letGo}
       onTouchCancel={letGo}
-      style={[styles.hold, recording && styles.on]}
+      style={[styles.mic, recording && styles.on, recording && held && styles.big]}
     >
-      <Icon color={recording ? tokens.color.onAccent : tokens.color.dim} name="mic" size={20} />
-      <View testID="composer-voice-badge" {...data({ on: String(auto) })} style={[styles.badge, auto && styles.on]}>
-        <Text allowFontScaling={false} style={[styles.badgeText, auto && styles.badgeTextOn]}>
-          A
-        </Text>
-      </View>
+      <Icon color={recording ? tokens.color.onAccent : tokens.color.dim} name={stops ? 'square' : 'mic'} size={20} />
+      {recording ? null : (
+        <View testID="composer-voice-badge" {...data({ on: String(auto) })} style={[styles.badge, auto && styles.on]}>
+          <Text allowFontScaling={false} style={[styles.badgeText, auto && styles.badgeTextOn]}>
+            A
+          </Text>
+        </View>
+      )}
     </Pressable>
-  )
-}
-
-function ClickButtons({ tag, control, recording, auto }: ButtonProps): React.JSX.Element {
-  return (
-    <>
-      {recording ? (
-        <RoundButton testID="composer-voice-cancel" label={ui('voice.cancel')} onPress={control.cancel}>
-          <Icon color={tokens.color.dim} name="close" size={20} />
-        </RoundButton>
-      ) : null}
-      <RoundButton testID="composer-voice-auto" label={ui('voice.auto')} onPress={control.toggleAuto} background={auto ? tokens.color.accent : undefined}>
-        <Text style={[styles.auto, { color: auto ? tokens.color.onAccent : tokens.color.dim }]}>A</Text>
-      </RoundButton>
-      <RoundButton
-        testID="composer-voice"
-        label={recording ? ui('voice.stop') : ui('voice.record')}
-        onPress={() => {
-          control.press(tag)
-        }}
-        background={recording ? tokens.color.accent : undefined}
-      >
-        <Icon color={recording ? tokens.color.onAccent : tokens.color.dim} name={recording ? 'square' : 'mic'} size={20} />
-      </RoundButton>
-    </>
   )
 }
 
@@ -108,11 +92,15 @@ function Voice({ tag, recorder }: { tag: string; recorder: VoiceRecorder }): Rea
       alive = false
     }
   }, [session.api])
+  useEffect(
+    () => () => {
+      control.release()
+    },
+    [control, tag],
+  )
   if (!enabled) return null
   const recording = state.kind === 'recording' && state.conversationId === tag
-  const props = { tag, control, recording, auto }
-  const { platform } = session.host
-  return platform === 'android' || platform === 'ios' ? <HoldButton {...props} /> : <ClickButtons {...props} />
+  return <MicButton tag={tag} control={control} recording={recording} auto={auto} />
 }
 
 export function VoiceButtons({ tag }: { tag: string }): React.JSX.Element | null {
@@ -122,15 +110,42 @@ export function VoiceButtons({ tag }: { tag: string }): React.JSX.Element | null
 
 const nothing = (): (() => void) => () => undefined
 
-export function useVoiceCancel(tag: string): (() => void) | undefined {
+interface VoiceActivity {
+  recordingSince: number | undefined
+  working: boolean
+  cancel: () => void
+}
+
+const QUIET: VoiceActivity = { recordingSince: undefined, working: false, cancel: () => undefined }
+
+export function useVoiceActivity(tag: string): VoiceActivity {
   const session = useSession()
   const { recorder } = useHost()
   const control = recorder === undefined ? undefined : voiceOf(session, recorder)
-  const working = useSyncExternalStore(control?.subscribe ?? nothing, () => {
-    const state = control?.snapshot().state
-    return state?.kind === 'working' && state.conversationId === tag
-  })
-  return working ? control?.cancel : undefined
+  const state = useSyncExternalStore(control?.subscribe ?? nothing, () => control?.snapshot().state)
+  if (control === undefined || state === undefined || !('conversationId' in state) || state.conversationId !== tag) return QUIET
+  return { recordingSince: state.kind === 'recording' ? state.startedAt : undefined, working: state.kind === 'working', cancel: control.cancel }
+}
+
+export function VoiceRecording({ since, onCancel }: { since: number; onCancel: () => void }): React.JSX.Element {
+  const held = useHeld()
+  const time = countdownText((useNow(1000) - since) / 1000)
+  const line = ui('voice.recording', { time })
+  return (
+    <View testID="composer-voice-recording" style={[styles.working, styles.over, held && styles.clear]}>
+      <Animate name="statusPulse">
+        <View style={styles.dot} />
+      </Animate>
+      <Txt numberOfLines={1} style={styles.recordingText}>
+        {held ? `${line} · ${ui('voice.letGo')}` : line}
+      </Txt>
+      {held ? null : (
+        <RoundButton testID="composer-voice-cancel" label={ui('voice.cancel')} onPress={onCancel}>
+          <Icon color={tokens.color.dim} name="close" size={20} />
+        </RoundButton>
+      )}
+    </View>
+  )
 }
 
 export function VoiceWorking({ onCancel }: { onCancel: () => void }): React.JSX.Element {
@@ -160,9 +175,13 @@ const styles = StyleSheet.create({
     backgroundColor: tokens.color.field,
   },
   workingText: { flex: 1, minWidth: 0, color: tokens.color.dim, fontSize: tokens.font.size },
-  auto: { fontFamily: tokens.font.family, fontSize: 15, fontWeight: '700' },
-  hold: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  over: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
+  clear: { paddingRight: 16 },
+  dot: { width: 12, height: 12, borderRadius: 6, backgroundColor: tokens.color.err },
+  recordingText: { flex: 1, minWidth: 0, color: tokens.color.text, fontSize: tokens.font.size },
+  mic: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   on: { backgroundColor: tokens.color.accent },
+  big: { transform: [{ scale: 1.5 }] },
   badge: {
     position: 'absolute',
     right: 3,
