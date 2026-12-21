@@ -36,6 +36,7 @@ function serve(options: WebOptions, api: Api, handle: Handler): Bun.Server<Socke
     maxRequestBodySize: FILE_PUT_MAX_BYTES + BODY_SLACK,
     fetch: (request, bound) => handle(request, bound, bound),
     websocket: {
+      perMessageDeflate: true,
       open: (socket) => {
         api.hub.attach(socket)
       },

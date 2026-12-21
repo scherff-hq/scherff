@@ -1,7 +1,7 @@
 import type { AdapterContext, CoreEvent } from '@scherff/sdk'
 import type { DevicesFrame, SocketFrame } from '@scherff/client/schemas'
 import { SOCKET_CLOSE_UNAUTHORIZED } from '@scherff/client/schemas'
-import { eventForApi, hasRead, understandsRead } from './compat'
+import { eventForApi, hasRead, understandsMissed, understandsRead } from './compat'
 import type { StreamOwners } from './terminal'
 
 export interface SocketData {
@@ -14,7 +14,7 @@ export interface SocketData {
 
 export interface HubSocket {
   data: SocketData
-  send(text: string): number
+  send(text: string, compress?: boolean): number
   close(code?: number, reason?: string): void
   getBufferedAmount(): number
 }
@@ -47,6 +47,7 @@ export interface SocketHubDeps {
 export const RING_MAX = 2000
 const BUFFER_LIMIT_BYTES = 8 * 1024 * 1024
 const CLOSE_TOO_SLOW = 1013
+const COMPRESS_MIN_CHARS = 1024
 const BEAT_MS = 30_000
 const VISIBLE_TTL_MS = 60_000
 const IDLE_MS = 120_000
@@ -55,6 +56,23 @@ const BEAT = JSON.stringify({ kind: 'beat' })
 const isTransient = (event: CoreEvent): boolean => event.type.startsWith('term.')
 
 const frame = (event: CoreEvent): string => JSON.stringify({ kind: 'event', event })
+
+function superseding(event: CoreEvent): string | undefined {
+  if (event.type === 'dashboard.updated') return event.type
+  return event.type === 'message.updated' ? event.message.id : undefined
+}
+
+function withoutSuperseded(events: CoreEvent[]): CoreEvent[] {
+  const newest = new Map<string, CoreEvent>()
+  for (const event of events) {
+    const key = superseding(event)
+    if (key !== undefined) newest.set(key, event)
+  }
+  return events.filter((event) => {
+    const key = superseding(event)
+    return key === undefined || newest.get(key) === event
+  })
+}
 
 class Hub implements SocketHub {
   private readonly sockets = new Set<HubSocket>()
@@ -169,7 +187,7 @@ class Hub implements SocketHub {
         this.idle(socket.data.sessionId)
         return
       }
-      socket.send(text)
+      socket.send(text, text.length >= COMPRESS_MIN_CHARS)
     } catch (error) {
       this.warn('socket send failed', error)
     }
@@ -192,7 +210,10 @@ class Hub implements SocketHub {
       this.deliver(socket, frame({ type: 'resync', seq: this.head, at: Date.now() }))
       return
     }
-    for (const event of this.ring) if (event.seq > since) this.deliver(socket, frame(eventForApi(socket.data.api, event)))
+    const { api } = socket.data
+    const missed = withoutSuperseded(this.ring.filter((event) => event.seq > since)).map((event) => eventForApi(api, event))
+    if (understandsMissed(api)) this.deliver(socket, JSON.stringify({ kind: 'events', events: missed }))
+    else for (const event of missed) this.deliver(socket, frame(event))
   }
 
   private idle(sessionId: string): void {

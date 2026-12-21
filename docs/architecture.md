@@ -105,7 +105,8 @@ Live only has three states per folder: live only, show all, inherit (stored as `
 
 WebSocket at `<base>ws?since=<seq>`. Each text frame is JSON with a `kind`:
 
-- `event`: a core event with its `seq`. A client that reconnects passes the last `seq` it saw and receives what it missed in order; a `since` older than the adapter keeps (it holds the last 2000 events) is answered with a `resync` event and the client reloads `boot`. Terminal events are not replayed.
+- `event`: a core event with its `seq`. A client that reconnects passes the last `seq` it saw and receives what it missed in order; a `since` older than the adapter keeps (it holds the last 2000 events) is answered with a `resync` event and the client reloads `boot`. Terminal events are not replayed. Of the missed `dashboard.updated` events only the newest is sent, and of the missed edits of one message only the newest.
+- `events`: everything a reconnecting client missed, in one frame, so it is drawn once. Sent instead of single `event` frames to a client that asks with `?api=3`.
 - `prefs` and `folders`: the new state after a change made by another client of the same owner.
 - `devices`: the paired device list after a pairing or a removal (without `current`).
 - `beat`: sent every 30 seconds to device sockets only, so a client can notice a dead connection.

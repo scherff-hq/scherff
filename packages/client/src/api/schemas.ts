@@ -176,6 +176,7 @@ export const folderArrangeRequestSchema = z.object({
 
 export const socketFrameSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('event'), event: coreEventSchema }),
+  z.object({ kind: z.literal('events'), events: z.array(coreEventSchema) }),
   z.object({ kind: z.literal('prefs'), prefs: prefsSchema }),
   z.object({ kind: z.literal('folders'), folders: z.array(folderSchema), placements: z.array(placementSchema) }),
   devicesFrameSchema,

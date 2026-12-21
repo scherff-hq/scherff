@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test'
 import { createApiClient } from '../src/api-client'
 import { socketFrameSchema } from '../src/api/schemas'
 import { FRAME_KINDS, connectSocket } from '../src/socket'
-import { applyBoot, createState, unreadOf } from '../src/state'
+import { applyBoot, createState, subscribe, unreadOf } from '../src/state'
 import { bootPayload, conversation, fakeApi, fakeSockets, manualTimers, message, settle, ulid } from './support'
 
 const c1 = conversation(1)
@@ -37,7 +37,7 @@ const created = (seq: number, n: number, conversationId: string) => ({
 
 test('connects to ws with the last seen sequence', () => {
   const { sockets } = rig(5)
-  expect(sockets.opened[0]?.url).toBe('wss://panel.test/app/ws?since=5&api=2')
+  expect(sockets.opened[0]?.url).toBe('wss://panel.test/app/ws?since=5&api=3')
 })
 
 test('reconnect dedupes: replayed events do not duplicate and unread counts once', async () => {
@@ -49,12 +49,36 @@ test('reconnect dedupes: replayed events do not duplicate and unread counts once
   timers.fire()
   await settle()
   const second = sockets.opened[1]
-  expect(second?.url).toBe('wss://panel.test/app/ws?since=6&api=2')
+  expect(second?.url).toBe('wss://panel.test/app/ws?since=6&api=3')
   second?.open()
   second?.send(created(6, 9, c2.id))
   second?.send(created(7, 10, c2.id))
   expect(state.messages.get(c2.id)?.map((m) => m.id)).toEqual([ulid(9), ulid(10)])
   expect(unreadOf(state, c2.id)).toBe(2)
+})
+
+test('the events missed while away arrive in one frame and are drawn once', () => {
+  const { sockets, state } = rig()
+  let drawn = 0
+  subscribe(state, () => {
+    drawn += 1
+  })
+  sockets.opened[0]?.send({ kind: 'events', events: [created(6, 9, c2.id).event, created(7, 10, c2.id).event, created(8, 11, c1.id).event] })
+  expect(drawn).toBe(1)
+  expect(state.seq).toBe(8)
+  expect(state.messages.get(c2.id)?.map((m) => m.id)).toEqual([ulid(9), ulid(10)])
+  expect(unreadOf(state, c2.id)).toBe(2)
+})
+
+test('missed events that arrive during a reload are applied after the snapshot', async () => {
+  const { sockets, state, fake } = rig()
+  fake.on('GET', 'boot', () => ({ body: bootPayload({ conversations: [c1, c2], seq: 6 }) }))
+  sockets.opened[0]?.open()
+  sockets.opened[0]?.send({ kind: 'event', event: { type: 'resync', seq: 6, at: 1 } })
+  sockets.opened[0]?.send({ kind: 'events', events: [created(6, 9, c2.id).event, created(7, 10, c2.id).event] })
+  await settle()
+  expect(state.seq).toBe(7)
+  expect(state.messages.get(c2.id)?.map((m) => m.id)).toEqual([ulid(10)])
 })
 
 test('backoff doubles from one second to a thirty second cap and resets after an open', async () => {
@@ -260,7 +284,7 @@ test('an event that arrives while a resync reload fails does not move the sequen
   first?.drop()
   timers.fire()
   await settle()
-  expect(sockets.opened[1]?.url).toBe('wss://panel.test/app/ws?since=100&api=2')
+  expect(sockets.opened[1]?.url).toBe('wss://panel.test/app/ws?since=100&api=3')
 })
 
 test('a message that arrives during the reload survives the snapshot and one the snapshot holds is not counted twice', async () => {

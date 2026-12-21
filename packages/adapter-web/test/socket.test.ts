@@ -69,6 +69,48 @@ test('catch up by seq: a socket with since gets the missed events in order, a so
   expect(current.frames).toEqual([])
 })
 
+test('catch up sends only the newest dashboard and the newest edit of a message', async () => {
+  const { core, site, cookie } = await up((c) => {
+    c.emit({ type: 'message.created', message: message(11, ulid(1)) })
+    for (let i = 0; i < 50; i++) c.emit({ type: 'dashboard.updated', state: c.dashboard })
+    c.emit({ type: 'message.updated', message: message(11, ulid(1)) })
+    c.emit({ type: 'message.updated', message: message(11, ulid(1)) })
+    c.emit({ type: 'message.updated', message: message(12, ulid(1)) })
+  })
+  const caught = await openSocket(site, cookie, '?since=0&api=2')
+  await caught.waitFor(4)
+  await Bun.sleep(30)
+  expect(caught.frames.map((f) => (f as { event: { seq: number } }).event.seq)).toEqual([1, 51, 53, 54])
+  core.emit({ type: 'dashboard.updated', state: core.dashboard })
+  await caught.waitFor(5)
+  expect(eventTypes(caught.frames).at(-1)).toBe('dashboard.updated')
+})
+
+test('a client that understands it gets everything it missed in one frame', async () => {
+  const { core, site, cookie } = await up((c) => {
+    for (let i = 1; i <= 5; i++) c.emit({ type: 'message.created', message: message(10 + i, ulid(1)) })
+  })
+  const caught = await openSocket(site, cookie, '?since=2&api=3')
+  await caught.waitFor(1)
+  await Bun.sleep(30)
+  expect(caught.frames).toHaveLength(1)
+  const frame = socketFrameSchema.parse(caught.frames[0])
+  expect(frame.kind === 'events' ? frame.events.map((event) => event.seq) : undefined).toEqual([3, 4, 5])
+  core.emit({ type: 'message.created', message: message(30, ulid(1)) })
+  await caught.waitFor(2)
+  expect(eventTypes(caught.frames.slice(1))).toEqual(['message.created'])
+})
+
+test('large frames are compressed on the wire and small ones are not', () => {
+  const core = fakeCore()
+  const hub = createSocketHub({ ctx: core.ctx, streams: { ownerOf: () => undefined, forget: () => undefined }, recheckMs: 60_000 })
+  const socket = fakeSocket()
+  hub.attach(socket)
+  hub.push({ kind: 'prefs', prefs: { liveOnly: true, liveOnlyFolders: {}, pinned: [] } })
+  hub.push({ kind: 'prefs', prefs: { liveOnly: true, liveOnlyFolders: {}, pinned: Array.from({ length: 200 }, (_, i) => ulid(i)) } })
+  expect(socket.compressed).toEqual([false, true])
+})
+
 test('catch up by seq: a since older than anything kept yields resync first', async () => {
   const { site, cookie } = await up((c) => {
     for (let i = 1; i <= 6; i++) c.emit({ type: 'message.created', message: message(10 + i, ulid(1)) })
@@ -166,6 +208,7 @@ test('a password change from another process closes the socket at the next reche
 })
 
 interface FakeSocket extends HubSocket {
+  compressed: boolean[]
   sent: string[]
   closedWith: [number, string | undefined][]
   buffered: number
@@ -176,12 +219,14 @@ function fakeSocket(sessionId = 's1'): FakeSocket {
   const socket: FakeSocket = {
     data: { sessionId, kind: 'cookie', check: () => Promise.resolve(true), since: undefined, api: 2 },
     sent: [],
+    compressed: [],
     closedWith: [],
     buffered: 0,
     fail: false,
-    send(text) {
+    send(text, compress) {
       if (socket.fail) throw new Error('socket is gone')
       socket.sent.push(text)
+      socket.compressed.push(compress === true)
       return text.length
     },
     close(code, reason) {

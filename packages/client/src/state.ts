@@ -39,6 +39,7 @@ export interface State {
   epoch: number
   quotaWaitMs: number
   link: 'up' | 'down'
+  drawing: 'now' | 'held' | 'due'
   locale: Locale
   hubLocale: Locale
   userLocale: Locale | undefined
@@ -66,6 +67,7 @@ export function createState(): State {
     epoch: 0,
     quotaWaitMs: QUOTA_WAIT_SECONDS_DEFAULT * 1000,
     link: 'up',
+    drawing: 'now',
     locale: 'en',
     hubLocale: 'en',
     userLocale: undefined,
@@ -85,6 +87,10 @@ export function subscribe(state: State, listener: () => void): () => void {
 }
 
 function emit(state: State): void {
+  if (state.drawing !== 'now') {
+    state.drawing = 'due'
+    return
+  }
   for (const listener of state.listeners) listener()
 }
 
@@ -261,6 +267,17 @@ export function applyEvent(state: State, event: CoreEvent): void {
   emit(state)
 }
 
+function applyMissed(state: State, events: CoreEvent[]): void {
+  state.drawing = 'held'
+  try {
+    for (const event of events) applyEvent(state, event)
+  } finally {
+    const due = (state.drawing as State['drawing']) === 'due'
+    state.drawing = 'now'
+    if (due) emit(state)
+  }
+}
+
 function received(state: State, notification: Notification): void {
   if (state.notifications.some((item) => item.id === notification.id)) return
   state.notifications = [...state.notifications, notification].sort((a, b) => a.id.localeCompare(b.id))
@@ -269,6 +286,10 @@ function received(state: State, notification: Notification): void {
 export function applyFrame(state: State, frame: SocketFrame): void {
   if (frame.kind === 'event') {
     applyEvent(state, frame.event)
+    return
+  }
+  if (frame.kind === 'events') {
+    applyMissed(state, frame.events)
     return
   }
   if (frame.kind === 'beat') return

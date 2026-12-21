@@ -105,7 +105,8 @@ Yalnızca-canlı, klasör başına üç durumdur: yalnızca canlı, hepsini gös
 
 `<base>ws?since=<seq>` adresinde WebSocket. Her metin çerçevesi bir `kind` taşıyan JSON'dur:
 
-- `event`: `seq` ile bir çekirdek olayı. Yeniden bağlanan istemci gördüğü son `seq` değerini verir ve kaçırdıklarını sırayla alır; adapter'ın tuttuğundan (son 2000 olay) daha eski bir `since`, bir `resync` olayıyla yanıtlanır ve istemci `boot`'u yeniden yükler. Terminal olayları yeniden oynatılmaz.
+- `event`: `seq` ile bir çekirdek olayı. Yeniden bağlanan istemci gördüğü son `seq` değerini verir ve kaçırdıklarını sırayla alır; adapter'ın tuttuğundan (son 2000 olay) daha eski bir `since`, bir `resync` olayıyla yanıtlanır ve istemci `boot`'u yeniden yükler. Terminal olayları yeniden oynatılmaz. Kaçırılan `dashboard.updated` olaylarından yalnızca en yenisi, bir mesajın kaçırılan düzenlemelerinden de yalnızca en yenisi gönderilir.
+- `events`: yeniden bağlanan istemcinin kaçırdığı her şey tek çerçevede; böylece ekran bir kez çizilir. `?api=3` ile soran istemciye tek tek `event` çerçevelerinin yerine gönderilir.
 - `prefs` ve `folders`: aynı sahibin başka bir istemcisinin yaptığı değişiklikten sonraki yeni durum.
 - `devices`: bir eşleme ya da kaldırmadan sonra eşlenmiş cihaz listesi (`current` olmadan).
 - `beat`: yalnızca cihaz soketlerine her 30 saniyede gönderilir; böylece istemci ölü bir bağlantıyı fark edebilir.
