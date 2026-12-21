@@ -169,7 +169,7 @@ export class AgentCore {
       permissions: this.hooks.open(),
       ...(this.deps.onMemorySettings ? { memory: true as const } : {}),
       ...(this.deps.toolkit ? { toolkit: true as const } : {}),
-      ...(this.deps.connections ? { connections: true as const } : {}),
+      ...(this.deps.connections ? { connections: true as const, hubConnections: true as const } : {}),
     }
   }
 

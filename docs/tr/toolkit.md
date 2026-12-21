@@ -27,11 +27,11 @@ Başlık ve ortam değişkeni değerleri yalnızca hub'da, hub ana klasöründek
 
 Makinelere gerçek adres yerine `<hub adresi>/agent/mcp/<id>` verilir. Hub makineyi doğrular, gerçek başlıkları ekler, isteği iletir ve yanıtı tamponlamadan akıtarak geri verir. Gerçek sunucunun girişinden hiçbir şey makineye ulaşmaz. Sunucu 401 dönerse ya da yönlendirirse makine giriş sayfası değil, düz bir hata görür.
 
-Proxy için Caddy'de değişiklik gerekmez: Docker kurulumu `/agent*` yolunu zaten hub'a yollar ve Caddy `text/event-stream` yanıtlarını bekletmeden geçirir.
+Proxy için Caddy'de değişiklik gerekmez: Docker kurulumu `/agent*` yolunu zaten hub'a yollar ve Caddy `text/event-stream` yanıtlarını bekletmeden geçirir. `/agent/model/` altındaki model proxy'sinin daha sıkı gereksinimleri vardır; bkz. [install/hub-bare.md](install/hub-bare.md#3-önüne-https-koyun).
 
 ## Makineye özel erişim anahtarı
 
-Her makine kendine ait rastgele bir erişim anahtarı alır. Hub yalnızca özetini (hash) saklar. Agent anahtarı `~/.scherff/toolkit/credential` dosyasında tutar (kip 600). Codex (`~/.codex/config.toml`), Gemini CLI (`~/.gemini/settings.json`) ve Antigravity (`~/.gemini/config/mcp_config.json`) anahtarı kaydın `Authorization` başlığında taşır; agent anahtarı bu dosyalara yazarken dosyaları kip 600 yapar. Claude anahtarı hiç taşımaz: kaydı, kimlik dosyasını okuyan küçük bir yardımcıyı çalıştırır. Yalnızca proxy için geçerlidir; panel ya da makine bağlantısı için geçmez. "Erişim anahtarını yenile" yenisini üretir: makine yeniden bağlanınca alır, eski anahtar hemen durur. Makineyi iptal etmek anahtarını da kaldırır.
+Her makine kendine ait rastgele bir erişim anahtarı alır. Hub yalnızca özetini (hash) saklar. Agent anahtarı `~/.scherff/toolkit/credential` dosyasında tutar (kip 600). Codex (`~/.codex/config.toml`), Gemini CLI (`~/.gemini/settings.json`) ve Antigravity (`~/.gemini/config/mcp_config.json`) anahtarı kaydın `Authorization` başlığında taşır; agent anahtarı bu dosyalara yazarken dosyaları kip 600 yapar. Claude anahtarı hiç taşımaz: kaydı, kimlik dosyasını okuyan küçük bir yardımcıyı çalıştırır. Yalnızca proxy için geçerlidir; panel ya da makine bağlantısı için geçmez. "Erişim anahtarını yenile" yenisini üretir: makine yeniden bağlanınca alır, eski anahtar hemen durur. Makineyi iptal etmek anahtarını da kaldırır. Aynı anahtar, Hesaplar ekranındaki API bağlantıları için model proxy'sini de açar; bu yüzden yenilemeden sonra zaten açık olan API oturumları yeniden açılmalıdır. MCP ve abonelik oturumları etkilenmez.
 
 ## Scherff bir makineye ne yazar
 

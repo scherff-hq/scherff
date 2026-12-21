@@ -46,10 +46,13 @@ Docker'da `docker compose logs hub` yalnızca hub'ın konsol çıktısını gös
 
 ## API bağlantıları
 
-- "Sağlayıcı bu anahtarı kabul etmedi": anahtar yanlış yazılmış, iptal edilmiş ya da başka bir sağlayıcıya ait. Yenisini oluşturun, bağlantıyı kaldırıp yeniden ekleyin.
-- "Sağlayıcıya ulaşılamadı": makinenin kendisi 15 saniye içinde sağlayıcıya ulaşamadı. İnternet erişimini ya da vekil sunucusunu kontrol edin.
+- Hub, sağlayıcının reddettiği bir anahtarı (yanlış yazılmış, iptal edilmiş ya da başka bir sağlayıcıya ait) kaydetmez; hiçbir şey saklanmaz. Yeni bir anahtar oluşturup yeniden ekleyin.
+- Hub, kaydederken 15 saniye içinde sağlayıcıya ulaşamadı: hub'ın internet erişimini ya da vekil sunucusunu kontrol edin. Makinelerin sağlayıcıya ulaşması gerekmez; yalnızca hub ulaşır.
 - "Anahtar çalışıyor ama sağlayıcı hiç model listelemedi": anahtarın çalışma alanının model erişimi yok; sağlayıcıdaki sınırlarına bakın.
-- "Bu adla bir bağlantı zaten var": adlar makine başına tektir, hesap e-postalarıyla da çakışamaz.
+- Bu adla bir bağlantı zaten var: adlar hub genelinde tektir, her makinenin hesap e-postalarıyla da çakışamaz.
+- Bir API anahtarının altında makinede "ajan güncellenmeli" yazıyor: agent'ı bu özellikten eski. Güncelleyin ([install/agent.md](install/agent.md)); o makinede daha önce yapılmış bağlantılar çalışmaya devam eder.
+- "Erişim anahtarını yenile"den sonra API bağlantısındaki oturumlar başarısız oluyor ya da 401 dönüyor: yenilemeden önce açık olan oturumlar eski anahtarı tutuyor. Yeniden açın.
+- Uzun yanıtlar bir dakika sonra kesiliyor ya da büyük bir görsel 413 ile reddediliyor: ters vekil `/agent/model/` yolunda tamponluyor, zaman aşımına uğratıyor ya da gövdeyi sınırlıyor. Bkz. [install/hub-bare.md](install/hub-bare.md#3-önüne-https-koyun).
 - Siz seçmedikçe hiçbir oturum API bağlantısıyla başlamaz; sonraki yeni oturum yine abonelik hesabınızla açılır.
 - Oturumun dolar tutarı, konuşma kaydından ve herkese açık fiyatlardan yapılan bir tahmindir. Oturumun o bağlantıya geçtiği andan sonrasını kapsar ve Claude Code'un konuşma kaydına yazmadığı istekleri içermez; sağlayıcının faturası bu yüzden biraz daha yüksek olabilir. Yalnızca token görünüyorsa fiyat listesinde o model yoktur ya da liste henüz inmemiştir.
 

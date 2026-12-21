@@ -5,7 +5,11 @@ import type { ToolkitTokenRepo } from '../store/toolkit-tokens'
 import { bearerToken } from '../wire/ws-server'
 import { hashToken } from '../wire/machine-registry'
 import type { EntrySecrets, ToolkitSecrets } from './secrets'
+import { Streams, guarded, readBody } from './relay-support'
+import type { HttpServer } from './relay-support'
 import { loadToolkit, upstreamAllowed } from './toolkit-store'
+
+export type { HttpServer }
 
 const FORWARDED = ['content-type', 'accept', 'mcp-session-id', 'mcp-protocol-version', 'last-event-id']
 const SESSION_HEADER = 'mcp-session-id'
@@ -42,40 +46,10 @@ export interface McpProxyDeps {
   now?: () => number
 }
 
-export interface HttpServer {
-  timeout(request: Request, seconds: number): void
-}
-
 export type McpProxy = (request: Request, id: string, server: HttpServer) => Promise<Response>
 
 function rpcError(status: number, message: string): Response {
   return Response.json({ jsonrpc: '2.0', error: { code: JSON_RPC_ERROR, message }, id: null }, { status })
-}
-
-async function readBody(request: Request): Promise<Uint8Array<ArrayBuffer> | undefined> {
-  if (request.body === null) return new Uint8Array()
-  const declared = Number(request.headers.get('content-length') ?? 0)
-  if (declared > TOOLKIT_BODY_MAX_BYTES) return undefined
-  const chunks: Uint8Array[] = []
-  let total = 0
-  const reader = request.body.getReader()
-  for (;;) {
-    const { done, value } = await reader.read()
-    if (done) break
-    total += value.byteLength
-    if (total > TOOLKIT_BODY_MAX_BYTES) {
-      await reader.cancel()
-      return undefined
-    }
-    chunks.push(value)
-  }
-  const body = new Uint8Array(total)
-  let at = 0
-  for (const chunk of chunks) {
-    body.set(chunk, at)
-    at += chunk.byteLength
-  }
-  return body
 }
 
 function upstreamHeaders(request: Request, secrets: Record<string, string>): Headers {
@@ -115,46 +89,6 @@ class Sessions {
   }
 }
 
-class Streams {
-  private readonly open = new Map<string, number>()
-
-  take(machineId: string): (() => void) | undefined {
-    const now = this.open.get(machineId) ?? 0
-    if (now >= TOOLKIT_STREAMS_PER_MACHINE) return undefined
-    this.open.set(machineId, now + 1)
-    let released = false
-    return () => {
-      if (released) return
-      released = true
-      const left = (this.open.get(machineId) ?? 1) - 1
-      if (left <= 0) this.open.delete(machineId)
-      else this.open.set(machineId, left)
-    }
-  }
-}
-
-function guarded(body: ReadableStream<Uint8Array>, release: () => void): ReadableStream<Uint8Array> {
-  const reader = body.getReader()
-  return new ReadableStream<Uint8Array>({
-    async pull(controller) {
-      try {
-        const { done, value } = await reader.read()
-        if (done) {
-          release()
-          controller.close()
-        } else controller.enqueue(value)
-      } catch (e) {
-        release()
-        controller.error(e)
-      }
-    },
-    cancel(reason) {
-      release()
-      return reader.cancel(reason)
-    },
-  })
-}
-
 interface Call {
   request: Request
   entry: ToolkitRemote
@@ -165,7 +99,7 @@ interface Call {
 
 class Relay {
   private readonly sessions = new Sessions()
-  private readonly streams = new Streams()
+  private readonly streams = new Streams(TOOLKIT_STREAMS_PER_MACHINE)
   private readonly send: typeof fetch
 
   constructor(private readonly deps: McpProxyDeps) {
@@ -181,7 +115,7 @@ class Relay {
     if (early !== undefined) return early
     const release = this.streams.take(machineId)
     if (release === undefined) return rpcError(503, 'too many open streams')
-    const body = request.method === 'POST' ? await readBody(request).catch(() => undefined) : undefined
+    const body = request.method === 'POST' ? await readBody(request, TOOLKIT_BODY_MAX_BYTES).catch(() => undefined) : undefined
     if (request.method === 'POST' && body === undefined) {
       release()
       return rpcError(413, 'request too large')

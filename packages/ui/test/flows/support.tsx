@@ -45,6 +45,15 @@ export function focus(rig: ControlRig, id: string): void {
 
 export const quotaRig = (options: Parameters<typeof controlRig>[0] = {}) => controlRig({ section: 'quota', ...options })
 
+export async function addAccount(rig: ControlRig, machine = 'm1', provider?: string): Promise<void> {
+  rig.press('accounts-add')
+  await flush()
+  chip(rig, 'aa-machine', machine)
+  if (provider !== undefined) chip(rig, 'aa-provider', provider)
+  rig.press('aa-continue')
+  await flush()
+}
+
 export async function opened(options: Parameters<typeof controlRig>[0] = {}): Promise<ControlRig> {
   const rig = await controlRig(options)
   rig.press('ctl-new')

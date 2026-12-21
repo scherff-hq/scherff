@@ -34,6 +34,7 @@ import type { Transcripts } from './transcripts/create-transcripts'
 import type { Clock } from './util/clock'
 import type { MachineRegistry } from './wire/machine-registry'
 import { WsServer } from './wire/ws-server'
+import type { WsServerOptions } from './wire/ws-server'
 import { createHubRepo } from './memory/hub-repo'
 import type { HubRepo } from './memory/hub-repo'
 import { serveMemoryGit } from './memory/git-http'
@@ -41,6 +42,8 @@ import { createBackend } from './backend'
 import type { ActionHandlers } from './input/common'
 import { createToolkitSecrets } from './toolkit/secrets'
 import { createMcpProxy } from './toolkit/mcp-proxy'
+import { createConnectionSecrets } from './connections/connection-store'
+import { createModelProxy } from './connections/model-proxy'
 
 export interface AssembleOptions {
   home: string
@@ -134,6 +137,7 @@ function controlOptions(options: AssembleOptions, base: Base, input: Input, tran
     transcripts,
     hubRepo,
     toolkit: { secrets: createToolkitSecrets(options.home), allowLoopbackHttp: options.allowLoopbackHttp ?? false },
+    connections: { secrets: createConnectionSecrets(options.home) },
     config: controlConfig(options.config),
     log: options.log,
   }
@@ -233,6 +237,24 @@ function pluginServices(options: AssembleOptions, base: Base, modules: Modules, 
   }
 }
 
+function proxies(options: AssembleOptions, control: Control, log: AssembleOptions['log']): Pick<WsServerOptions, 'mcp' | 'model'> {
+  return {
+    mcp: createMcpProxy({
+      settings: options.store.settings,
+      tokens: options.store.toolkitTokens,
+      secrets: control.toolkit.secrets,
+      log: log('mcp'),
+      allowLoopbackHttp: options.allowLoopbackHttp ?? false,
+    }),
+    model: createModelProxy({
+      settings: options.store.settings,
+      tokens: options.store.toolkitTokens,
+      secrets: control.connections.secrets,
+      log: log('model'),
+    }),
+  }
+}
+
 export async function assemble(options: AssembleOptions): Promise<Assembled> {
   const { config, registry, log } = options
   const failure = log('core')
@@ -277,13 +299,7 @@ export async function assemble(options: AssembleOptions): Promise<Assembled> {
         base.links.connect(conn)
       },
       http: (req, rest, machine) => serveMemoryGit(req, rest, machine.id, hubRepo),
-      mcp: createMcpProxy({
-        settings: options.store.settings,
-        tokens: options.store.toolkitTokens,
-        secrets: control.toolkit.secrets,
-        log: log('mcp'),
-        allowLoopbackHttp: options.allowLoopbackHttp ?? false,
-      }),
+      ...proxies(options, control, log),
       onError: failure,
       log: failure,
     })

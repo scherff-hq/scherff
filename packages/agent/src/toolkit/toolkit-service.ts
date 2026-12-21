@@ -3,6 +3,7 @@ import {
   TOOLKIT_DETAIL_MAX,
   TOOLKIT_FOUND_MAX,
   TOOLKIT_STATUS_MAX,
+  type HubConnection,
   type ToolkitEntry,
   type ToolkitEntryStatus,
   type ToolkitImported,
@@ -28,6 +29,7 @@ export interface ToolkitServiceDeps {
   context(): ToolkitContext
   send(status: ToolkitStatus): void
   onError(e: unknown): void
+  connections?: { sync(input: { connections: HubConnection[]; credential: string }): void }
 }
 
 function desiredOf(entry: ToolkitEntry, proxyBase: string): DesiredEntry | undefined {
@@ -90,10 +92,22 @@ export class ToolkitService {
     for (const entry of settings.list) if (entry.kind === 'stdio') writeStdioEnv(home, entry.name, settings.stdioEnv?.[entry.id] ?? {})
   }
 
+  private syncConnections(settings: ToolkitSettings): void {
+    const { connections } = this.deps
+    const credential = readCredential(this.deps.scherffHome)
+    if (connections === undefined || settings.connections === undefined || credential === undefined) return
+    try {
+      connections.sync({ connections: settings.connections, credential })
+    } catch (e) {
+      this.deps.onError(e)
+    }
+  }
+
   private async run(settings: ToolkitSettings): Promise<void> {
     this.entries = []
     try {
       this.storeInputs(settings)
+      this.syncConnections(settings)
       const desired = settings.list.flatMap((entry) => desiredOf(entry, settings.proxyBase) ?? [])
       this.entries = statusesOf(settings.list, await applyToolkit(this.deps.context(), desired)).slice(0, TOOLKIT_STATUS_MAX)
     } catch (e) {

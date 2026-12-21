@@ -144,7 +144,6 @@ export const WEB_KEYS = [
   'control.logged_out',
   'control.logged_in',
   'control.login_account',
-  'control.add_account',
   'control.provider_login',
   'control.install_provider',
   'control.remove_account',

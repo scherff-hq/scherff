@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'bun:test'
 import { act } from 'react'
 import { cleanup, fireEvent } from '@testing-library/react'
-import { t } from '@scherff/sdk/browser'
+import { formatCost, t } from '@scherff/sdk/browser'
 import { en, setUiLocale, tr } from '@scherff/client'
 import { controlRig, dashboard, flush, session, ulid } from './support'
 
@@ -169,4 +169,17 @@ test('opening the sessions card shows the first screen of rows at once without a
   expect(rig.fake.calls.length).toBe(calls)
   await flush()
   expect(rig.all('session').length).toBe(40)
+})
+
+test('a session with cost shows it under the context line', async () => {
+  const entry = session(1, { context: { used: 1000, limit: 200000 }, cost: { usd: 1.234, tokens: 5000 } })
+  const rig = await controlRig({ dashboard: dashboard({ sessions: [entry] }), section: 'sessions' })
+  expect(rig.text('session-cost')).toBe(formatCost({ usd: 1.234, tokens: 5000 }, 'en'))
+  const order = [...rig.one('session').querySelectorAll('[data-testid]')].map((node) => node.getAttribute('data-testid'))
+  expect(order.indexOf('session-cost')).toBe(order.indexOf('session-context') + 1)
+})
+
+test('a session without cost shows no cost line', async () => {
+  const rig = await controlRig({ section: 'sessions' })
+  expect(rig.all('session-cost').length).toBe(0)
 })

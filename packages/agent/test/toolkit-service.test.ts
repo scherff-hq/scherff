@@ -243,3 +243,58 @@ describe('toolkit service', () => {
     expect(r.statuses.at(-1)?.entries.find((entry) => entry.provider === 'gemini-cli')?.state).toBe('written')
   })
 })
+
+describe('toolkit service and hub connections', () => {
+  const ONE = { id: 'aaaa0001', kind: 'anthropic' as const, label: 'Work API' }
+
+  function connectionRig() {
+    const syncs: { connections: unknown; credential: string; credentialFile: string }[] = []
+    const holder: { home: string } = { home: '' }
+    const rigged = serviceRig('store', {
+      sync: (input) => {
+        const file = credentialPath(holder.home)
+        syncs.push({ ...input, credentialFile: existsSync(file) ? text(file).trim() : '' })
+      },
+    })
+    holder.home = rigged.scherffHome
+    return { ...rigged, syncs }
+  }
+
+  test('syncs the list after storing the credential', async () => {
+    const r = connectionRig()
+    r.service.apply({ ...SETTINGS, connections: [ONE] })
+    await settled(r)
+    expect(r.syncs).toEqual([{ connections: [ONE], credential: TOKEN, credentialFile: TOKEN }])
+  })
+
+  test('an empty list is synced and an undefined list is not', async () => {
+    const r = connectionRig()
+    r.service.apply({ ...SETTINGS, connections: [] })
+    await settled(r)
+    expect(r.syncs).toHaveLength(1)
+    const old = connectionRig()
+    old.service.apply(SETTINGS)
+    await settled(old)
+    expect(old.syncs).toEqual([])
+  })
+
+  test('without a credential nothing is synced', async () => {
+    const r = connectionRig()
+    r.service.apply({ list: [], proxyBase: BASE, connections: [ONE] })
+    await settled(r)
+    expect(r.syncs).toEqual([])
+  })
+
+  test('a failing sync is reported and the MCP entries are still written', async () => {
+    const r = serviceRig('store', {
+      sync: () => {
+        throw new Error('sync broke')
+      },
+    })
+    mkdirSync(join(r.home, '.gemini'), { recursive: true })
+    r.service.apply({ ...SETTINGS, connections: [ONE] })
+    await settled(r)
+    expect(r.errors).toHaveLength(1)
+    expect(r.statuses[0]?.entries.length).toBeGreaterThan(0)
+  })
+})

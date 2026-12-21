@@ -171,7 +171,7 @@ export const accountEntrySchema = z.object({
   email: z.string().optional(),
   provider: z.string().regex(PROVIDER_ID).optional(),
   label: z.string().optional(),
-  api: z.object({ kind: z.enum(CONNECTION_KINDS) }).optional(),
+  api: z.object({ kind: z.enum(CONNECTION_KINDS), hub: z.object({ base: z.string().min(1) }).optional() }).optional(),
 })
 
 export type ProviderConfig = z.infer<typeof providerConfigSchema>

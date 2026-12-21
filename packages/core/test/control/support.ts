@@ -1,6 +1,6 @@
 import type { Account, CommandHandlers, Hello, ProviderAccount, SessionInfo } from '@scherff/protocol'
 import type { Action, CoreEvent, IntentResult, Message } from '@scherff/sdk'
-import { createControl, createMachineRegistry, createToolkitSecrets, createTranscripts } from '../../src/index'
+import { createConnectionSecrets, createControl, createMachineRegistry, createToolkitSecrets, createTranscripts } from '../../src/index'
 import type { Control, ControlConfig, HubRepo, Transcripts } from '../../src/index'
 import { snap } from '../flow/support'
 import { interactDefaults, interactRig } from '../interact/support'
@@ -13,6 +13,7 @@ import type { StoreEnv } from '../support/stores'
 export interface ControlRigOptions extends InputRigOptions {
   config?: Partial<ControlConfig>
   hubRepo?: HubRepo
+  modelFetch?: typeof fetch
 }
 
 export interface FakeHubRepo extends HubRepo {
@@ -55,6 +56,7 @@ interface Up {
   memory?: true
   toolkit?: true
   connections?: true
+  hubConnections?: true
 }
 
 export interface ControlRig extends InteractRig {
@@ -100,6 +102,7 @@ export async function controlRig(env: StoreEnv, options: ControlRigOptions = {})
     transcripts,
     hubRepo: options.hubRepo ?? fakeHubRepo(),
     toolkit: { secrets: createToolkitSecrets(env.home), allowLoopbackHttp: true },
+    connections: { secrets: createConnectionSecrets(env.home), ...(options.modelFetch === undefined ? {} : { fetch: options.modelFetch }) },
     store: r.store,
     records: r.records,
     directory: r.directory,
@@ -151,6 +154,7 @@ export async function controlRig(env: StoreEnv, options: ControlRigOptions = {})
           ...(over.memory === undefined ? {} : { memory: over.memory }),
           ...(over.toolkit === undefined ? {} : { toolkit: over.toolkit }),
           ...(over.connections === undefined ? {} : { connections: over.connections }),
+          ...(over.hubConnections === undefined ? {} : { hubConnections: over.hubConnections }),
         },
         { ...defaults, ...controlDefaults, ...interactDefaults, ...over.handlers },
       )

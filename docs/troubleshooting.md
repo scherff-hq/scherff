@@ -46,10 +46,13 @@ In Docker, `docker compose logs hub` shows only the hub's console output; the co
 
 ## API connections
 
-- "The provider rejected this key": the key is mistyped, revoked, or belongs to another provider. Create a new one, remove the connection and add it again.
-- "The provider could not be reached": the machine itself could not reach the provider within 15 seconds. Check its internet access or proxy.
+- The hub refuses to save a key the provider rejects (mistyped, revoked, or from another provider): nothing is stored. Create a new key and add it again.
+- The hub could not reach the provider within 15 seconds when saving: check the hub's internet access or proxy. The machines do not need to reach the provider; only the hub does.
 - "This key works but the provider listed no models": the key's workspace has no model access; check its limits at the provider.
-- "A connection with this name already exists": names are unique per machine, also against account emails.
+- A connection with this name already exists: names are unique across the hub, also against the account emails of every machine.
+- A machine shows "update the agent" under an API key: its agent is older than this feature. Update it ([install/agent.md](install/agent.md)); connections made before on that machine keep working.
+- Sessions on an API connection fail after "Renew access key", or answer 401: sessions that were open before the renewal still hold the old key. Reopen them.
+- Long answers stop after a minute, or a large image is refused with a 413: the reverse proxy buffers, times out or limits the body on `/agent/model/`. See [install/hub-bare.md](install/hub-bare.md#3-put-https-in-front).
 - A session is never started on an API connection unless you pick it; the next new session goes back to your subscription account.
 - The dollar figure of a session is an estimate from its transcript and public prices. It covers the time since the session moved to that connection and leaves out requests Claude Code does not write to the transcript, so the provider's bill can be somewhat higher. Tokens without dollars mean the price list has no entry for that model or was not downloaded yet.
 

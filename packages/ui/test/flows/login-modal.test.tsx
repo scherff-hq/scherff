@@ -5,7 +5,7 @@ import { t } from '@scherff/sdk/browser'
 import type { Message } from '@scherff/sdk/browser'
 import { hiddenInChat, setUiLocale } from '@scherff/client'
 import { message, ulid } from '../support'
-import { CAPS, card, quotaRig as controlRig, dashboard, deliver, flush, key, machines, type } from './support'
+import { CAPS, addAccount, card, quotaRig as controlRig, dashboard, deliver, flush, key, machines, type } from './support'
 import type { ControlRig } from './support'
 
 afterEach(() => {
@@ -36,8 +36,7 @@ const loginButton = (rig: ControlRig, id: string): HTMLElement => {
 }
 
 async function account(rig: ControlRig): Promise<void> {
-  rig.press(loginButton(rig, 'machine-login'))
-  await flush()
+  await addAccount(rig)
 }
 
 async function provider(rig: ControlRig): Promise<void> {
@@ -248,8 +247,7 @@ test('the modal closes when the card is cleared because the login finished', asy
 test('a refused login start opens no modal', async () => {
   const rig = await controlRig()
   rig.result.value = { ok: false, code: 'offline' }
-  rig.press(loginButton(rig, 'machine-login'))
-  await flush()
+  await addAccount(rig)
   expect(rig.all('logindlg').length).toBe(0)
   expect(rig.toasts).toEqual([t('en', 'offline')])
 })
@@ -306,7 +304,6 @@ test('an account login ignores a link card of another provider', async () => {
 
 test('the account button and modal title name the provider from the data', async () => {
   const rig = await controlRig()
-  expect(loginButton(rig, 'machine-login').textContent).toBe('Add Claude account')
   await account(rig)
   expect(rig.one('logindlg-title').textContent).toBe('Add Claude account')
 })
@@ -319,7 +316,6 @@ test('the provider modal title names the provider and not Claude', async () => {
 
 test('the titles are Turkish in the Turkish locale', async () => {
   const rig = await controlRig({ dashboard: withGemini(), locale: 'tr' })
-  expect(loginButton(rig, 'machine-login').textContent).toBe('Claude hesabı ekle')
   await provider(rig)
   expect(rig.one('logindlg-title').textContent).toBe('Gemini CLI girişi')
 })

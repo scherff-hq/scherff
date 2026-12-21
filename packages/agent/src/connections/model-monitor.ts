@@ -24,6 +24,7 @@ interface Connection {
   id: string
   dir: string
   kind: string
+  hub: string | undefined
 }
 
 const sameApi = (a: AccountApi, b: AccountApi): boolean => a.error === b.error && JSON.stringify(a.models) === JSON.stringify(b.models)
@@ -40,8 +41,8 @@ export class ModelMonitor {
   get(id: string): AccountApi {
     const entry = this.entries.get(id)
     if (entry !== undefined) return entry.api
-    const kind = this.connections().find((c) => c.id === id)?.kind
-    return { kind: kind ?? '', models: [] }
+    const found = this.connections().find((c) => c.id === id)
+    return { kind: found?.kind ?? '', models: [], ...(found?.hub === undefined ? {} : { hub: true as const }) }
   }
 
   seed(id: string, models: ConnectionModel[]): void {
@@ -51,14 +52,26 @@ export class ModelMonitor {
   }
 
   refresh(force = false): Promise<void> {
-    this.running ??= this.run(force).finally(() => {
-      this.running = undefined
+    if (this.running === undefined) return this.track(this.run(force))
+    return force ? this.track(this.running.then(() => this.run(false))) : this.running
+  }
+
+  private track(work: Promise<void>): Promise<void> {
+    const tracked = work.finally(() => {
+      if (this.running === tracked) this.running = undefined
     })
-    return this.running
+    this.running = tracked
+    return tracked
   }
 
   private connections(): Connection[] {
-    return this.deps.accounts().flatMap((a) => (a.api === undefined || a.dir === undefined ? [] : [{ id: a.id, dir: a.dir, kind: a.api.kind }]))
+    return this.deps
+      .accounts()
+      .flatMap((a) =>
+        a.api === undefined || a.dir === undefined
+          ? []
+          : [{ id: a.id, dir: a.dir, kind: a.api.kind, hub: a.api.hub === undefined ? undefined : `${a.api.hub.base}/${a.id}` }],
+      )
   }
 
   private async run(force: boolean): Promise<void> {
@@ -83,7 +96,7 @@ export class ModelMonitor {
     try {
       const key = readApiKey(connection.dir)
       if (key === undefined) throw new AgentFailure('connection_key_rejected')
-      models = await listAnthropicModels(key, { fetch: this.deps.fetch })
+      models = await listAnthropicModels(key, { fetch: this.deps.fetch, ...(connection.hub === undefined ? {} : { baseUrl: connection.hub }) })
     } catch (e) {
       error = e instanceof AgentFailure ? e.code : 'connection_unreachable'
       if (!(e instanceof AgentFailure)) this.deps.onError?.(e)
@@ -92,7 +105,12 @@ export class ModelMonitor {
       this.entries.delete(connection.id)
       return false
     }
-    const api: AccountApi = { kind: connection.kind, models, ...(error === undefined ? {} : { error }) }
+    const api: AccountApi = {
+      kind: connection.kind,
+      models,
+      ...(connection.hub === undefined ? {} : { hub: true as const }),
+      ...(error === undefined ? {} : { error }),
+    }
     this.entries.set(connection.id, { api, until: this.clock.now() + (error === undefined ? MODELS_TTL_MS : MODELS_FAIL_TTL_MS) })
     return previous === undefined ? true : !sameApi(previous.api, api)
   }

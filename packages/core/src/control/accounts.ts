@@ -153,6 +153,7 @@ export function removeAction(deps: ControlDeps): ActionHandler<'account.remove'>
     if (isRefusal(machine)) return machine
     const account = deps.links.accounts(machine.id, action.provider).find((a) => a.id === action.accountId)
     if (account === undefined || account.isDefault) return refuse('action_stale')
+    if (account.api?.hub === true) return refuse('connection_unknown')
     if (!action.confirm) {
       const yes = deps.records.button({ ...action, confirm: true }, { code: 'button_remove' })
       await deps.chat.say([noticeBlock('remove_confirm', { account: accountLabel(account) })], { actions: [[yes]] })

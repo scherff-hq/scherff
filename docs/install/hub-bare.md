@@ -60,6 +60,22 @@ scherff.example.com {
 
 Put it in `/etc/caddy/Caddyfile` (replacing the example that came with the package) and apply it with `sudo systemctl reload caddy`. Caddy gets and renews the certificate itself; the domain must point at the server (check with `dig +short scherff.example.com`) and ports 80 and 443 must be open: `sudo ufw allow 80,443/tcp` if ufw is on, and open them in your cloud provider's firewall or security group too. For nginx, use the example in `packages/adapter-web/README.md` for `/`, and add a `location /agent` that proxies to `http://127.0.0.1:7787` with the same upgrade headers. `git` must be installed on the hub for "Keep it in Scherff" in Memory and handoff: the hub serves the memory repository through `/agent/`, so the Caddy rule `/agent /agent/*` above is what makes it work, and the nginx `location /agent` must also cover `/agent/`.
 
+Claude API keys entered in the Accounts screen stay on the hub, and the machines send their model requests through it (`/agent/model/`). Whatever proxy you use must treat that path like this, or long answers and large requests fail:
+
+- no response buffering, so the answer streams back as it is written;
+- a read timeout of at least 1 hour, because an answer can pause for a long time;
+- a request body limit of at least 32 MB, which leaves room for large images.
+
+Caddy's defaults already meet all three. For nginx, put this in the `location /agent` block (nginx buffers by default, stops reading after 60 seconds and accepts only 1 MB):
+
+```nginx
+proxy_buffering off;
+proxy_read_timeout 3600s;
+client_max_body_size 32m;
+```
+
+A service in front of the proxy (a CDN, for example) has limits of its own; the same three needs apply to it.
+
 The hub's `hub.json` made by `hub init` already sets `trustProxy` for an `https://` origin, so the login rate limit sees the real client address. Only keep it on when a proxy you control sets `X-Forwarded-For`.
 
 ## 4. Run it as a service

@@ -48,7 +48,6 @@ export const commandResultSchemas = {
   toolkitImport: toolkitImportedSchema,
   toolkitReplace: z.object({ backup: z.string() }),
   toolkitForget: z.undefined(),
-  connectionAdd: z.object({ accountId: z.string().min(1) }),
 } as const satisfies Record<CommandName, z.ZodType>
 
 export type CommandResult<N extends CommandName> = z.infer<(typeof commandResultSchemas)[N]>

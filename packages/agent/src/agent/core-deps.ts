@@ -92,6 +92,7 @@ function toolkitService(parts: AgentParts, links: CoreLinks): ToolkitService {
       if (!parts.lifecycle.stopped) links.core().onToolkitStatus(status)
     },
     onError: parts.failure('toolkit'),
+    connections: parts.connections,
   })
 }
 

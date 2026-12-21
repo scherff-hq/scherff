@@ -329,7 +329,6 @@ export const tr: Record<NoticeCode, string> = {
   toolkit_url_insecure: 'Sunucu adresi https:// ile başlamalı',
   toolkit_secret_name: 'Bu kayıtta bu adla bir başlık ya da değişken yok',
   toolkit_no_machine_support: 'Bu makine araç takımını henüz desteklemiyor; ajanını güncelleyin',
-  connection_no_machine_support: 'Bu makine API bağlantılarını henüz desteklemiyor; ajanını güncelleyin',
   toolkit_replaced: '{machine} makinesindeki {name} artık Scherff kopyasını kullanıyor; aslı {backup} olarak duruyor',
   toolkit_imported: '{machine} makinesindeki {name} listeye eklendi',
   toolkit_too_large:
@@ -355,6 +354,9 @@ export const tr: Record<NoticeCode, string> = {
   connection_unreachable: 'Anahtarı denetlemek için sağlayıcıya ulaşılamadı; biraz sonra yeniden dene',
   connection_no_models: 'Anahtar çalışıyor ama sağlayıcı bu anahtar için hiç model listelemedi',
   connection_name_taken: 'Bu makinede bu adla bir bağlantı zaten var',
+  connection_unknown: 'Bu bağlantı artık yok',
+  connection_limit: 'Bağlantı sayısı sınıra ulaştı',
+  connection_in_use: '{connection} bağlantısı {machine} makinesindeki açık bir oturumda kullanılıyor; önce onu kapat',
   memory_busy:
     'Bu makinenin hafıza klasörü bir git birleştirmesi, rebase ya da kilit ortasında, bu yüzden hiçbir şey değiştirilmedi; onu bitir ya da iptal et, sonra yeniden dene',
   memory_no_access: 'Bu makine hafıza deposuna ulaşamıyor',

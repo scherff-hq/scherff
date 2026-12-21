@@ -53,6 +53,19 @@ function rig(ids: string[] = ['c1']) {
 }
 
 describe('model monitor', () => {
+  test('a connection added while a refresh runs is asked for in the same refresh', async () => {
+    const r = rig()
+    const gate = Promise.withResolvers<Response>()
+    r.answer(() => gate.promise, list('m1'))
+    const first = r.monitor.refresh()
+    writeApiKey(provisionAccountDir('c2', r), 'sk-ant-test-second')
+    updateAccounts(r.scherffHome, (all) => [...all, { id: 'c2', label: 'Second', api: { kind: 'anthropic' } }])
+    const second = r.monitor.refresh(true)
+    gate.resolve(list('m1'))
+    await Promise.all([first, second])
+    expect(r.monitor.get('c2').models).toHaveLength(1)
+  })
+
   test('a new model appears after the refresh time', async () => {
     const r = rig()
     r.answer(list('m1'), list('m1', 'm2'))

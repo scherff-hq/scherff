@@ -1,13 +1,14 @@
 import { CONNECTION_MODELS_MAX, connectionModelSchema, type ConnectionModel } from '@scherff/protocol'
 import { AgentFailure } from '../util/failure'
 
-const MODELS_URL = 'https://api.anthropic.com/v1/models'
+const DEFAULT_BASE = 'https://api.anthropic.com'
 const API_VERSION = '2023-06-01'
 const PAGE_LIMIT = '100'
 const DEFAULT_TIMEOUT_MS = 15_000
 
 export interface AnthropicDeps {
   fetch: typeof fetch
+  baseUrl?: string
   timeoutMs?: number
 }
 
@@ -31,7 +32,7 @@ function pageOf(body: unknown): Page {
 }
 
 async function fetchPage(key: string, deps: AnthropicDeps, afterId: string | undefined): Promise<Page> {
-  const url = `${MODELS_URL}?limit=${PAGE_LIMIT}${afterId === undefined ? '' : `&after_id=${encodeURIComponent(afterId)}`}`
+  const url = `${deps.baseUrl ?? DEFAULT_BASE}/v1/models?limit=${PAGE_LIMIT}${afterId === undefined ? '' : `&after_id=${encodeURIComponent(afterId)}`}`
   let response: Response
   try {
     response = await deps.fetch(url, {

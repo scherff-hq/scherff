@@ -33,9 +33,11 @@ describe('hello', () => {
     ])
   })
 
-  test('hello says connections only when the agent can add them', () => {
+  test('hello says hubConnections only when the agent can sync them', () => {
+    expect(setup().core.hello().hubConnections).toBeUndefined()
     expect(setup().core.hello().connections).toBeUndefined()
-    const connections = { add: () => Promise.resolve({ accountId: 'c1' }), apiOf: () => undefined }
+    const connections = { apiOf: () => undefined, sweep: () => undefined }
+    expect(setup({ connections }).core.hello().hubConnections).toBe(true)
     expect(setup({ connections }).core.hello().connections).toBe(true)
   })
 

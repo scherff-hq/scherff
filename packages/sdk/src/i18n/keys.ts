@@ -233,7 +233,6 @@ const OWN_CODES = [
   'toolkit_url_insecure',
   'toolkit_secret_name',
   'toolkit_no_machine_support',
-  'connection_no_machine_support',
   'toolkit_replaced',
   'toolkit_imported',
   'toolkit_too_large',

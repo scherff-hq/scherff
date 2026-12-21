@@ -111,4 +111,7 @@ export const AGENT_ERROR_CODES = [
   'connection_unreachable',
   'connection_no_models',
   'connection_name_taken',
+  'connection_unknown',
+  'connection_limit',
+  'connection_in_use',
 ] as const

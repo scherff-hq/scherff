@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import {
+  HUB_CONNECTIONS_MAX,
   TOOLKIT_ACCOUNT_MAX,
   TOOLKIT_ARG_MAX,
   TOOLKIT_ARGS_MAX,
@@ -16,6 +17,7 @@ import {
   TOOLKIT_URL_MAX,
   TOOLKIT_VALUE_MAX,
 } from './limits'
+import { hubConnectionSchema } from './connections'
 import { TOOLKIT_ENV_NAME, TOOLKIT_HEADER_NAME, TOOLKIT_ID, TOOLKIT_NAME } from './toolkit-names'
 
 export { TOOLKIT_ENV_NAME, TOOLKIT_HEADER_NAME, TOOLKIT_ID, TOOLKIT_NAME, toolkitIdFor } from './toolkit-names'
@@ -62,6 +64,11 @@ export const toolkitSettingsSchema = z.object({
   list: toolkitListSchema,
   proxyBase: z.string().max(TOOLKIT_URL_MAX),
   credential: z.string().min(1).max(TOOLKIT_CREDENTIAL_MAX).optional(),
+  connections: z
+    .array(hubConnectionSchema)
+    .max(HUB_CONNECTIONS_MAX)
+    .refine((list) => new Set(list.map((c) => c.id)).size === list.length, { error: 'ids are unique' })
+    .optional(),
   stdioEnv: z
     .record(
       toolkitIdSchema,

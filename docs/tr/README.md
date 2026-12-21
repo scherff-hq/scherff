@@ -57,7 +57,7 @@ Telefonda ve masaüstünde iş kartları, alarmlar ve Araç takımı:
 ## Neden Scherff
 
 - **Kendi sunucunuzda, MIT lisanslı.** Hiçbir şey bizim bir hizmetimizden geçmez; öyle bir hizmet yok.
-- **Kendi aboneliğiniz ve anahtarlarınız.** Scherff modelle konuşmaz; zaten kullandığınız CLI'ı sürer. Bu yüzden terminalinizde çalışan API anahtarları, ağ geçitleri ve bulut sağlayıcıları çalışmaya devam eder.
+- **Kendi aboneliğiniz ve anahtarlarınız.** Scherff zaten kullandığınız CLI'ı sürer. Bu yüzden terminalinizde çalışan API anahtarları, ağ geçitleri ve bulut sağlayıcıları çalışmaya devam eder. Bir Claude API anahtarını Hesaplar ekranında bir kez de girebilirsiniz: anahtar hub'da kalır ve makineleriniz model isteklerini onun üzerinden gönderir.
 - **Çok makine, çok ajan, çok ön yüz**, tek listede.
 - **Denetlenmek için yapıldı.** Katı TypeScript, `any` yok, paketler arası sınırlar lint ile zorlanır, hub kendisi hiç insan metni üretmez ve yazılı bir [güvenlik modeli](security.md) var.
 

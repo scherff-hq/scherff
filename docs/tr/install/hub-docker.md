@@ -42,6 +42,7 @@ Komut boşlukla ayrılmış tek bir satır, `<kimlik> <token>`, yazdırır: maki
 ## Veri ve güncelleme
 
 - Konuşmalar `postgres-data` biriminde, hub dosyaları (parola özeti, güncelleme paketleri) `hub-data` biriminde, sertifikalar `caddy-data` biriminde durur.
+- Birlikte gelen Caddy yapılandırması (`deploy/Caddyfile`), `/agent/model/` altındaki model proxy'sinin gereksinimlerini zaten karşılar (yanıt tamponlama yok, 1 saatlik okuma zaman aşımı, 32 MB istek gövdesi); bkz. [hub-bare.md](hub-bare.md#3-önüne-https-koyun).
 - İmaj `git` içerir; Hafıza ve devir'deki "Scherff'te tut" bunu ister.
 - Güncelleme: `git pull && docker compose up -d --build`.
 - Yedekleme: `docker compose exec -T postgres pg_dump -U scherff scherff > backup.sql` komutunu çalıştırın ve `hub-data` birimini kopyalayın (içinde `git/memory.git`, yani Scherff'te tutulan ortak hafıza vardır). Boş bir veritabanına geri yüklemek için: `docker compose exec -T postgres psql -U scherff scherff < backup.sql`.

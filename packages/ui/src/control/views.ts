@@ -1,7 +1,6 @@
 import type { WebKey } from '@scherff/client'
 
-export type View =
-  'cards' | 'feed' | 'devices' | 'quota' | 'sessions' | 'alarms' | 'jobs' | 'notifications' | 'memory' | 'toolkit' | 'models' | 'settings' | 'hidden'
+export type View = 'cards' | 'feed' | 'devices' | 'quota' | 'sessions' | 'alarms' | 'jobs' | 'notifications' | 'memory' | 'toolkit' | 'settings' | 'hidden'
 
 export const VIEW_TITLES: Record<Exclude<View, 'cards'>, WebKey> = {
   feed: 'control.messages',
@@ -13,7 +12,6 @@ export const VIEW_TITLES: Record<Exclude<View, 'cards'>, WebKey> = {
   notifications: 'notify.title',
   memory: 'memory.title',
   toolkit: 'toolkit.title',
-  models: 'models.title',
   settings: 'control.settings',
   hidden: 'control.hidden_groups',
 }

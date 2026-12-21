@@ -135,7 +135,7 @@ export interface AgentCoreDeps {
   onMemorySettings?(settings: MemorySettings | null): void
   memory?: MemoryService
   toolkit?: ToolkitService
-  connections?: Pick<ConnectionService, 'add' | 'apiOf'>
+  connections?: Pick<ConnectionService, 'apiOf' | 'sweep'>
   handoff?: AgentHandoffDeps
   rollover?: RolloverConfig
   scherffHome?: string

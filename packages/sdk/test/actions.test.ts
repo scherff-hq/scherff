@@ -48,6 +48,32 @@ const memoryActions: Action[] = [
   { type: 'memory.removeHubCopy', confirm: true },
 ]
 
+const connectionActions: Action[] = [
+  { type: 'connection.save', kind: 'anthropic', label: 'Team key', key: 'sk-ant-test-0000000000000000' },
+  { type: 'connection.setMachine', id: '0a1b2c3d', machineId: 'laptop', on: false },
+  { type: 'connection.remove', id: '0a1b2c3d', confirm: false },
+]
+
+describe('connection actions', () => {
+  for (const action of connectionActions) {
+    test(`${action.type} round-trips`, () => {
+      expect(actionSchema.parse(JSON.parse(JSON.stringify(action)))).toEqual(action)
+    })
+  }
+  test('connection.save trims the key and refuses one with a space inside', () => {
+    const save = { type: 'connection.save', kind: 'anthropic', label: 'Team key' } as const
+    expect(actionSchema.parse({ ...save, key: ' sk-ant-test-0000000000000000\n' })).toEqual({ ...save, key: 'sk-ant-test-0000000000000000' })
+    expect(actionSchema.safeParse({ ...save, key: 'sk-ant test-000000' }).success).toBe(false)
+  })
+  test('connection.add is gone and the id must be eight hex digits', () => {
+    expect(
+      actionSchema.safeParse({ type: 'connection.add', machineId: 'laptop', kind: 'anthropic', label: 'a', key: 'sk-ant-test-0000000000000000' }).success,
+    ).toBe(false)
+    expect(actionSchema.safeParse({ type: 'connection.remove', id: 'nope', confirm: true }).success).toBe(false)
+    expect(actionSchema.safeParse({ type: 'connection.setMachine', id: '0a1b2c3d', machineId: 'laptop' }).success).toBe(false)
+  })
+})
+
 describe('actions', () => {
   for (const action of actions) {
     test(`${action.type} round-trips`, () => {

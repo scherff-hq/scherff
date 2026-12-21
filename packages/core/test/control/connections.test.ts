@@ -1,16 +1,18 @@
+import { statSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, expect, test } from 'bun:test'
-import { AgentCommandError, RpcError } from '@scherff/protocol'
 import type { Account } from '@scherff/protocol'
-import { connectionAddAction } from '../../src/control/connections'
-import type { ControlDeps } from '../../src/control/common'
+import { loadConnections, saveConnections } from '../../src/index'
 import { chosenAccount } from '../../src/control/common'
 import { maskSecrets } from '../../src/util/log'
 import { eachStore } from '../support/stores'
+import { until } from '../support/helpers'
 import { ACCOUNTS, controlRig, live } from './support'
 import type { ControlRig } from './support'
 
 const KEY = 'sk-ant-test-0000000000000000'
-const add = { type: 'connection.add' as const, machineId: 'mac', kind: 'anthropic' as const, label: 'Work key', key: KEY }
+const config = { agent: { path: '/agent', url: 'wss://hub.example/agent' } }
+const save = (label = 'Work key', key = KEY) => ({ type: 'connection.save' as const, kind: 'anthropic' as const, label, key })
 const MODELS = [
   { id: 'm1', label: 'Model one' },
   { id: 'm2', label: 'Model two' },
@@ -20,86 +22,267 @@ const ACCOUNTS_WITH_API: Account[] = [...ACCOUNTS, API]
 
 const start = (over: Record<string, unknown> = {}) => ({ type: 'session.start' as const, machineId: 'mac', cwd: '/w/demo', ...over })
 
+interface Call {
+  url: string
+  init: RequestInit
+}
+
+function fakeModels(answer: () => Response | Promise<Response> = () => new Response('{}', { status: 200 })): { fetch: typeof fetch; calls: Call[] } {
+  const calls: Call[] = []
+  const fn = (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
+    calls.push({ url: input instanceof Request ? input.url : input.toString(), init: init ?? {} })
+    return Promise.resolve(answer())
+  }
+  return { fetch: fn as unknown as typeof fetch, calls }
+}
+
+interface Sent {
+  list: unknown[]
+  proxyBase: string
+  credential?: string
+  connections?: { id: string; kind: string; label: string }[]
+}
+
+const sentOf = (r: ControlRig, machineId: string): Sent[] =>
+  (r.agents[machineId]?.received ?? []).flatMap((m) => ((m as { type: string }).type === 'toolkitSettings' ? [(m as { settings: Sent }).settings] : []))
+
+const HUB = { toolkit: true as const, hubConnections: true as const }
+
 async function everythingStored(r: ControlRig): Promise<string> {
   const messages = await r.control_()
   const events = await r.store.events.after(0, 100_000)
   const conversations = await r.store.conversations.list()
-  return JSON.stringify({ messages, events, conversations, logged: r.logged.map(String) })
+  const settings = await r.store.settings.get('connections')
+  return JSON.stringify({ messages, events, conversations, settings, logged: r.logged.map(String), sent: r.agents.mac?.received })
 }
 
-describe('connection.add', () => {
-  eachStore('relays to the machine and stores nothing', async (env) => {
-    const r = await controlRig(env)
-    await r.up('mac', { connections: true, handlers: { connectionAdd: () => ({ accountId: 'api1' }) } })
-    expect(await r.act(add)).toEqual({ ok: true })
+const stored = async (r: ControlRig) => (await loadConnections(r.store.settings)) ?? []
+
+async function saved(r: ControlRig, label = 'Work key'): Promise<string> {
+  expect(await r.act(save(label))).toEqual({ ok: true })
+  return (await stored(r)).find((c) => c.label === label)?.id ?? ''
+}
+
+describe('connection.save', () => {
+  eachStore('checks the key upstream and keeps it only in the secrets file', async (env) => {
+    const models = fakeModels()
+    const r = await controlRig(env, { config, modelFetch: models.fetch })
+    await r.up('mac', HUB)
+    expect(await r.act(save())).toEqual({ ok: true })
     await r.control.settled()
-    expect(r.commands('mac', 'connectionAdd')).toEqual([{ name: 'connectionAdd', args: { kind: 'anthropic', label: 'Work key', key: KEY } }])
+    expect(models.calls).toHaveLength(1)
+    expect(models.calls[0]?.url).toBe('https://api.anthropic.com/v1/models?limit=1')
+    expect(models.calls[0]?.init.redirect).toBe('manual')
+    expect(new Headers(models.calls[0]?.init.headers).get('x-api-key')).toBe(KEY)
+    const [entry] = await stored(r)
+    expect(entry).toMatchObject({ kind: 'anthropic', label: 'Work key', off: [] })
+    expect(entry?.id).toMatch(/^[0-9a-f]{8}$/)
+    expect((await r.control.connections.secrets.get(entry?.id ?? '')).headers).toEqual({ 'x-api-key': KEY })
+    expect(statSync(join(env.home, 'connections', 'secrets.json')).mode & 0o777).toBe(0o600)
     expect(await everythingStored(r)).not.toContain(KEY)
     expect(JSON.stringify(await r.dashboards())).not.toContain(KEY)
+    expect(JSON.stringify(await r.control.connections.panel())).not.toContain(KEY)
+    await until(() => sentOf(r, 'mac').at(-1)?.connections?.length === 1)
   })
 
-  eachStore('an agent without support is refused and gets no command', async (env) => {
-    const r = await controlRig(env)
-    await r.up('mac')
-    expect(await r.act(add)).toEqual({ ok: false, code: 'connection_no_machine_support' })
-    expect(r.commands('mac', 'connectionAdd')).toEqual([])
-  })
-
-  eachStore('a rejected key comes back as its own notice', async (env) => {
-    const r = await controlRig(env)
+  eachStore('refuses a name that a stored connection or another account already uses, ignoring case', async (env) => {
+    const r = await controlRig(env, { config, modelFetch: fakeModels().fetch })
     await r.up('mac', {
-      connections: true,
-      handlers: {
-        connectionAdd: () => {
-          throw new AgentCommandError({ code: 'connection_key_rejected', detail: KEY })
-        },
-      },
+      ...HUB,
+      accounts: [
+        { id: 'default', isDefault: true, email: 'me@x' },
+        { id: 'ab12cd34', isDefault: false, label: 'Taken label' },
+      ],
     })
-    expect(await r.act(add)).toEqual({ ok: false, code: 'connection_key_rejected' })
-    expect(await everythingStored(r)).not.toContain(KEY)
+    await saved(r)
+    expect(await r.act(save('work KEY'))).toEqual({ ok: false, code: 'connection_name_taken' })
+    expect(await r.act(save('taken LABEL'))).toEqual({ ok: false, code: 'connection_name_taken' })
+    expect(await r.act(save('ME@x'))).toEqual({ ok: false, code: 'connection_name_taken' })
+    expect(await stored(r)).toHaveLength(1)
   })
 
-  eachStore('an internal failure that echoes the key leaves it out of logs and messages', async (env) => {
-    const r = await controlRig(env)
-    await r.up('mac', {
-      connections: true,
-      handlers: {
-        connectionAdd: () => {
-          throw new Error(`fetch failed for header x-api-key: ${KEY}`)
-        },
-      },
-    })
-    expect(await r.act(add)).toEqual({ ok: false, code: 'internal' })
-    await r.control.settled()
-    expect(await everythingStored(r)).not.toContain(KEY)
-    expect(JSON.stringify(await r.dashboards())).not.toContain(KEY)
+  eachStore('a hub account of a removed connection on an offline machine does not block its name', async (env) => {
+    const r = await controlRig(env, { config, modelFetch: fakeModels().fetch })
+    const id = await saved(r)
+    const hubAccount: Account = { id, isDefault: false, label: 'Work key', api: { kind: 'anthropic', models: MODELS, hub: true } }
+    await r.up('mac', { ...HUB, accounts: [...ACCOUNTS, hubAccount] })
+    expect(await r.act(save('Work key'))).toEqual({ ok: false, code: 'connection_name_taken' })
+    expect(await r.act({ type: 'connection.remove', id, confirm: true })).toEqual({ ok: true })
+    expect(await r.act(save('Work key'))).toEqual({ ok: true })
   })
 
-  const key = 'plain-key-without-prefix-123456'
-  const direct = (command: () => Promise<never>) => {
-    const logged: unknown[] = []
-    const deps = {
-      machines: () => Promise.resolve([{ id: 'mac', name: 'Mac' }]),
-      links: { isOnline: () => true, supportsConnections: () => true, command },
-      log: () => (e: unknown) => logged.push(e),
-      refresh: () => undefined,
-    } as unknown as ControlDeps
-    return { run: () => connectionAddAction(deps)({ ...add, key }), logged }
-  }
+  eachStore('an unreadable list is never sent, shown as empty or overwritten', async (env) => {
+    const r = await controlRig(env, { config, modelFetch: fakeModels().fetch })
+    const broken = JSON.stringify([{ id: 'aaaa0001', kind: 'from-the-future', label: 'Work key', off: [] }])
+    await r.store.settings.set('connections', broken)
+    await r.up('mac', HUB)
+    await until(() => sentOf(r, 'mac').length > 0)
+    expect(sentOf(r, 'mac').every((frame) => frame.connections === undefined)).toBe(true)
+    expect(await r.control.connections.panel()).toBeUndefined()
+    expect(await r.act(save('Other'))).toEqual({ ok: false, code: 'not_ready' })
+    expect(await r.act({ type: 'connection.remove', id: 'aaaa0001', confirm: true })).toEqual({ ok: false, code: 'not_ready' })
+    expect(await r.act({ type: 'connection.setMachine', id: 'aaaa0001', machineId: 'mac', on: false })).toEqual({ ok: false, code: 'not_ready' })
+    expect(await r.store.settings.get('connections')).toBe(broken)
+  })
 
-  test('a timeout and a closed transport are reported without the key', async () => {
-    for (const error of [new RpcError('timeout', `connectionAdd: no result within 30000 ms for ${key}`), new RpcError('closed', `closed ${key}`)]) {
-      const { run, logged } = direct(() => Promise.reject(error))
-      expect(await run()).toEqual({ ok: false, code: 'not_ready' })
-      expect(logged).toHaveLength(1)
-      expect(JSON.stringify(logged.map((e) => (e instanceof Error ? e.message : e)))).not.toContain(key)
-      expect(logged.map((e) => (e instanceof Error ? (e.stack ?? '') : '')).join()).not.toContain(key)
+  eachStore('refuses a 33rd connection', async (env) => {
+    const r = await controlRig(env, { config, modelFetch: fakeModels().fetch })
+    const many = Array.from({ length: 32 }, (_, i) => ({ id: i.toString(16).padStart(8, '0'), kind: 'anthropic' as const, label: `k${String(i)}`, off: [] }))
+    await saveConnections(r.store.settings, many)
+    expect(await r.act(save('one more'))).toEqual({ ok: false, code: 'connection_limit' })
+    expect(await stored(r)).toHaveLength(32)
+  })
+
+  eachStore('a rejected key stores nothing and a failing check is told apart', async (env) => {
+    let status = 401
+    let fail = false
+    const models = fakeModels(() => {
+      if (fail) throw new Error(`fetch failed for x-api-key: ${KEY}`)
+      return new Response(`{"error":"${KEY}"}`, { status, headers: status >= 300 && status < 400 ? { location: 'https://elsewhere.example' } : {} })
+    })
+    const r = await controlRig(env, { config, modelFetch: models.fetch })
+    await r.up('mac', HUB)
+    expect(await r.act(save())).toEqual({ ok: false, code: 'connection_key_rejected' })
+    status = 403
+    expect(await r.act(save())).toEqual({ ok: false, code: 'connection_key_rejected' })
+    for (const other of [500, 429, 302]) {
+      status = other
+      expect(await r.act(save())).toEqual({ ok: false, code: 'connection_unreachable' })
     }
+    fail = true
+    expect(await r.act(save())).toEqual({ ok: false, code: 'connection_unreachable' })
+    await r.control.settled()
+    expect(await stored(r)).toEqual([])
+    expect(await r.store.settings.get('connections')).toBeUndefined()
+    expect(await everythingStored(r)).not.toContain(KEY)
+    expect(JSON.stringify(await r.dashboards())).not.toContain(KEY)
   })
 
-  test('the hub log masks an Anthropic key', () => {
-    expect(maskSecrets(`x ${KEY} y`)).toBe('x sk-*** y')
+  eachStore('two saves at once and a save during a remove keep every entry', async (env) => {
+    const r = await controlRig(env, { config, modelFetch: fakeModels().fetch })
+    const first = await saved(r, 'first')
+    const results = await Promise.all([r.act(save('a')), r.act(save('b')), r.act({ type: 'connection.remove', id: first, confirm: true }), r.act(save('c'))])
+    expect(results).toEqual([{ ok: true }, { ok: true }, { ok: true }, { ok: true }])
+    const labels = (await stored(r)).map((c) => c.label).sort()
+    expect(labels).toEqual(['a', 'b', 'c'])
+    for (const c of await stored(r)) expect((await r.control.connections.secrets.get(c.id)).headers['x-api-key']).toBe(KEY)
+    expect((await r.control.connections.secrets.get(first)).headers).toEqual({})
   })
+
+  eachStore('a failed write of the list takes the secret out again', async (env) => {
+    const r = await controlRig(env, { config, modelFetch: fakeModels().fetch })
+    const original = r.store.settings.set.bind(r.store.settings)
+    r.store.settings.set = (key: string, value: string) => (key === 'connections' ? Promise.reject(new Error(`disk ${KEY}`)) : original(key, value))
+    const answer = await r.act(save())
+    expect(answer.ok).toBe(false)
+    r.store.settings.set = original
+    expect(await stored(r)).toEqual([])
+    const file = await Bun.file(join(env.home, 'connections', 'secrets.json')).text()
+    expect(file).not.toContain(KEY)
+    expect(await everythingStored(r)).not.toContain(KEY)
+  })
+})
+
+describe('delivery to machines', () => {
+  eachStore('a machine that connects later gets the list, the model base and its credential, even with no MCP items', async (env) => {
+    const r = await controlRig(env, { config, modelFetch: fakeModels().fetch })
+    const id = await saved(r)
+    await r.up('mac', HUB)
+    await until(() => sentOf(r, 'mac').length >= 1)
+    const first = sentOf(r, 'mac')[0]
+    expect(first?.list).toEqual([])
+    expect(first?.credential).toBeString()
+    expect(first?.connections).toEqual([{ id, kind: 'anthropic', label: 'Work key' }])
+    expect(JSON.stringify(sentOf(r, 'mac'))).not.toContain(KEY)
+  })
+
+  eachStore('a switched off machine gets the list without it and a new machine is on by default', async (env) => {
+    const r = await controlRig(env, { config, modelFetch: fakeModels().fetch })
+    const id = await saved(r)
+    await r.up('mac', HUB)
+    await r.up('srv', HUB)
+    await until(() => sentOf(r, 'mac').at(-1)?.connections?.length === 1 && sentOf(r, 'srv').at(-1)?.connections?.length === 1)
+    expect(await r.act({ type: 'connection.setMachine', id, machineId: 'srv', on: false })).toEqual({ ok: true })
+    await until(() => sentOf(r, 'srv').at(-1)?.connections?.length === 0)
+    expect(sentOf(r, 'mac').at(-1)?.connections).toHaveLength(1)
+    expect((await r.control.connections.panel())?.[0]?.off).toEqual(['srv'])
+    expect(await r.act({ type: 'connection.setMachine', id, machineId: 'srv', on: true })).toEqual({ ok: true })
+    await until(() => sentOf(r, 'srv').at(-1)?.connections?.length === 1)
+    expect((await r.control.connections.panel())?.[0]?.off).toEqual([])
+    expect(await r.act({ type: 'connection.setMachine', id: 'deadbeef', machineId: 'srv', on: false })).toEqual({ ok: false, code: 'connection_unknown' })
+    expect(await r.act({ type: 'connection.setMachine', id, machineId: 'nobody', on: false })).toEqual({ ok: false, code: 'no_machine' })
+  })
+
+  eachStore('an agent without the hub flag gets no connections', async (env) => {
+    const r = await controlRig(env, { config, modelFetch: fakeModels().fetch })
+    await saved(r)
+    await r.up('old', { toolkit: true, connections: true })
+    await until(() => sentOf(r, 'old').length >= 1)
+    await r.act(save('another'))
+    await r.control.settled()
+    for (const frame of sentOf(r, 'old')) {
+      expect(frame.connections).toBeUndefined()
+    }
+    expect(r.links.supportsHubConnections('old')).toBe(false)
+  })
+
+  eachStore('a full list of 32 is delivered', async (env) => {
+    const r = await controlRig(env, { config, modelFetch: fakeModels().fetch })
+    const big = Array.from({ length: 32 }, (_, i) => ({ id: i.toString(16).padStart(8, '0'), kind: 'anthropic' as const, label: 'x'.repeat(60), off: [] }))
+    await saveConnections(r.store.settings, big)
+    await r.up('mac', HUB)
+    await until(() => sentOf(r, 'mac').length >= 1)
+    expect(sentOf(r, 'mac')[0]?.connections).toHaveLength(32)
+  })
+})
+
+describe('connection.remove and setMachine', () => {
+  eachStore('remove needs a confirmation, drops the secret first from the list and tells machines', async (env) => {
+    const r = await controlRig(env, { config, modelFetch: fakeModels().fetch })
+    const id = await saved(r)
+    await r.up('mac', HUB)
+    await until(() => sentOf(r, 'mac').at(-1)?.connections?.length === 1)
+    expect(await r.act({ type: 'connection.remove', id, confirm: false })).toEqual({ ok: false, code: 'remove_confirm' })
+    expect(await r.act({ type: 'connection.remove', id: 'deadbeef', confirm: true })).toEqual({ ok: false, code: 'connection_unknown' })
+    const seen: boolean[] = []
+    const get = r.control.connections.secrets.remove.bind(r.control.connections.secrets)
+    r.control.connections.secrets.remove = async (target) => {
+      seen.push((await stored(r)).some((c) => c.id === target))
+      return get(target)
+    }
+    expect(await r.act({ type: 'connection.remove', id, confirm: true })).toEqual({ ok: true })
+    expect(seen).toEqual([false])
+    expect(await stored(r)).toEqual([])
+    expect((await r.control.connections.secrets.get(id)).headers).toEqual({})
+    await until(() => sentOf(r, 'mac').at(-1)?.connections?.length === 0)
+  })
+
+  eachStore('an open session using the connection blocks remove on any machine and turning off on its machine', async (env) => {
+    const r = await controlRig(env, { config, modelFetch: fakeModels().fetch })
+    const id = await saved(r)
+    await r.up('mac', { ...HUB, sessions: [live('t1', { sessionId: 'cafe0001', account: id })] })
+    await r.up('srv', HUB)
+    expect(await r.act({ type: 'connection.remove', id, confirm: true })).toMatchObject({ ok: false, code: 'connection_in_use' })
+    expect(await r.act({ type: 'connection.setMachine', id, machineId: 'mac', on: false })).toMatchObject({ ok: false, code: 'connection_in_use' })
+    expect(await r.act({ type: 'connection.setMachine', id, machineId: 'srv', on: false })).toEqual({ ok: true })
+    expect(await stored(r)).toHaveLength(1)
+    expect((await r.control.connections.secrets.get(id)).headers['x-api-key']).toBe(KEY)
+  })
+
+  eachStore('account.remove on a hub account is refused', async (env) => {
+    const r = await controlRig(env, { config, modelFetch: fakeModels().fetch })
+    const hubAccount: Account = { id: 'deadbeef', isDefault: false, label: 'Work key', api: { kind: 'anthropic', models: MODELS, hub: true } }
+    await r.up('mac', { ...HUB, accounts: [...ACCOUNTS, hubAccount] })
+    expect(await r.act({ type: 'account.remove', machineId: 'mac', provider: 'claude', accountId: 'deadbeef', confirm: true })).toEqual({
+      ok: false,
+      code: 'connection_unknown',
+    })
+    expect(r.commands('mac', 'accountRemove')).toEqual([])
+  })
+})
+
+test('the hub log masks an Anthropic key', () => {
+  expect(maskSecrets(`x ${KEY} y`)).toBe('x sk-*** y')
 })
 
 describe('starting with a model', () => {
@@ -208,5 +391,18 @@ describe('dashboard', () => {
     await r.up('mac')
     const state = await r.control.dashboard.state()
     expect(state.machines.find((m) => m.id === 'mac')?.connections).toBeUndefined()
+  })
+
+  eachStore('lists the hub connections, without keys, and flags a machine that supports them', async (env) => {
+    const r = await controlRig(env, { config, modelFetch: fakeModels().fetch })
+    const id = await saved(r)
+    await r.up('mac', HUB)
+    await r.up('old', { connections: true })
+    await r.control.dashboard.settled()
+    const state = await r.control.dashboard.state()
+    expect(state.connections).toEqual([{ id, kind: 'anthropic', label: 'Work key', off: [] }])
+    expect(state.machines.find((m) => m.id === 'mac')?.hubConnections).toBe(true)
+    expect(state.machines.find((m) => m.id === 'old')?.hubConnections).toBeUndefined()
+    expect(JSON.stringify(state)).not.toContain(KEY)
   })
 })

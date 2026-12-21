@@ -69,6 +69,7 @@ function agentTimers(parts: AgentParts, core: () => AgentCore): AgentTimers {
     usage: parts.usage,
     models: parts.models,
     prices: parts.prices,
+    connections: parts.connections,
     pump: () => {
       core().pumpTranscripts()
     },

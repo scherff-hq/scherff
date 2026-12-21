@@ -249,3 +249,18 @@ test('an API account without models disables start and says why', async () => {
   await flush()
   expect(rig.intents()).toEqual([])
 })
+
+test('a hub connection on the machine is listed like any API account, with its models', async () => {
+  const [first, ...rest] = machines()
+  if (first === undefined) throw new Error('no machine')
+  const hub = { id: '0a1b2c3d', label: 'Personal API', isDefault: false, removable: false, api: { kind: 'anthropic', hub: true, models: API_MODELS } }
+  const rig = await opened({
+    dashboard: dashboard({ machines: [{ ...first, hubConnections: true, accounts: { claude: [...(first.accounts.claude ?? []), hub] } }, ...rest] as never }),
+  })
+  expect(chipTexts(rig, 'ns-acct')).toContain('Personal API')
+  chip(rig, 'ns-acct', '0a1b2c3d')
+  expect(chipTexts(rig, 'ns-model')).toEqual(['Model A', 'Model B'])
+  rig.press('ns-start')
+  await flush()
+  expect(rig.intents()).toEqual([{ type: 'session.start', machineId: 'm1', cwd: '/work/api', provider: 'claude', accountId: '0a1b2c3d', model: 'model-a' }])
+})

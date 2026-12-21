@@ -11,6 +11,7 @@ import { Txt } from '../ui/Txt'
 import { data } from '../ui/data'
 import { tokens } from '../theme/tokens'
 import { MachineList } from './Accounts'
+import { ApiKeys } from './Connections'
 import { AddMachineButton } from './AddMachineHint'
 import { Alarms } from './Alarms'
 import { Jobs } from './Jobs'
@@ -19,7 +20,6 @@ import { Cards } from './Cards'
 import { DevicesSection, useDevicesModel } from './Devices'
 import { Feed } from './Feed'
 import { MemoryScreen } from './Memory'
-import { ModelsScreen, modelsAvailable } from './Models'
 import { ToolkitScreen } from './Toolkit'
 import { NotificationsSection } from './Notifications'
 import type { View as Screen } from './views'
@@ -85,15 +85,22 @@ function Detail({
   leave: () => void
   devices: ReturnType<typeof useDevicesModel>
 }): React.JSX.Element {
+  const { flows } = useControl()
   switch (view) {
     case 'devices':
       return <DevicesSection model={devices.model} view={devices.view} />
     case 'quota':
       return (
-        <Section testID="quota">
-          <MachineList dashboard={dashboard} quota={quota} />
+        <View testID="quota" style={styles.quota}>
+          <View style={styles.top}>
+            <Dbtn testID="accounts-add" label={ui('models.add_account')} onPress={flows.addAccount} />
+          </View>
+          <Section title={ui('models.section_subscriptions')} testID="subscriptions">
+            <MachineList dashboard={dashboard} quota={quota} />
+          </Section>
+          <ApiKeys dashboard={dashboard} />
           <AddMachineButton />
-        </Section>
+        </View>
       )
     case 'sessions':
       return (
@@ -115,8 +122,6 @@ function Detail({
       return dashboard.memory === undefined ? <></> : <MemoryScreen dashboard={dashboard} />
     case 'toolkit':
       return dashboard.toolkit === undefined ? <></> : <ToolkitScreen dashboard={dashboard} />
-    case 'models':
-      return <ModelsScreen dashboard={dashboard} />
     case 'settings':
       return (
         <Section testID="settings">
@@ -139,8 +144,7 @@ export function Dashboard({ leave, view, setView }: { leave: () => void; view: S
     if (
       (view === 'hidden' && hidden === 0) ||
       (view === 'memory' && dashboard !== undefined && dashboard.memory === undefined) ||
-      (view === 'toolkit' && dashboard !== undefined && dashboard.toolkit === undefined) ||
-      (view === 'models' && dashboard !== undefined && !modelsAvailable(dashboard))
+      (view === 'toolkit' && dashboard !== undefined && dashboard.toolkit === undefined)
     )
       setView('cards')
   })
@@ -183,6 +187,8 @@ export const frameStyles = StyleSheet.create({
 })
 
 const styles = StyleSheet.create({
+  quota: { flexDirection: 'column', gap: 12 },
+  top: { flexDirection: 'row', justifyContent: 'flex-end' },
   hidden: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 9, paddingHorizontal: 8, marginHorizontal: -8, borderRadius: 10 },
   mid: { flex: 1, minWidth: 0 },
   title: { fontWeight: '500', color: tokens.color.text },

@@ -1,5 +1,6 @@
 import {
   accountApiSchema,
+  hubConnectionSchema,
   installableProviderSchema,
   memorySettingsSchema,
   memoryStatusSchema,
@@ -58,6 +59,7 @@ const machineEntrySchema = z.object({
   memory: memoryStatusSchema.optional(),
   toolkit: toolkitStatusSchema.optional(),
   connections: z.literal(true).optional(),
+  hubConnections: z.literal(true).optional(),
 })
 
 export const PLUGIN_DASHBOARD_BUTTONS_MAX = 8
@@ -98,6 +100,10 @@ export const toolkitPanelSchema = z.object({
 
 export type ToolkitPanel = z.infer<typeof toolkitPanelSchema>
 
+export const connectionPanelSchema = hubConnectionSchema.extend({ off: z.array(z.string()) })
+
+export type ConnectionPanel = z.infer<typeof connectionPanelSchema>
+
 export const dashboardStateSchema = z.object({
   mode: modeSchema,
   mirror: mirrorLevelSchema,
@@ -110,6 +116,7 @@ export const dashboardStateSchema = z.object({
   jobs: z.array(jobEntrySchema).default([]),
   memory: memoryPanelSchema.optional(),
   toolkit: toolkitPanelSchema.optional(),
+  connections: z.array(connectionPanelSchema).optional(),
   plugins: z.array(pluginButtonSchema).refine(withinPerPluginCap, { error: 'too many buttons for one plugin' }).default([]),
 })
 

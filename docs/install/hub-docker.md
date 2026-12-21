@@ -42,6 +42,7 @@ It prints one line, `<id> <token>`, separated by a space: the machine id (the na
 ## Data and upgrades
 
 - Conversations live in the `postgres-data` volume, hub files (password hash, update packages) in `hub-data`, certificates in `caddy-data`.
+- The bundled Caddy config (`deploy/Caddyfile`) already meets what the model proxy under `/agent/model/` needs (no response buffering, a 1 hour read timeout, a 32 MB request body); see [hub-bare.md](hub-bare.md#3-put-https-in-front).
 - The image includes `git`, which "Keep it in Scherff" in Memory and handoff needs.
 - Upgrade: `git pull && docker compose up -d --build`.
 - Back up: `docker compose exec -T postgres pg_dump -U scherff scherff > backup.sql` and copy the `hub-data` volume (it includes `git/memory.git`, the shared memory kept in Scherff). Restore into an empty database with `docker compose exec -T postgres psql -U scherff scherff < backup.sql`.

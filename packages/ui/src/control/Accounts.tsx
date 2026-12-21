@@ -102,40 +102,30 @@ function AccountRow({
   )
 }
 
-function AddAccount({ machine, provider }: { machine: Machine; provider: string }): React.JSX.Element {
-  const session = useSession()
-  const label = providerLabel(machine, provider)
-  return (
-    <Dbtn
-      small
-      style={styles.shrink}
-      testID="machine-login"
-      kind={provider}
-      label={ui('control.add_account', { provider: label })}
-      onPress={async () => {
-        if (hasLogin(machine, provider)) {
-          await startProviderLogin(session, machine, provider, { add: true })
-          return
-        }
-        const ok = await perform(session, { type: 'account.loginStart', machineId: machine.id, provider })
-        if (ok) setLogin(session.state, { machineId: machine.id, provider, label, kind: 'account' })
-      }}
-    />
-  )
+export function addableProviders(machine: Machine): { id: string; label: string }[] {
+  if (!machine.online) return []
+  return Object.keys(machine.accounts)
+    .filter(
+      (provider) =>
+        machine.providers.some((entry) => entry.id === provider && entry.capabilities.accounts) && !machine.installable?.some((entry) => entry.id === provider),
+    )
+    .map((provider) => ({ id: provider, label: providerLabel(machine, provider) }))
+}
+
+export async function startAddAccount(session: Session, machine: Machine, provider: string): Promise<void> {
+  if (hasLogin(machine, provider)) {
+    await startProviderLogin(session, machine, provider, { add: true })
+    return
+  }
+  const ok = await perform(session, { type: 'account.loginStart', machineId: machine.id, provider })
+  if (ok) setLogin(session.state, { machineId: machine.id, provider, label: providerLabel(machine, provider), kind: 'account' })
 }
 
 function MachineButtons({ machine }: { machine: Machine }): React.JSX.Element | null {
   const session = useSession()
   if (!machine.online) return null
-  const entries = Object.entries(machine.accounts)
   return (
     <>
-      {entries.map(([provider]) =>
-        machine.providers.some((entry) => entry.id === provider && entry.capabilities.accounts) &&
-        !machine.installable?.some((entry) => entry.id === provider) ? (
-          <AddAccount key={`add-${provider}`} machine={machine} provider={provider} />
-        ) : null,
-      )}
       {machine.providers
         .filter((entry) => entry.capabilities.login && (machine.accounts[entry.id]?.length ?? 0) === 0)
         .map((entry) => (

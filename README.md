@@ -57,7 +57,7 @@ Job cards, alarms and the Toolkit, on the phone and on the desktop:
 ## Why Scherff
 
 - **Self-hosted and MIT licensed.** Nothing goes through a service of ours; there is none.
-- **Your own subscriptions and keys.** Scherff does not talk to the model; it drives the CLI you already use, so API keys, gateways and cloud providers that work in your terminal keep working.
+- **Your own subscriptions and keys.** Scherff drives the CLI you already use, so API keys, gateways and cloud providers that work in your terminal keep working. A Claude API key can also be entered once in the Accounts screen: it stays on the hub and your machines send their model requests through it.
 - **Many machines, many agents, many front ends**, in one list.
 - **Built to be audited.** Strict TypeScript, no `any`, boundaries between packages enforced by lint, a hub that never renders human text itself, and a [security model](docs/security.md) that is written down.
 

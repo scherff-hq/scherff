@@ -259,18 +259,6 @@ function memoryCommands(s: Services): Group<'memoryMoveLink' | 'memoryWiden' | '
   }
 }
 
-function connectionCommands(s: Services): Group<'connectionAdd'> {
-  return {
-    connectionAdd: async (args) => {
-      const { connections } = s.ctx.deps
-      if (connections === undefined) throw new AgentFailure('not_implemented')
-      const added = await connections.add(args)
-      s.accounts.changed()
-      return added
-    },
-  }
-}
-
 function toolkitCommands(s: Services): Group<'toolkitImport' | 'toolkitReplace' | 'toolkitForget'> {
   const service = () => {
     const { toolkit } = s.ctx.deps
@@ -299,7 +287,6 @@ export function commandTable(s: Services): FullHandlers {
     ...fileCommands(s),
     ...memoryCommands(s),
     ...toolkitCommands(s),
-    ...connectionCommands(s),
   }
 }
 

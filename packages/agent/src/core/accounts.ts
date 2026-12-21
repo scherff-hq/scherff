@@ -36,6 +36,7 @@ export class AccountService {
   }
 
   sessionGone(tag: string): void {
+    this.ctx.deps.connections?.sweep()
     const waiters = this.goneWaiters.get(tag)
     if (!waiters) return
     this.goneWaiters.delete(tag)

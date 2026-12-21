@@ -52,6 +52,7 @@ export const helloSchema = z.object({
   memory: z.literal(true).optional(),
   toolkit: z.literal(true).optional(),
   connections: z.literal(true).optional(),
+  hubConnections: z.literal(true).optional(),
 })
 
 export const accountsMessageSchema = z.object({

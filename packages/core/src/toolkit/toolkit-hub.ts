@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import { MAX_FRAME_BYTES, TOOLKIT_CREDENTIAL_MAX, toolkitEntrySchema, toolkitIdFor } from '@scherff/protocol'
 import type { ToolkitEntry, ToolkitImported, ToolkitSettings } from '@scherff/protocol'
+import type { HubConnection } from '@scherff/protocol'
 import type { ToolkitPanel } from '@scherff/sdk'
 import { isRefusal, target } from '../control/common'
 import type { ControlDeps } from '../control/common'
@@ -30,11 +31,16 @@ function entryFor(id: string, name: string, machineId: string, imported: Toolkit
   return { id, name, kind: 'remote', upstreamUrl: imported.upstreamUrl, auth: headerNames.length > 0 ? 'header' : 'none', headerNames }
 }
 
+export interface ConnectionList {
+  forMachine(machineId: string): Promise<HubConnection[] | undefined>
+}
+
 export class ToolkitHub {
   readonly secrets: ToolkitSecrets
   private readonly allowLoopbackHttp: boolean
   private readonly delivered = new Set<string>()
   private readonly sending = new Map<string, Promise<void>>()
+  private connections: ConnectionList | undefined
 
   constructor(
     private readonly deps: ControlDeps,
@@ -42,6 +48,10 @@ export class ToolkitHub {
   ) {
     this.secrets = options.secrets
     this.allowLoopbackHttp = options.allowLoopbackHttp ?? false
+  }
+
+  setConnections(source: ConnectionList): void {
+    this.connections = source
   }
 
   attach(): () => void {
@@ -239,9 +249,11 @@ export class ToolkitHub {
     const list = (await loadToolkit(deps.store.settings)).filter((entry) => appliesTo(entry, machineId))
     const stdioEnv: Record<string, Record<string, string>> = {}
     for (const entry of list) if (entry.kind === 'stdio') stdioEnv[entry.id] = (await this.secrets.get(entry.id)).env
+    const connections = deps.links.supportsHubConnections(machineId) ? await this.connections?.forMachine(machineId) : undefined
     return {
       list,
       proxyBase: proxyBaseOf(deps.config.agent.url, deps.config.agent.path),
+      ...(connections === undefined ? {} : { connections }),
       ...(credential === undefined ? {} : { credential }),
       ...(Object.keys(stdioEnv).length === 0 ? {} : { stdioEnv }),
     }

@@ -10,7 +10,8 @@ import type { Store } from '../store/store'
 import type { Clock } from '../util/clock'
 import type { Machine, MachineRegistry } from '../wire/machine-registry'
 import { AccountSwitch, removeAction } from './accounts'
-import { connectionAddAction } from './connections'
+import { ConnectionHub } from './connections'
+import type { ConnectionOptions } from './connections'
 import { continueWithAction } from './continue-with'
 import { dismissAction } from './dismiss'
 import { ControlChat } from './chat'
@@ -51,6 +52,7 @@ export interface ControlOptions {
   transcripts: HandoffTranscripts
   hubRepo: HubRepo
   toolkit: ToolkitOptions
+  connections: ConnectionOptions
   config: ControlConfig
   log: (scope: string) => (e: unknown) => void
 }
@@ -65,6 +67,7 @@ export interface Control {
   sync: HubSync
   memory: MemoryHub
   toolkit: ToolkitHub
+  connections: ConnectionHub
   chat: ControlChat
   reaper: IdleReaper | undefined
   pastSessions(machineId: string, cwd: string, limit?: number, provider?: string): Promise<PastSession[]>
@@ -123,7 +126,6 @@ function buildActions(deps: ControlDeps, registry: ControlOptions['registry'], p
     'trust.answer': trust.answer(),
     'provider.install': parts.installs.action(),
     'repo.add': repoAddAction(deps),
-    'connection.add': connectionAddAction(deps),
     'machine.add': machineAddAction(deps, registry),
     'provider.login': providerLogin.start(),
     'provider.loginCode': providerLogin.code(),
@@ -212,6 +214,17 @@ function combined(...stops: (() => void)[]): () => void {
   }
 }
 
+function connectionsOf(deps: ControlDeps, options: ConnectionOptions, toolkit: ToolkitHub, dashboard: Dashboard): ConnectionHub {
+  const connections = new ConnectionHub(deps, options)
+  dashboard.setConnections(connections)
+  toolkit.setConnections(connections)
+  connections.onChange(() => {
+    toolkit.broadcast()
+    dashboard.schedule()
+  })
+  return connections
+}
+
 export function createControl(options: ControlOptions): Control {
   const failure = options.log('control')
   const chat = new ControlChat(options.store, options.records)
@@ -226,6 +239,7 @@ export function createControl(options: ControlOptions): Control {
   dashboard.setMemory(memory)
   const toolkit = new ToolkitHub(deps, options.toolkit)
   dashboard.setToolkit(toolkit)
+  const connections = connectionsOf(deps, options.connections, toolkit, dashboard)
   const gone = new GoneWaiters(options.clock)
   const parts = partsOf(deps, dashboard, launch, installs)
   const repoSync = createRepoSync(deps, launch)
@@ -248,11 +262,13 @@ export function createControl(options: ControlOptions): Control {
     sync: repoSync.sync,
     memory,
     toolkit,
+    connections,
     actions: buildActions(deps, options.registry, parts, new AccountSwitch(deps, launch, gone), {
       ...repoSync.actions,
       ...handoff.actions,
       ...memory.actions(),
       ...toolkit.actions(),
+      ...connections.actions(),
     }),
     pastSessions: (machineId, cwd, limit, provider) => pastSessionsOf(deps, machineId, cwd, limit, provider),
     settled: () => settledOf(tracker, dashboard),

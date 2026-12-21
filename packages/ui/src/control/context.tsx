@@ -14,10 +14,10 @@ interface ControlFlows {
   resume: () => void
   addRepo: () => void
   addMachine: () => void
-  addConnection: () => void
+  addAccount: () => void
 }
 
-type DialogKind = 'new' | 'resume' | 'machine' | 'connection'
+type DialogKind = 'new' | 'resume' | 'machine' | 'account'
 export type DialogHost = 'santral' | 'body'
 
 interface SessionSheetState {
@@ -72,8 +72,8 @@ function useFlows(open: boolean): Pick<Control, 'dialog' | 'closeDialog' | 'repo
       addMachine: () => {
         setDialog({ kind: 'machine', host: open ? 'santral' : 'body' })
       },
-      addConnection: () => {
-        setDialog({ kind: 'connection', host: open ? 'santral' : 'body' })
+      addAccount: () => {
+        setDialog({ kind: 'account', host: open ? 'santral' : 'body' })
       },
     }),
     [open],

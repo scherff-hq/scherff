@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { MEMORY_DEFAULTS } from '@scherff/protocol'
-import { dashboardStateSchema, type Action } from '../src/index'
+import { connectionPanelSchema, dashboardStateSchema, type Action, type ConnectionPanel } from '../src/index'
 
 const CAPS = {
   accounts: false,
@@ -122,5 +122,20 @@ describe('dashboard memory', () => {
       blockers: [],
       skillBlockers: [],
     })
+  })
+})
+
+describe('dashboard connections', () => {
+  test('a dashboard without connections still parses and one with a panel keeps it and the machine flag', () => {
+    expect(dashboardStateSchema.parse(state([])).connections).toBeUndefined()
+    const panel: ConnectionPanel[] = [{ id: '0a1b2c3d', kind: 'anthropic', label: 'Team key', off: ['desktop'] }]
+    const parsed = dashboardStateSchema.parse({ ...state([{ ...machine, providers: [], hubConnections: true }]), connections: panel })
+    expect(parsed.connections).toEqual(panel)
+    expect(parsed.machines[0]?.hubConnections).toBe(true)
+  })
+  test('the panel drops an extra key field from its output', () => {
+    const parsed = connectionPanelSchema.parse({ id: '0a1b2c3d', kind: 'anthropic', label: 'Team key', off: [], key: 'sk-ant-test-0000000000000000' })
+    expect(parsed).toEqual({ id: '0a1b2c3d', kind: 'anthropic', label: 'Team key', off: [] })
+    expect('key' in parsed).toBe(false)
   })
 })

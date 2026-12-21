@@ -30,7 +30,7 @@ export interface Account {
   isDefault: boolean
   loggedIn?: false
   label?: string
-  api?: { kind: ConnectionKind }
+  api?: { kind: ConnectionKind; hub?: { base: string } }
 }
 
 export interface AuthStatus {
@@ -70,7 +70,7 @@ export function listAccounts(paths: AccountPaths = {}): Account[] {
       if (entry.email !== undefined) account.email = entry.email
       if (entry.label !== undefined) account.label = entry.label
       if (entry.api !== undefined) {
-        account.api = { kind: entry.api.kind }
+        account.api = { kind: entry.api.kind, ...(entry.api.hub === undefined ? {} : { hub: { base: entry.api.hub.base } }) }
         if (account.dir !== undefined && readApiKey(account.dir) === undefined) account.loggedIn = false
       }
       return account
@@ -102,7 +102,15 @@ export function provisionAccountDir(id: string, paths: AccountPaths = {}): strin
 
 export function accountEnv(account: Account): Record<string, string | undefined> {
   if (account.isDefault || !account.dir) return { CLAUDE_CONFIG_DIR: undefined }
-  if (account.api !== undefined) return { CLAUDE_CONFIG_DIR: account.dir, ANTHROPIC_API_KEY: undefined }
+  if (account.api?.hub !== undefined) {
+    return {
+      CLAUDE_CONFIG_DIR: account.dir,
+      ANTHROPIC_API_KEY: undefined,
+      ANTHROPIC_BASE_URL: `${account.api.hub.base}/${account.id}`,
+      ANTHROPIC_AUTH_TOKEN: undefined,
+    }
+  }
+  if (account.api !== undefined) return { CLAUDE_CONFIG_DIR: account.dir, ANTHROPIC_API_KEY: undefined, ANTHROPIC_BASE_URL: undefined }
   return { CLAUDE_CONFIG_DIR: account.dir }
 }
 

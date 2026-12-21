@@ -5,7 +5,7 @@ import { en, setUiLocale } from '@scherff/client'
 import { motion } from '../../src/theme/motion'
 import { tokens } from '../../src/theme/tokens'
 import { must } from '../list/support'
-import { card, chip, controlRig, quotaRig, deliver, flush, focus, key, opened, type } from './support'
+import { addAccount, card, chip, controlRig, quotaRig, deliver, flush, focus, key, opened, type } from './support'
 import type { ControlRig } from './support'
 
 afterEach(() => {
@@ -67,14 +67,12 @@ test('the footer buttons are upper case, the start button is the accent colour a
 
 test('the login dialog is a bottom sheet on narrow screens and a centred card on wide ones', async () => {
   const wide = await quotaRig({ width: 1280 })
-  wide.press(must<HTMLElement>(wide.by('machine', 'id', 'm1')?.querySelector('[data-testid=machine-login]')))
-  await flush()
+  await addAccount(wide)
   expect(css(wide.one('logindlg-box')).maxWidth).toBe('420px')
   expect(css(wide.one('logindlg')).justifyContent).toBe('center')
   cleanup()
   const narrow = await quotaRig({ width: 390 })
-  narrow.press(must<HTMLElement>(narrow.by('machine', 'id', 'm1')?.querySelector('[data-testid=machine-login]')))
-  await flush()
+  await addAccount(narrow)
   const box = css(narrow.one('logindlg-box'))
   expect([box.maxWidth, box.borderBottomLeftRadius, box.borderTopLeftRadius]).toEqual(['100%', '0px', '14px'])
   expect(css(narrow.one('logindlg')).justifyContent).toBe('flex-end')
@@ -82,8 +80,7 @@ test('the login dialog is a bottom sheet on narrow screens and a centred card on
 
 test('the status line is hidden without a message, dim while busy and the error colour on a failure', async () => {
   const rig = await quotaRig()
-  rig.press(must<HTMLElement>(rig.by('machine', 'id', 'm1')?.querySelector('[data-testid=machine-login]')))
-  await flush()
+  await addAccount(rig)
   expect(css(rig.one('login-status')).display).toBe('none')
   deliver(rig, card(10, 'https://claude.ai/x', true))
   type(rig, 'login-code', 'abc')
@@ -95,8 +92,7 @@ test('the status line is hidden without a message, dim while busy and the error 
 
 test('an unreachable link keeps the open button dimmed and inert', async () => {
   const rig = await quotaRig()
-  rig.press(must<HTMLElement>(rig.by('machine', 'id', 'm1')?.querySelector('[data-testid=machine-login]')))
-  await flush()
+  await addAccount(rig)
   const open = css(rig.one('login-open'))
   expect([open.opacity, open.pointerEvents]).toEqual(['0.5', 'none'])
 })

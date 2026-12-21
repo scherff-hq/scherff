@@ -5,7 +5,7 @@ import type { Exec } from '../../src/index'
 import { toolkitContext } from '../../src/toolkit/apply'
 import { Manifest } from '../../src/toolkit/manifest'
 import { manifestPath } from '../../src/toolkit/paths'
-import { ToolkitService } from '../../src/toolkit/toolkit-service'
+import { ToolkitService, type ToolkitServiceDeps } from '../../src/toolkit/toolkit-service'
 import type { RemoteEntry, StdioEntry, ToolkitContext } from '../../src/toolkit/types'
 import { tempDir } from './sessions'
 
@@ -71,7 +71,7 @@ export function fakeClaude(home: string, behavior: 'store' | 'fail' | 'inert' = 
   return { exec, calls }
 }
 
-export function serviceRig(behavior: 'store' | 'fail' | 'inert' = 'store') {
+export function serviceRig(behavior: 'store' | 'fail' | 'inert' = 'store', connections?: ToolkitServiceDeps['connections']) {
   const roots = toolkitRoots()
   const fake = fakeClaude(roots.home, behavior)
   const statuses: ToolkitStatus[] = []
@@ -95,6 +95,7 @@ export function serviceRig(behavior: 'store' | 'fail' | 'inert' = 'store') {
     onError: (e) => {
       errors.push(e)
     },
+    ...(connections === undefined ? {} : { connections }),
   })
   return { ...roots, fake, statuses, errors, service }
 }

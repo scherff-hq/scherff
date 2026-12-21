@@ -1,5 +1,15 @@
 import type { ProviderAccount, Usage } from '@scherff/protocol'
-import type { AlarmEntry, AlarmLimits, DashboardAction, JobEntry, DashboardState, MemoryPanel, PluginDashboardButton, ToolkitPanel } from '@scherff/sdk'
+import type {
+  AlarmEntry,
+  AlarmLimits,
+  DashboardAction,
+  JobEntry,
+  DashboardState,
+  ConnectionPanel,
+  MemoryPanel,
+  PluginDashboardButton,
+  ToolkitPanel,
+} from '@scherff/sdk'
 import type { EventBus } from '../bus/event-bus'
 import { continueTargets, sessionAccount } from '../flow/context'
 import type { Links, LinkedMessageType } from '../links/links'
@@ -21,6 +31,10 @@ interface Collected {
 
 export interface MemorySource {
   panel(): Promise<MemoryPanel>
+}
+
+export interface ConnectionSource {
+  panel(): Promise<ConnectionPanel[] | undefined>
 }
 
 export interface ToolkitSource {
@@ -87,6 +101,7 @@ export class Dashboard {
   private jobs: JobSource | undefined
   private memory: MemorySource | undefined
   private toolkit: ToolkitSource | undefined
+  private connections: ConnectionSource | undefined
   private readonly failure: (e: unknown) => void
 
   constructor(
@@ -124,6 +139,11 @@ export class Dashboard {
 
   setToolkit(source: ToolkitSource): void {
     this.toolkit = source
+    this.schedule()
+  }
+
+  setConnections(source: ConnectionSource): void {
+    this.connections = source
     this.schedule()
   }
 
@@ -185,6 +205,17 @@ export class Dashboard {
     )
   }
 
+  private async panels(): Promise<Pick<DashboardState, 'memory' | 'toolkit' | 'connections'>> {
+    const memory = await this.memory?.panel()
+    const toolkit = await this.toolkit?.panel()
+    const connections = await this.connections?.panel()
+    return {
+      ...(memory === undefined ? {} : { memory }),
+      ...(toolkit === undefined ? {} : { toolkit }),
+      ...(connections === undefined ? {} : { connections }),
+    }
+  }
+
   private async collect(): Promise<Collected> {
     const { store, clock, config } = this.deps
     const usages = new Map<string, Usage[]>()
@@ -204,8 +235,7 @@ export class Dashboard {
       return []
     })
     const sync = config.syncTimeoutSeconds === undefined ? undefined : await store.settings.syncOn()
-    const memory = await this.memory?.panel()
-    const toolkit = await this.toolkit?.panel()
+    const panels = await this.panels()
     const state: DashboardState = {
       mode: await store.settings.mode(),
       mirror: await store.settings.mirror(),
@@ -217,8 +247,7 @@ export class Dashboard {
       alarms: alarmPart.alarms,
       jobs: jobs ?? [],
       ...(alarmPart.alarmSettings === undefined ? {} : { alarmSettings: alarmPart.alarmSettings }),
-      ...(memory === undefined ? {} : { memory }),
-      ...(toolkit === undefined ? {} : { toolkit }),
+      ...panels,
     }
     return { state, nextReset: nextReset(all, now) }
   }
@@ -271,6 +300,7 @@ export class Dashboard {
         ...(memory === undefined ? {} : { memory }),
         ...(toolkit === undefined ? {} : { toolkit }),
         ...(links.supportsConnections(machine.id) ? { connections: true as const } : {}),
+        ...(links.supportsHubConnections(machine.id) ? { hubConnections: true as const } : {}),
       })
     }
     return entries

@@ -10,6 +10,7 @@ import {
   readHelloProtocol,
 } from '@scherff/protocol'
 import type { Hello } from '@scherff/protocol'
+import type { ModelProxy } from '../connections/model-proxy'
 import type { McpProxy } from '../toolkit/mcp-proxy'
 import { ServerConn } from './server-conn'
 import type { AuthenticatedMachine, ServerConnection } from './server-conn'
@@ -22,6 +23,7 @@ export interface WsServerOptions {
   onConnection(conn: ServerConnection): void
   http?: (request: Request, rest: string, machine: AuthenticatedMachine) => Promise<Response>
   mcp?: McpProxy
+  model?: ModelProxy
   helloTimeoutMs?: number
   idleTimeoutMs?: number
   onError?(e: unknown): void
@@ -42,6 +44,7 @@ export function bearerToken(req: Request): string | undefined {
 }
 
 const MCP_ROUTE = '/mcp/'
+const MODEL_ROUTE = '/model/'
 const OAUTH_DISCOVERY = '/.well-known/oauth-'
 
 type HelloCheck = { kind: 'rejected'; code: number; reason: string } | { kind: 'accepted'; hello: Hello }
@@ -77,11 +80,8 @@ export class WsServer {
       fetch: async (req, srv) => {
         const pathname = new URL(req.url).pathname
         if (pathname.startsWith(`${path}/`) && pathname.includes(OAUTH_DISCOVERY)) return new Response('not found', { status: 404 })
-        const mcp = this.opts.mcp
-        if (mcp !== undefined && pathname.startsWith(`${path}${MCP_ROUTE}`)) {
-          const id = pathname.slice(path.length + MCP_ROUTE.length).replace(/\/$/, '')
-          return id === '' || id.includes('/') ? new Response('not found', { status: 404 }) : mcp(req, id, srv)
-        }
+        const proxied = this.proxied(req, srv, path, pathname)
+        if (proxied !== undefined) return proxied
         const http = this.opts.http
         const nested = http !== undefined && pathname.startsWith(`${path}/`)
         if (pathname !== path && !nested) return new Response('not found', { status: 404 })
@@ -128,6 +128,22 @@ export class WsServer {
     for (const c of [...this.live.values()]) c.close(CLOSE_CODES.normal, 'shutdown')
     void this.server?.stop(true)
     this.server = undefined
+  }
+
+  private proxied(req: Request, srv: Server<ConnData>, path: string, pathname: string): Promise<Response> | Response | undefined {
+    const { mcp, model } = this.opts
+    if (mcp !== undefined && pathname.startsWith(`${path}${MCP_ROUTE}`)) {
+      const id = pathname.slice(path.length + MCP_ROUTE.length).replace(/\/$/, '')
+      return id === '' || id.includes('/') ? new Response('not found', { status: 404 }) : mcp(req, id, srv)
+    }
+    if (model !== undefined && pathname.startsWith(`${path}${MODEL_ROUTE}`)) {
+      const rest = pathname.slice(path.length + MODEL_ROUTE.length)
+      const slash = rest.indexOf('/')
+      const id = slash < 0 ? '' : rest.slice(0, slash)
+      const upstreamPath = slash < 0 ? '' : rest.slice(slash + 1)
+      return id === '' || upstreamPath === '' ? new Response('not found', { status: 404 }) : model(req, id, upstreamPath, srv)
+    }
+    return undefined
   }
 
   private async frame(ws: ServerWebSocket<ConnData>, conn: ServerConn, text: string): Promise<void> {

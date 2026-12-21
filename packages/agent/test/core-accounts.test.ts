@@ -217,7 +217,7 @@ describe('connections', () => {
   const api = { kind: 'anthropic', models: [{ id: 'm1', label: 'Model One' }] }
 
   test('a connection account carries its label and models', () => {
-    const connections = { add: () => Promise.resolve({ accountId: 'c1' }), apiOf: (id: string) => (id === 'c1' ? api : undefined) }
+    const connections = { apiOf: (id: string) => (id === 'c1' ? api : undefined), sweep: () => undefined }
     const s = setup({ connections }, (f) => {
       f.accounts = [
         { id: 'default', isDefault: true },
@@ -230,27 +230,5 @@ describe('connections', () => {
       { id: 'c1', isDefault: false, dir: '/acc/c1', label: 'Work API', api },
       { id: 'c2', isDefault: false, dir: '/acc/c2', label: 'Gone', loggedIn: false },
     ])
-  })
-
-  test('connectionAdd adds through the service and announces the accounts', async () => {
-    const added: unknown[] = []
-    const connections = {
-      add: (args: unknown) => {
-        added.push(args)
-        return Promise.resolve({ accountId: 'c1' })
-      },
-      apiOf: () => undefined,
-    }
-    const s = setup({ connections })
-    const args = { kind: 'anthropic' as const, label: 'Work API', key: 'sk-ant-test-0000000000000000' }
-    expect(dataOf(await command(s, 'connectionAdd', args))).toEqual({ accountId: 'c1' })
-    expect(added).toEqual([args])
-    expect(ofType(s.received, 'accounts')).toHaveLength(1)
-  })
-
-  test('connectionAdd without a service is not implemented', async () => {
-    expect(errorOf(await command(setup(), 'connectionAdd', { kind: 'anthropic', label: 'Work API', key: 'sk-ant-test-0000000000000000' })).code).toBe(
-      'not_implemented',
-    )
   })
 })

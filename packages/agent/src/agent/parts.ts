@@ -153,15 +153,33 @@ function buildModels(
   })
 }
 
-function buildConnections(scherffHome: string, home: string, models: ModelMonitor, prices: PriceList, failure: AgentParts['failure']): ConnectionService {
+const SESSIONS_SETTLE_MS = 60_000
+
+function buildConnections(
+  scherffHome: string,
+  home: string,
+  hubUrl: string,
+  clock: Clock,
+  models: ModelMonitor,
+  table: SessionTable,
+  prices: PriceList,
+  lifecycle: AgentParts['lifecycle'],
+  failure: AgentParts['failure'],
+  core: () => AgentCore,
+): ConnectionService {
+  const started = clock.now()
   return new ConnectionService({
     scherffHome,
     home,
-    fetch,
+    hubUrl,
     models,
-    onAdded: () => {
+    inUse: (accountId) => table.list().some((s) => s.account === accountId && s.connected && s.status !== 'ended'),
+    settled: () => clock.now() - started >= SESSIONS_SETTLE_MS,
+    onChanged: () => {
       prices.refresh().catch(failure('prices'))
+      if (!lifecycle.stopped) core().onAccountsChanged()
     },
+    onError: failure('connections'),
   })
 }
 
@@ -333,6 +351,6 @@ export function buildParts(createOptions: CreateAgentOptions, core: () => AgentC
     usage,
     models,
     prices,
-    connections: buildConnections(home, userHome, models, prices, failure),
+    connections: buildConnections(home, userHome, config.hubUrl, clock, models, table, prices, lifecycle, failure, core),
   }
 }

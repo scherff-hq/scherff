@@ -60,6 +60,22 @@ scherff.example.com {
 
 Bunu `/etc/caddy/Caddyfile` dosyasına koyun (pakettle gelen örneğin yerine) ve `sudo systemctl reload caddy` ile uygulayın. Caddy sertifikayı kendisi alır ve yeniler; alan adı sunucuyu göstermeli (`dig +short scherff.example.com` ile kontrol edin) ve 80 ile 443 portları açık olmalı: ufw açıksa `sudo ufw allow 80,443/tcp`, ayrıca bulut sağlayıcınızın güvenlik duvarında ya da güvenlik grubunda da açın. nginx için `/` yolunda `packages/adapter-web/README.md` içindeki örneği kullanın ve aynı yükseltme başlıklarıyla `http://127.0.0.1:7787` adresine vekillik yapan bir `location /agent` ekleyin. Hafıza ve devir'deki "Scherff'te tut" için hub'da `git` kurulu olmalı: hub hafıza deposunu `/agent/` üzerinden sunar; bu yüzden yukarıdaki Caddy kuralı `/agent /agent/*` onu çalıştırır ve nginx'teki `location /agent` `/agent/` yolunu da kapsamalıdır.
 
+Hesaplar ekranından girilen Claude API anahtarları hub'da kalır ve makineler model isteklerini hub üzerinden (`/agent/model/`) gönderir. Kullandığınız vekil bu yola şöyle davranmalıdır, aksi halde uzun yanıtlar ve büyük istekler başarısız olur:
+
+- yanıt tamponlanmaz, böylece yazıldıkça geri akar;
+- okuma zaman aşımı en az 1 saattir, çünkü bir yanıt uzun süre duraklayabilir;
+- istek gövdesi sınırı en az 32 MB'tır, böylece büyük görsellere yer kalır.
+
+Caddy'nin varsayılanları üçünü de zaten karşılar. nginx için şunu `location /agent` bloğuna koyun (nginx varsayılan olarak tamponlar, 60 saniye sonra okumayı bırakır ve yalnızca 1 MB kabul eder):
+
+```nginx
+proxy_buffering off;
+proxy_read_timeout 3600s;
+client_max_body_size 32m;
+```
+
+Vekilin önündeki bir hizmetin (örneğin bir CDN) kendi sınırları vardır; aynı üç gereksinim onun için de geçerlidir.
+
 `hub init`'in yazdığı `hub.json`, `https://` ile başlayan bir origin için `trustProxy` ayarını zaten açar; böylece giriş hız sınırı gerçek istemci adresini görür. Bunu yalnızca `X-Forwarded-For` başlığını sizin kontrol ettiğiniz bir vekil koyuyorsa açık tutun.
 
 ## 4. Hizmet olarak çalıştırın

@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'bun:test'
 import { cleanup } from '@testing-library/react'
 import { setUiLocale } from '@scherff/client'
-import { CAPS, card, quotaRig as controlRig, dashboard, deliver, flush, machines, type } from './support'
+import { CAPS, addAccount, card, quotaRig as controlRig, dashboard, deliver, flush, machines, type } from './support'
 import type { ControlRig } from './support'
 
 afterEach(() => {
@@ -23,16 +23,15 @@ function board() {
   return dashboard({ machines: [{ ...first, providers: [...first.providers, GEMINI], accounts: { ...first.accounts, gemini } }, second, third] })
 }
 
-function addGemini(rig: ControlRig): HTMLElement {
-  const found = rig.all('machine-login').find((node) => node.getAttribute('data-kind') === 'gemini')
-  if (found === undefined) throw new Error('no gemini add button')
-  return found
+async function addGemini(rig: ControlRig): Promise<void> {
+  await addAccount(rig, 'm1', 'gemini')
 }
 
-function accountLogin(rig: ControlRig): HTMLElement {
+async function accountLogin(rig: ControlRig): Promise<void> {
   const found = rig.by('account', 'id', 'e5f6a7b8')?.querySelector('[data-testid=account-login]')
   if (found === null || found === undefined) throw new Error('no account login')
-  return found as HTMLElement
+  rig.press(found as HTMLElement)
+  await flush()
 }
 
 for (const [name, find, which] of [
@@ -41,8 +40,7 @@ for (const [name, find, which] of [
 ] as const) {
   test(`retrying ${name}`, async () => {
     const rig = await controlRig({ dashboard: board() })
-    rig.press(find(rig))
-    await flush()
+    await find(rig)
     const link = card(10, URL_TEXT, false, 'gemini')
     deliver(rig, link)
     type(rig, 'login-code', 'abc')
@@ -58,8 +56,7 @@ for (const [name, find, which] of [
 for (const code of ['account_saved', 'account_duplicate'] as const) {
   test(`an add login closes its modal when the card is replaced by ${code}`, async () => {
     const rig = await controlRig({ dashboard: board() })
-    rig.press(addGemini(rig))
-    await flush()
+    await addGemini(rig)
     const link = card(10, URL_TEXT, false, 'gemini')
     deliver(rig, link)
     type(rig, 'login-code', 'abc')

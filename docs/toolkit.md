@@ -27,11 +27,11 @@ The values of headers and environment variables are stored only on the hub, in `
 
 Machines are given the address `<hub address>/agent/mcp/<id>` instead of the real URL. The hub checks the machine, adds the real headers and passes the request on, streaming the answer back without buffering. Nothing in the real server's login reaches the machine. If the server answers 401 or redirects, the machine sees a plain error, not a login page.
 
-The proxy needs no change in Caddy: the Docker stack already sends `/agent*` to the hub, and Caddy passes `text/event-stream` answers through without holding them back.
+The proxy needs no change in Caddy: the Docker stack already sends `/agent*` to the hub, and Caddy passes `text/event-stream` answers through without holding them back. The model proxy under `/agent/model/` has stricter needs; see [install/hub-bare.md](install/hub-bare.md#3-put-https-in-front).
 
 ## Access key per machine
 
-Each machine gets its own random access key. The hub keeps only its hash. The agent stores the key in `~/.scherff/toolkit/credential` (mode 600). Codex (`~/.codex/config.toml`), Gemini CLI (`~/.gemini/settings.json`) and Antigravity (`~/.gemini/config/mcp_config.json`) keep it in the `Authorization` header of the entry, so the agent sets those files to mode 600 when it writes the key into them. Claude does not hold the key at all: its entry runs a small helper that reads the credential file. It works only for the proxy, not for the panel or the machine connection. "Renew access key" issues a new one: the machine picks it up when it reconnects and the old key stops at once. Revoking the machine removes its key.
+Each machine gets its own random access key. The hub keeps only its hash. The agent stores the key in `~/.scherff/toolkit/credential` (mode 600). Codex (`~/.codex/config.toml`), Gemini CLI (`~/.gemini/settings.json`) and Antigravity (`~/.gemini/config/mcp_config.json`) keep it in the `Authorization` header of the entry, so the agent sets those files to mode 600 when it writes the key into them. Claude does not hold the key at all: its entry runs a small helper that reads the credential file. It works only for the proxy, not for the panel or the machine connection. "Renew access key" issues a new one: the machine picks it up when it reconnects and the old key stops at once. Revoking the machine removes its key. The same key opens the model proxy for the API connections of the Accounts screen, so after a renewal API sessions that are already open must be reopened; MCP and subscription sessions are not affected.
 
 ## What Scherff writes on a machine
 

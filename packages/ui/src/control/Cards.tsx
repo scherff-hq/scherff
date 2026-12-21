@@ -9,7 +9,7 @@ import { tokens } from '../theme/tokens'
 import { Icon } from '../ui/Icon'
 import { Txt } from '../ui/Txt'
 import { data } from '../ui/data'
-import { modelsAvailable, connectionCount } from './Models'
+import { keyCount } from './Connections'
 import { LOCALES, MIRRORS, MODES } from './Settings'
 import { useAppState } from '../session'
 import type { View as Screen } from './views'
@@ -89,6 +89,12 @@ function devicesCard(props: CardsProps): CardData {
   return { ...base, summary: ui('control.devices_count', { count: devices }), badge: { text: String(devices), warn: false } }
 }
 
+function quotaSummary(dashboard: DashboardState, percent: number): string {
+  const accounts = accountCount(dashboard)
+  const keys = keyCount(dashboard)
+  return keys === 0 ? ui('control.quota_summary', { percent, accounts }) : ui('models.summary_keys', { percent, accounts, keys })
+}
+
 function quotaCard(dashboard: DashboardState): CardData {
   const worst = summarize(dashboard)
   const percent = Math.max(0, Math.min(FULL, Math.round(worst.max)))
@@ -96,7 +102,7 @@ function quotaCard(dashboard: DashboardState): CardData {
     view: 'quota',
     icon: 'pie',
     title: ui('control.quota_heading'),
-    summary: dashboard.machines.length === 0 ? ui('control.no_machines') : ui('control.quota_summary', { percent, accounts: accountCount(dashboard) }),
+    summary: dashboard.machines.length === 0 ? ui('control.no_machines') : quotaSummary(dashboard, percent),
     badge: { text: ui('control.percent', { n: percent }), warn: worst.level !== 'ok' },
   }
 }
@@ -146,17 +152,6 @@ function toolkitCard(dashboard: DashboardState): CardData | undefined {
   }
 }
 
-function modelsCard(dashboard: DashboardState): CardData | undefined {
-  if (!modelsAvailable(dashboard)) return undefined
-  const count = connectionCount(dashboard)
-  return {
-    view: 'models',
-    icon: 'grid',
-    title: ui('models.title'),
-    summary: count === 0 ? ui('models.summary_none') : ui('models.summary_count', { count }),
-  }
-}
-
 export function Cards(props: CardsProps): React.JSX.Element {
   const { dashboard, hidden, open } = props
   const narrow = compact(useLayout(), NARROW_MAX)
@@ -183,8 +178,6 @@ export function Cards(props: CardsProps): React.JSX.Element {
   if (memory !== undefined) cards.splice(cards.length - 1, 0, memory)
   const toolkit = toolkitCard(dashboard)
   if (toolkit !== undefined) cards.splice(cards.length - 1, 0, toolkit)
-  const models = modelsCard(dashboard)
-  if (models !== undefined) cards.splice(cards.length - 1, 0, models)
   if (hidden > 0) cards.push({ view: 'hidden', icon: 'hide', title: ui('control.hidden_groups'), summary: ui('control.hidden_summary', { count: hidden }) })
   const spacers = (columns - (cards.length % columns)) % columns
   return (

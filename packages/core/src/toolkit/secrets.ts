@@ -62,7 +62,10 @@ function withValue(current: EntrySecrets, field: SecretField, name: string, valu
 }
 
 export function createToolkitSecrets(home: string): ToolkitSecrets {
-  const file = join(home, TOOLKIT_DIR, SECRETS_FILE)
+  return createSecretsFile(join(home, TOOLKIT_DIR, SECRETS_FILE))
+}
+
+export function createSecretsFile(file: string): ToolkitSecrets {
   let queue: Promise<unknown> = Promise.resolve()
   const serial = <T>(work: () => Promise<T>): Promise<T> => {
     const run = queue.then(work)

@@ -43,10 +43,19 @@ export const connectionModelSchema = z.object({ id: modelIdSchema, label: z.stri
 
 export type ConnectionModel = z.infer<typeof connectionModelSchema>
 
+export const hubConnectionSchema = z.object({
+  id: z.string().regex(/^[0-9a-f]{8}$/),
+  kind: z.enum(CONNECTION_KINDS),
+  label: connectionLabelSchema,
+})
+
+export type HubConnection = z.infer<typeof hubConnectionSchema>
+
 export const accountApiSchema = z.object({
   kind: z.string(),
   models: z.array(connectionModelSchema).max(CONNECTION_MODELS_MAX),
   error: z.string().optional(),
+  hub: z.literal(true).optional(),
 })
 
 export type AccountApi = z.infer<typeof accountApiSchema>
