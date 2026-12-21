@@ -1,16 +1,19 @@
-import { StyleSheet, View } from 'react-native'
+import { Pressable, StyleSheet, View } from 'react-native'
 import { data as shown, perform, setLogin, ui } from '@scherff/client'
 import type { QuotaWatch } from '@scherff/client'
 import type { DashboardState } from '@scherff/client/schemas'
 import { compact, useLayout } from '../layout'
 import { useConfirm } from '../list/Ask'
+import { useCollapsed } from '../list/collapsedStore'
+import { slopFor } from '../list/touch'
 import { useAppState, useSession } from '../session'
 import type { Session } from '../session'
 import { useNow } from '../shell/useNow'
 import { tokens } from '../theme/tokens'
+import { Icon } from '../ui/Icon'
 import { Txt } from '../ui/Txt'
 import { data } from '../ui/data'
-import { Chip, Dbtn, None, Remove } from './parts'
+import { Chip, Dbtn, instant, None, Remove } from './parts'
 import { UsageBars } from './Usage'
 
 type Machine = DashboardState['machines'][number]
@@ -155,39 +158,90 @@ function MachineButtons({ machine }: { machine: Machine }): React.JSX.Element | 
   )
 }
 
-function MachineBlock({ machine, first, quota }: { machine: Machine; first: boolean; quota: QuotaWatch }): React.JSX.Element {
+function MachineHead({ machine, open, onToggle }: { machine: Machine; open: boolean; onToggle: (() => void) | undefined }): React.JSX.Element {
+  const title = (
+    <>
+      <View style={[styles.dot, machine.online && { backgroundColor: tokens.color.live }]} />
+      <Txt testID="machine-name" style={styles.name}>
+        {shown(machine.name)}
+      </Txt>
+      <Txt testID="machine-state" style={styles.state}>
+        {ui(machine.online ? 'control.online' : 'control.offline')}
+      </Txt>
+    </>
+  )
+  if (onToggle === undefined) return <View style={styles.title}>{title}</View>
+  const label = `${machine.name} · ${ui(open ? 'section.collapse' : 'section.expand')}`
+  return (
+    <Pressable
+      testID="machine-toggle"
+      role="button"
+      aria-label={label}
+      aria-expanded={open}
+      accessibilityLabel={label}
+      accessibilityState={{ expanded: open }}
+      {...instant}
+      onPress={onToggle}
+      hitSlop={slopFor(30)}
+      style={styles.title}
+    >
+      {title}
+      <View style={open ? styles.turned : undefined}>
+        <Icon color={tokens.color.dim} name="chev" size={16} width={1.7} />
+      </View>
+    </Pressable>
+  )
+}
+
+function MachineBlock({
+  machine,
+  first,
+  quota,
+  closed,
+  onToggle,
+}: {
+  machine: Machine
+  first: boolean
+  quota: QuotaWatch
+  closed: boolean
+  onToggle: () => void
+}): React.JSX.Element {
   const cramped = useLayout().width < MIN_ROW_WIDTH
-  const entries = Object.entries(machine.accounts)
-  const named = entries.filter(([, accounts]) => accounts.some((account) => account.api === undefined)).length > 1
+  const rows = Object.entries(machine.accounts).flatMap(([provider, accounts]) =>
+    accounts.filter((account) => account.api === undefined).map((account) => ({ provider, account })),
+  )
+  const named = new Set(rows.map((row) => row.provider)).size > 1
   return (
     <>
       <View testID="machine" {...data({ id: machine.id })} style={[styles.machine, cramped && styles.machineWrap, !first && styles.machineNext]}>
-        <View style={[styles.dot, machine.online && { backgroundColor: tokens.color.live }]} />
-        <Txt testID="machine-name" style={styles.name}>
-          {shown(machine.name)}
-        </Txt>
-        <Txt testID="machine-state" style={styles.state}>
-          {ui(machine.online ? 'control.online' : 'control.offline')}
-        </Txt>
+        <MachineHead machine={machine} open={!closed} onToggle={rows.length === 0 ? undefined : onToggle} />
         <MachineButtons machine={machine} />
       </View>
-      {entries.flatMap(([provider, accounts]) =>
-        accounts
-          .filter((account) => account.api === undefined)
-          .map((account) => (
+      {closed
+        ? null
+        : rows.map(({ provider, account }) => (
             <AccountRow key={`${provider}/${account.id}`} machine={machine} provider={provider} account={account} named={named} quota={quota} />
-          )),
-      )}
+          ))}
     </>
   )
 }
 
 export function MachineList({ dashboard, quota }: { dashboard: DashboardState; quota: QuotaWatch }): React.JSX.Element {
+  const collapsed = useCollapsed()
   if (dashboard.machines.length === 0) return <None>{ui('control.no_machines')}</None>
   return (
     <View style={styles.list}>
       {dashboard.machines.map((machine, at) => (
-        <MachineBlock key={machine.id} machine={machine} first={at === 0} quota={quota} />
+        <MachineBlock
+          key={machine.id}
+          machine={machine}
+          first={at === 0}
+          quota={quota}
+          closed={collapsed.has('quota', machine.id)}
+          onToggle={() => {
+            collapsed.toggle('quota', machine.id)
+          }}
+        />
       ))}
     </View>
   )
@@ -198,8 +252,10 @@ const styles = StyleSheet.create({
   machine: { flexDirection: 'row', alignItems: 'center', columnGap: 8, paddingTop: 6, paddingBottom: 4 },
   machineWrap: { flexWrap: 'wrap', rowGap: 4 },
   machineNext: { marginTop: 8, borderTopWidth: 1, borderTopColor: tokens.color.line, paddingTop: 12 },
+  title: { flexDirection: 'row', alignItems: 'center', columnGap: 8, flexGrow: 1, flexShrink: 1, minWidth: 0 },
+  turned: { transform: [{ rotate: '180deg' }] },
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: tokens.color.swOff, flexShrink: 0 },
-  name: { fontWeight: '600' },
+  name: { fontWeight: '600', flexShrink: 1, minWidth: 0 },
   state: { color: tokens.color.dim, fontSize: 13, lineHeight: 17.0625, flexGrow: 1, flexShrink: 0 },
   shrink: { flexShrink: 1, minWidth: 0 },
   account: { flexDirection: 'column', gap: 6, paddingTop: 8, paddingBottom: 6, paddingLeft: 16 },

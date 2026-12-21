@@ -3,7 +3,7 @@ import { createCollapsed } from '@scherff/client'
 import type { Collapsed } from '@scherff/client'
 import { useHost } from '../host'
 
-const KEYS = ['scherff.collapsed', 'scherff.collapsed.live']
+const KEYS = ['scherff.collapsed', 'scherff.collapsed.live', 'scherff.collapsed.quota']
 
 export function useCollapsed(): Collapsed {
   const host = useHost()
