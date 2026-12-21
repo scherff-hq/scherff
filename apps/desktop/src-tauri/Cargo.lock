@@ -3387,7 +3387,7 @@ dependencies = [
 
 [[package]]
 name = "scherff-desktop"
-version = "0.2.20"
+version = "0.2.21"
 dependencies = [
  "keyring",
  "serde_json",
