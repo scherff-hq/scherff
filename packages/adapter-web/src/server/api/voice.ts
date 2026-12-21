@@ -48,7 +48,7 @@ function silentWav(): Blob {
 function relayFailure(result: VoiceRelayError): Response {
   if (result.error === 'none') return fail(404, { code: 'voice_off' })
   if (result.error === 'rejected') return fail(422, { code: 'voice_rejected' })
-  return fail(502, { code: 'voice_failed' })
+  return fail(424, { code: 'voice_failed' })
 }
 
 function tooLarge(): Response {

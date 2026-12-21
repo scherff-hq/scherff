@@ -11,14 +11,19 @@ interface Call {
   init: RequestInit
 }
 
-function harness(handler: (url: string, init: RequestInit) => Response | Promise<Response>) {
+function harness(
+  handler: (url: string, init: RequestInit) => Response | Promise<Response>,
+  health: (url: string, init: RequestInit) => Response | Promise<Response> = () => new Response('', { status: 200 }),
+) {
   const calls: Call[] = []
+  const probes: Call[] = []
   const clock = { t: 1000 }
   const timers: { fn: () => void; ms: number; live: boolean }[] = []
   const fakeFetch = ((url: string, init: RequestInit) => {
-    calls.push({ url, init })
+    const probe = url.endsWith('/health')
+    ;(probe ? probes : calls).push({ url, init })
     return new Promise<Response>((resolve) => {
-      resolve(handler(url, init))
+      resolve((probe ? health : handler)(url, init))
     })
   }) as unknown as typeof fetch
   const relay = createVoiceRelay({
@@ -33,7 +38,7 @@ function harness(handler: (url: string, init: RequestInit) => Response | Promise
       ;(h as { live: boolean }).live = false
     },
   })
-  return { relay, calls, clock, timers }
+  return { relay, calls, probes, clock, timers }
 }
 
 const ok = (text = 'hi') => new Response(JSON.stringify({ text }), { status: 200 })
@@ -73,13 +78,80 @@ test('connection error falls to second with fallback true', async () => {
   expect((h.calls[1]?.init.headers as Record<string, string>).Authorization).toBeUndefined()
 })
 
-test('timeout falls to second', async () => {
-  const h = harness((url, init) => (url.includes('one.') ? hangUntilAbort(init) : ok()))
+test('probe hits the base health url of each server', async () => {
+  const h = harness(() => new Response('', { status: 500 }))
+  await h.relay.transcribe(audio, 'a.webm', [one, two], opts)
+  expect(h.probes.map((p) => p.url)).toEqual(['https://one.example.test/health', 'https://two.example.test/health'])
+})
+
+test('probe answered with 404 still counts as reachable', async () => {
+  const h = harness(
+    () => ok('hey'),
+    () => new Response('', { status: 404 }),
+  )
+  expect(await h.relay.transcribe(audio, 'a.webm', [one, two], opts)).toMatchObject({ text: 'hey', server: 'first', fallback: false })
+})
+
+test('slow transcription beyond connect timeout still succeeds', async () => {
+  const h = harness(
+    () =>
+      new Promise<Response>((resolve) =>
+        setTimeout(() => {
+          resolve(ok('late'))
+        }, 20),
+      ),
+  )
+  const pending = h.relay.transcribe(audio, 'a.webm', [one, two], opts)
+  for (let i = 0; i < 5; i++) await Promise.resolve()
+  expect(h.timers.filter((t) => t.ms === 2000 && t.live)).toHaveLength(0)
+  expect(h.timers.some((t) => t.ms === 60000 && t.live)).toBe(true)
+  expect(await pending).toMatchObject({ text: 'late', server: 'first', fallback: false })
+})
+
+test('unreachable health probe falls to next server', async () => {
+  const h = harness(
+    () => ok(),
+    (url, init) => (url.includes('one.') ? hangUntilAbort(init) : new Response('', { status: 200 })),
+  )
+  const pending = h.relay.transcribe(audio, 'a.webm', [one, two], opts)
+  await Promise.resolve()
+  h.timers.find((t) => t.ms === 2000 && t.live)?.fn()
+  expect(await pending).toMatchObject({ server: 'second', fallback: true })
+  expect(h.calls).toHaveLength(1)
+  expect(h.calls[0]?.url).toContain('two.')
+})
+
+test('failed health probe does not set busy memory', async () => {
+  const h = harness(
+    () => ok(),
+    (url) => {
+      if (url.includes('one.')) throw new Error('refused')
+      return new Response('', { status: 200 })
+    },
+  )
+  await h.relay.transcribe(audio, 'a.webm', [one, two], opts)
+  await h.relay.transcribe(audio, 'a.webm', [one, two], opts)
+  expect(h.probes.filter((p) => p.url.includes('one.'))).toHaveLength(2)
+})
+
+test('connect timeout falls to second', async () => {
+  const h = harness(
+    (url, init) => (url.includes('one.') ? hangUntilAbort(init) : ok()),
+    (url, init) => (url.includes('one.') ? hangUntilAbort(init) : new Response('', { status: 200 })),
+  )
   const pending = h.relay.transcribe(audio, 'a.webm', [one, two], opts)
   await Promise.resolve()
   const connect = h.timers.find((t) => t.ms === 2000)
   expect(connect).toBeDefined()
   connect?.fn()
+  expect(await pending).toMatchObject({ server: 'second', fallback: true })
+})
+
+test('total limit aborts a hanging transcription', async () => {
+  const h = harness((url, init) => (url.includes('one.') ? hangUntilAbort(init) : ok()))
+  const pending = h.relay.transcribe(audio, 'a.webm', [one, two], opts)
+  for (let i = 0; i < 5; i++) await Promise.resolve()
+  h.timers.find((t) => t.ms === 60000 && t.live)?.fn()
   expect(await pending).toMatchObject({ server: 'second', fallback: true })
 })
 

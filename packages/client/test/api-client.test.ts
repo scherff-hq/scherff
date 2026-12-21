@@ -224,7 +224,7 @@ test('transcribe posts the file field and a failure carries the hub code', async
   const seen: { url: string; form: FormData | undefined }[] = []
   const answers = [
     Response.json({ text: 'hello', server: 's1', fallback: false, ms: 5 }),
-    Response.json({ code: 'voice_failed' }, { status: 502 }),
+    Response.json({ code: 'voice_failed' }, { status: 424 }),
     new Response('', { status: 413 }),
   ]
   const fetcher = ((url: string, init?: RequestInit) => {
@@ -238,7 +238,7 @@ test('transcribe posts the file field and a failure carries the hub code', async
   const codes: unknown[] = []
   for (let i = 0; i < 2; i++) codes.push(await api.transcribe(audio).catch((e: unknown) => [(e as ApiFailure).status, (e as ApiFailure).code]))
   expect(codes).toEqual([
-    [502, 'voice_failed'],
+    [424, 'voice_failed'],
     [413, 'file_too_large'],
   ])
 })

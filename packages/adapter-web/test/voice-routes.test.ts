@@ -21,6 +21,7 @@ interface Hit {
 function stub(answer: (url: string) => Response) {
   const hits: Hit[] = []
   const fetcher = ((input: string, init: RequestInit) => {
+    if (input.endsWith('/health')) return Promise.resolve(new Response('', { status: 200 }))
     const form = init.body as FormData
     const file = form.get('file') as File
     hits.push({ url: input, auth: new Headers(init.headers).get('authorization'), size: file.size })
@@ -113,7 +114,7 @@ test('transcribe maps rejected and failed servers', async () => {
   const failed = await up(stub(() => new Response('bad', { status: 500 })).fetcher)
   await addServer(failed.site, failed.cookie, 'one')
   const second = await upload(failed.site, failed.cookie, 1000)
-  expect(second.status).toBe(502)
+  expect(second.status).toBe(424)
   expect(await second.json()).toEqual({ code: 'voice_failed' })
 })
 
@@ -157,6 +158,6 @@ test('test hits only that server with a one second silent wav', async () => {
 test('test maps errors and unknown ids', async () => {
   const { site, cookie } = await up(stub(() => new Response('bad', { status: 500 })).fetcher)
   const one = await addServer(site, cookie, 'one')
-  expect((await post(site, '/api/voice/servers/test', cookie, { id: one })).status).toBe(502)
+  expect((await post(site, '/api/voice/servers/test', cookie, { id: one })).status).toBe(424)
   expect((await post(site, '/api/voice/servers/test', cookie, { id: 'missing' })).status).toBe(404)
 })

@@ -27,6 +27,13 @@ export interface VoiceRelay {
 const DEFAULT_BUSY_SECONDS = 60
 const SUFFIX = '/audio/transcriptions'
 
+function baseUrl(url: string): string {
+  const trimmed = url.replace(/\/+$/, '')
+  if (trimmed.endsWith(`/v1${SUFFIX}`)) return trimmed.slice(0, -`/v1${SUFFIX}`.length)
+  if (trimmed.endsWith(SUFFIX)) return trimmed.slice(0, -SUFFIX.length)
+  return trimmed
+}
+
 function endpoint(url: string): string {
   const trimmed = url.replace(/\/+$/, '')
   return trimmed.endsWith(SUFFIX) ? trimmed : `${trimmed}/v1${SUFFIX}`
@@ -37,46 +44,80 @@ function retryAfterMs(header: string | null): number {
   return (Number.isFinite(seconds) && seconds >= 0 ? seconds : DEFAULT_BUSY_SECONDS) * 1000
 }
 
+function transcriptionForm(audio: Blob, name: string, opts: VoiceRelayOptions): FormData {
+  const form = new FormData()
+  form.append('file', audio, name)
+  form.append('model', 'whisper-1')
+  if (opts.language !== 'auto') form.append('language', opts.language)
+  if (opts.prompt !== '') form.append('prompt', opts.prompt)
+  form.append('response_format', 'json')
+  return form
+}
+
+function authHeaders(server: VoiceServer): Record<string, string> {
+  return server.apiKey ? { Authorization: `Bearer ${server.apiKey}` } : {}
+}
+
+function timerFns(deps: VoiceRelayDeps) {
+  return {
+    setTimer: deps.setTimeout ?? ((fn: () => void, ms: number): unknown => globalThis.setTimeout(fn, ms)),
+    clearTimer:
+      deps.clearTimeout ??
+      ((handle: unknown) => {
+        globalThis.clearTimeout(handle as ReturnType<typeof globalThis.setTimeout>)
+      }),
+  }
+}
+
+async function classify(res: Response): Promise<Attempt> {
+  if (res.status === 503) return { kind: 'busy', waitMs: retryAfterMs(res.headers.get('retry-after')) }
+  if (res.status >= 400 && res.status < 500) return { kind: 'rejected', status: res.status }
+  if (!res.ok) return { kind: 'failed' }
+  const body = (await res.json()) as { text?: unknown }
+  return typeof body.text === 'string' ? { kind: 'ok', text: body.text } : { kind: 'failed' }
+}
+
 type Attempt = { kind: 'ok'; text: string } | { kind: 'rejected'; status: number } | { kind: 'busy'; waitMs: number } | { kind: 'failed' }
 
 export function createVoiceRelay(deps: VoiceRelayDeps): VoiceRelay {
   const connectMs = deps.connectMs ?? 2000
   const totalMs = deps.totalMs ?? 60000
-  const setTimer = deps.setTimeout ?? ((fn, ms) => globalThis.setTimeout(fn, ms))
-  const clearTimer =
-    deps.clearTimeout ??
-    ((handle) => {
-      globalThis.clearTimeout(handle as ReturnType<typeof globalThis.setTimeout>)
-    })
+  const { setTimer, clearTimer } = timerFns(deps)
   const busyUntil = new Map<string, number>()
 
-  async function attempt(audio: Blob, name: string, server: VoiceServer, opts: VoiceRelayOptions): Promise<Attempt> {
+  async function reachable(server: VoiceServer): Promise<boolean> {
     const controller = new AbortController()
-    const abort = () => {
+    const timer = setTimer(() => {
       controller.abort()
-    }
-    const connectTimer = setTimer(abort, connectMs)
-    const totalTimer = setTimer(abort, totalMs)
+    }, connectMs)
     try {
-      const form = new FormData()
-      form.append('file', audio, name)
-      form.append('model', 'whisper-1')
-      if (opts.language !== 'auto') form.append('language', opts.language)
-      if (opts.prompt !== '') form.append('prompt', opts.prompt)
-      form.append('response_format', 'json')
-      const headers: Record<string, string> = {}
-      if (server.apiKey) headers.Authorization = `Bearer ${server.apiKey}`
-      const res = await deps.fetch(endpoint(server.url), { method: 'POST', body: form, headers, signal: controller.signal })
-      clearTimer(connectTimer)
-      if (res.status === 503) return { kind: 'busy', waitMs: retryAfterMs(res.headers.get('retry-after')) }
-      if (res.status >= 400 && res.status < 500) return { kind: 'rejected', status: res.status }
-      if (!res.ok) return { kind: 'failed' }
-      const body = (await res.json()) as { text?: unknown }
-      return typeof body.text === 'string' ? { kind: 'ok', text: body.text } : { kind: 'failed' }
+      const res = await deps.fetch(`${baseUrl(server.url)}/health`, { method: 'GET', signal: controller.signal })
+      await res.body?.cancel().catch(() => undefined)
+      return true
+    } catch {
+      return false
+    } finally {
+      clearTimer(timer)
+    }
+  }
+
+  async function attempt(audio: Blob, name: string, server: VoiceServer, opts: VoiceRelayOptions): Promise<Attempt> {
+    if (!(await reachable(server))) return { kind: 'failed' }
+    const controller = new AbortController()
+    const totalTimer = setTimer(() => {
+      controller.abort()
+    }, totalMs)
+    try {
+      const res = await deps.fetch(endpoint(server.url), {
+        method: 'POST',
+        body: transcriptionForm(audio, name, opts),
+        headers: authHeaders(server),
+        signal: controller.signal,
+      })
+      return await classify(res)
     } catch {
       return { kind: 'failed' }
     } finally {
-      clearTimer(connectTimer)
       clearTimer(totalTimer)
     }
   }
