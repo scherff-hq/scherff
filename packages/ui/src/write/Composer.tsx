@@ -21,7 +21,7 @@ import { useFieldSize } from './field-size'
 import { enterProps, useGrow, usePaste } from './input'
 import { pickedOf } from './upload-control'
 import { RoundButton } from './RoundButton'
-import { useHeld, useVoiceActivity, VoiceButtons, VoiceRecording, VoiceWorking } from './VoiceButton'
+import { useVoiceActivity, VoiceButtons, VoiceRecording, VoiceWorking } from './VoiceButton'
 
 function frameOf(wide: boolean, safe: string | number, sides: Insets): ViewStyle {
   return wide
@@ -56,11 +56,10 @@ function AttachButton(): React.JSX.Element {
   )
 }
 
-function SendButton({ recording }: { recording: boolean }): React.JSX.Element | null {
+function SendButton({ recording }: { recording: boolean }): React.JSX.Element {
   const { busy } = useComposer()
   const control = useComposerControl()
-  const held = useHeld()
-  if (recording) return held ? <View style={styles.sendSpace} /> : null
+  if (recording) return <View testID="composer-send-space" style={styles.sendSpace} />
   return (
     <RoundButton testID="composer-send" label={ui('chat.send')} onPress={control.submit} background={tokens.color.accent} busy={busy}>
       <Icon color={tokens.color.onAccent} name="send" size={20} width={1.7} />

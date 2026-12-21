@@ -96,6 +96,7 @@ test('on the web the recording goes on after letting go, shows its time, and a c
   expect(mic(rig).getAttribute('aria-label')).toBe(en['voice.stop'])
   expect(rig.view.getByTestId('composer-voice-recording').textContent).toBe('Recording 0:00')
   expect(rig.view.queryByTestId('composer-send')).toBeNull()
+  expect(getComputedStyle(rig.view.getByTestId('composer-send-space')).width).toBe('40px')
   now += 7000
   await act(() => new Promise((resolve) => setTimeout(resolve, 1100)))
   expect(rig.view.getByTestId('composer-voice-recording').textContent).toBe('Recording 0:07')
@@ -268,6 +269,35 @@ test('on the phone holding the mic records and lifting the finger turns it into 
   expect(input(rig).value).toBe('')
   lift(mic(rig))
   await flush()
+  expect(input(rig).value).toBe('spoken words')
+  expect(rig.view.getByTestId('composer-voice-badge').getAttribute('data-on')).toBe('false')
+})
+
+test('on the phone lifting a finger that landed on the badge still ends the recording', async () => {
+  const rig = voiceRig({ platform: 'android' })
+  await rig.open(CONV)
+  await flush()
+  const badge = rig.view.getByTestId('composer-voice-badge')
+  await hold(badge)
+  await flush()
+  now += 4000
+  expect(rig.view.getByTestId('composer-voice-recording')).toBeTruthy()
+  lift(badge)
+  await flush()
+  expect(rig.view.queryByTestId('composer-voice-recording')).toBeNull()
+  expect(input(rig).value).toBe('spoken words')
+})
+
+test('on the phone a tap ends a recording whose finger lift was lost', async () => {
+  const rig = voiceRig({ platform: 'android' })
+  await rig.open(CONV)
+  await flush()
+  await hold(mic(rig))
+  await flush()
+  now += 4000
+  stop(rig)
+  await flush()
+  expect(rig.view.queryByTestId('composer-voice-recording')).toBeNull()
   expect(input(rig).value).toBe('spoken words')
   expect(rig.view.getByTestId('composer-voice-badge').getAttribute('data-on')).toBe('false')
 })
