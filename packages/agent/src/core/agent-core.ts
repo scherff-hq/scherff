@@ -29,7 +29,7 @@ import { commandTable, guarded, subagentsOf, transcriptPathOf, type Services } f
 import type { CoreContext } from './context'
 import type { AgentCoreDeps, SyncPick, UsageEntry } from './deps'
 import { FileService } from './files'
-import { MAX_BATCH_BYTES, byteSize, chunkItems, fitMirrorEvent, helloSessions } from './fit'
+import { MAX_BATCH_BYTES, byteSize, chunkItems, fitMirrorEvent, helloFields } from './fit'
 import { CwdGuard } from './guard'
 import { HandoffService } from './handoff'
 import { HookRelay } from './hooks'
@@ -160,7 +160,7 @@ export class AgentCore {
       machineId: this.deps.machineId,
       name: this.deps.name,
       version: this.deps.version,
-      sessions: helloSessions(this.deps.sessions()).map((s) => this.withRemote(s)),
+      ...helloFields(this.deps, (s) => this.withRemote(s)),
       providers: this.providers(),
       accounts: this.accounts.list(),
       ...this.providerAccountsField(),

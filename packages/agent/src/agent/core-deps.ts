@@ -112,6 +112,7 @@ export function coreDeps(parts: AgentParts, links: CoreLinks): AgentCoreDeps {
     removeProviderAccount: (accountId) => parts.providerAccounts.remove(accountId),
     storedCwd: (sessionId) => table.storedSession(sessionId)?.cwd,
     storedCwds: () => table.storedCwds(),
+    interrupted: () => parts.interrupted.list(),
     sendToBridge: (tag, msg) => links.api()?.sendToBridge(tag, msg) ?? false,
     markBusy: (tag) => {
       table.markBusy(tag)

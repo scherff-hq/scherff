@@ -51,6 +51,10 @@ export const helloSchema = z.object({
   installable: z.array(installableProviderSchema).max(MAX_INSTALLABLE_PROVIDERS).optional(),
   favorites: z.array(machineFavoriteSchema),
   permissions: z.array(z.object({ tag, request: permissionRequestSchema })).optional(),
+  interrupted: z
+    .array(z.object({ sessionId: z.string().min(1), cwd: z.string().min(1) }))
+    .max(MAX_HELLO_SESSIONS)
+    .optional(),
   memory: z.literal(true).optional(),
   toolkit: z.literal(true).optional(),
   connections: z.literal(true).optional(),
@@ -243,6 +247,7 @@ export const hubToAgentSchema = z.union([
 ])
 
 export type Hello = z.infer<typeof helloSchema>
+export type InterruptedSession = NonNullable<Hello['interrupted']>[number]
 export type SessionEvent = z.infer<typeof sessionEventSchema>
 export type ResultMessage = z.infer<typeof resultSchema>
 export type SyncReply = z.infer<typeof syncReplySchema>

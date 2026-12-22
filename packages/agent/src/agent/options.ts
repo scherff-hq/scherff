@@ -25,6 +25,7 @@ export interface AgentRuntime {
   platform?: NodeJS.Platform
   spawn?: SpawnChild
   loginPollMs?: number
+  bootId?: () => Promise<string | undefined>
 }
 
 export interface CreateAgentOptions {

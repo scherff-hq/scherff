@@ -2,6 +2,7 @@ import type { SubagentContext } from '../transcript/subagents'
 import type {
   AgentToBridge,
   InstallableProvider,
+  InterruptedSession,
   MemorySettings,
   HandoffReceipt,
   MachineFavorite,
@@ -108,6 +109,7 @@ export interface AgentCoreDeps {
   removeProviderAccount?(accountId: string): Promise<'removed' | 'missing'>
   storedCwd(sessionId: string): string | undefined
   storedCwds?(): string[]
+  interrupted?(): InterruptedSession[]
   sendToBridge(tag: string, msg: AgentToBridge): boolean
   markBusy(tag: string): void
   markIdle(tag: string): void

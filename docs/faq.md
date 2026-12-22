@@ -50,6 +50,8 @@ Yes. Add accounts from the Control screen; quota per account is tracked, and a s
 
 Sessions live in `tmux`, so they keep running while the agent restarts or upgrades. The agent announces them to the hub again when it reconnects.
 
+When the whole machine restarts, `tmux` stops too. After the machine is back and the agent is connected, the hub opens the Claude sessions that the restart cut off again, one by one, with their conversation. They wait for your next message: work that was in progress does not continue by itself. Sessions you had closed, and sessions that you continued on another machine in the meantime, stay as they are. On macOS the agent starts after you log in.
+
 ## Where is my data?
 
 On the hub: conversations in the database (SQLite file or PostgreSQL), transcripts and files in the hub home, kept for the retention period. On each machine: the agent's state and inbox in `~/.scherff`. Nothing is sent anywhere else unless you turn on Telegram or Firebase push.

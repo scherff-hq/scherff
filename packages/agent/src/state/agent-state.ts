@@ -23,6 +23,7 @@ export interface AgentStateData {
   accountSince: Record<string, number>
   lastAccounts: Record<string, string>
   acp: Record<string, AcpEntry>
+  boot?: string
 }
 
 function entries<T>(raw: unknown, keep: (value: unknown) => value is T): Record<string, T> {
@@ -57,6 +58,7 @@ export class AgentState {
       accountSince: entries(raw.accountSince, isFiniteNumber),
       lastAccounts: entries(raw.lastAccounts, isString),
       acp: entries(raw.acp, isAcpEntry),
+      ...(isString(raw.boot) ? { boot: raw.boot } : {}),
     }
   }
 

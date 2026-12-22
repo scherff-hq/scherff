@@ -11,6 +11,8 @@ import type { ProviderConfig } from '../config/agent-config'
 import { scherffHome } from '../config/home'
 import type { AgentCore } from '../core/agent-core'
 import { runGit, type RunGit } from '../git/run-git'
+import { bootId } from '../sessions/boot-id'
+import { InterruptedSessions } from '../sessions/interrupted'
 import { SessionTable } from '../sessions/session-table'
 import { AgentState } from '../state/agent-state'
 import { processAlive, processStart } from '../jobs/alive'
@@ -48,6 +50,7 @@ export interface AgentParts {
   jobs: JobWatcher
   table: SessionTable
   launcher: Launcher
+  interrupted: InterruptedSessions
   acp: AcpSessions
   providerLogins: ProviderLogins
   providers: ProviderRegistry
@@ -350,6 +353,7 @@ export function buildParts(createOptions: CreateAgentOptions, core: () => AgentC
     jobs: buildJobs(createOptions, home, clock, lifecycle, failure, core),
     table,
     launcher,
+    interrupted: new InterruptedSessions({ state, table, bootId: runtime.bootId ?? (() => bootId(runtime.platform ?? process.platform, exec)) }),
     acp: buildAcp({ options: createOptions, home, clock, table, state, awake, core, failure, providers, providerAccounts }),
     providerLogins: buildProviderLogins(createOptions, { ...base, home, exec, usage }, providers, core),
     providers: registry,

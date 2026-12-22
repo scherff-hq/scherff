@@ -10,6 +10,7 @@ export interface TimerHost {
   models?: { refresh(force?: boolean): Promise<void> }
   prices?: { refresh(): Promise<void> }
   connections?: { sweep(): void }
+  interrupted?: { sweep(): void }
   pump(): void
   menus(): Promise<void>
   jobs?: { tick(): void; everyMs: number }
@@ -91,6 +92,7 @@ export class AgentTimers {
     if (this.stopped) return
     this.host.usage.refresh()
     this.host.connections?.sweep()
+    this.host.interrupted?.sweep()
     this.refreshModels(false)
     this.refreshPrices()
     this.later('retry', USAGE_FAIL_TTL_MS, () => {

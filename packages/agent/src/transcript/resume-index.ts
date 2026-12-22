@@ -3,7 +3,9 @@ import { dirname, join } from 'node:path'
 import type { PastSession } from '@scherff/protocol'
 import { isObject, parseObject } from './json'
 import { readTailText, tailLines } from './tail'
+import { readCompleteLines } from './lines'
 
+const TURN_WINDOW_BYTES = 1024 * 1024
 const TITLE_LIMIT = 50
 const HEAD_BYTES = 65536
 const CONVERSATION_TITLE_LIMIT = 40
@@ -187,6 +189,16 @@ export function tailTranscriptTitle(path: string): string | undefined {
 
 export function hasConversation(path: string, fullScans: Map<string, string | null>): boolean {
   return firstPromptTitle(path) !== undefined || transcriptTitle(path, fullScans) !== undefined
+}
+
+export function hasTurn(path: string): boolean {
+  let offset = 0
+  for (;;) {
+    const { lines, next } = readCompleteLines(path, offset, TURN_WINDOW_BYTES)
+    if (lines.some((line) => line.includes('"type":"user"') && parseObject(line)?.type === 'user')) return true
+    if (next <= offset) return false
+    offset = next
+  }
 }
 
 interface Stamped {

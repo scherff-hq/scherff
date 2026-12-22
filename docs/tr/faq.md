@@ -50,6 +50,8 @@ Evet. Hesapları Santral ekranından ekleyin; kota hesap başına izlenir. Yeri 
 
 Oturumlar `tmux` içinde yaşar; agent yeniden başlarken ya da güncellenirken çalışmaya devam ederler. Agent yeniden bağlandığında onları hub'a tekrar bildirir.
 
+Makinenin kendisi yeniden başlarsa `tmux` da durur. Makine açılıp agent bağlandıktan sonra hub, yeniden başlatmanın yarıda kestiği Claude oturumlarını konuşmalarıyla birlikte sırayla geri açar. Oturumlar yeni mesajınızı bekler; yarım kalan iş kendiliğinden sürmez. Kapatmış olduğunuz ve bu arada başka makinede sürdürdüğünüz oturumlara dokunulmaz. macOS'ta agent, siz oturum açtıktan sonra başlar.
+
 ## Verilerim nerede?
 
 Hub'da: konuşmalar veritabanında (SQLite dosyası ya da PostgreSQL), konuşma kayıtları ve dosyalar hub ana klasöründe, saklama süresi boyunca. Her makinede: agent'ın durumu ve gelen kutusu `~/.scherff` içinde. Telegram ya da Firebase push'u açmadıkça hiçbir şey başka bir yere gönderilmez.

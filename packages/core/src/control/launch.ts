@@ -170,6 +170,28 @@ export class Launch {
     }
   }
 
+  async reopen(machineId: string, sessionId: string, cwd: string): Promise<void> {
+    const { directory, links, store } = this.deps
+    const key = `res:${sessionId}`
+    const machine = await target(this.deps, machineId)
+    const conversation = await store.conversations.findBySession(machineId, sessionId)
+    if (isRefusal(machine) || conversation === undefined || this.launching.has(key) || this.switching.has(sessionId)) return
+    const list = links.accounts(machineId, DEFAULT_PROVIDER)
+    const own = directory.accountOf(sessionId)
+    if (own !== undefined && !list.some((a) => a.id === own)) return
+    const account = own === undefined ? {} : { accountId: own }
+    await new Promise<void>((resolve) => {
+      const start = async (): Promise<void> => {
+        try {
+          await links.command(machineId, 'resume', { cwd, provider: DEFAULT_PROVIDER, sessionId, ...account, ...resumeName(conversation) })
+        } finally {
+          resolve()
+        }
+      }
+      this.run(machine, key, cwd, start, { gated: false, sessionId, provider: DEFAULT_PROVIDER, ...account })
+    })
+  }
+
   private async providerOf(machineId: string, sessionId: string, given: string | undefined): Promise<string | undefined> {
     const { directory, store } = this.deps
     const owner = directory.ownerOf(sessionId)

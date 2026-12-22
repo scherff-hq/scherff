@@ -60,7 +60,7 @@ function menuWatch(parts: AgentParts, core: () => AgentCore): MenuWatch {
   })
 }
 
-function agentTimers(parts: AgentParts, core: () => AgentCore): AgentTimers {
+function agentTimers(parts: AgentParts, core: () => AgentCore, online: () => boolean): AgentTimers {
   const menus = menuWatch(parts, core)
   return new AgentTimers({
     clock: parts.clock,
@@ -70,6 +70,11 @@ function agentTimers(parts: AgentParts, core: () => AgentCore): AgentTimers {
     models: parts.models,
     prices: parts.prices,
     connections: parts.connections,
+    interrupted: {
+      sweep: () => {
+        if (online()) parts.interrupted.sweep()
+      },
+    },
     pump: () => {
       core().pumpTranscripts()
     },
@@ -114,7 +119,11 @@ export function createAgent(options: CreateAgentOptions): Agent {
   const parts = buildParts(options, () => core)
   const core: AgentCore = new AgentCore(coreDeps(parts, { core: () => core, api: () => api }))
   const { ws, ...hub } = hubLink(parts, options.config)
-  const timers = agentTimers(parts, () => core)
+  const timers = agentTimers(
+    parts,
+    () => core,
+    () => ws.open,
+  )
   const plugins = wirePlugins(parts, ws)
 
   const restoreOnce = once(() => {
@@ -140,6 +149,7 @@ export function createAgent(options: CreateAgentOptions): Agent {
     core,
     async start() {
       api = await startLocalApi(localApiOptions(parts, () => core, hub.state))
+      await parts.interrupted.start().catch(parts.failure('sessions'))
       await cleanupOrphans(parts)
       parts.accounts.repairOnboarding()
       await parts.accounts.refreshDefault().catch(parts.failure('accounts'))

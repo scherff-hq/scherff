@@ -22,6 +22,7 @@ import { GoneWaiters } from './gone'
 import { createIdleReaper, keepOpenAction } from './idle-reaper'
 import type { IdleReaper } from './idle-reaper'
 import { Launch, pastSessionsOf } from './launch'
+import { Reopen } from './reopen'
 import { Login } from './login'
 import { MemoryHub } from '../memory/memory-hub'
 import type { HubRepo } from '../memory/hub-repo'
@@ -243,6 +244,7 @@ export function createControl(options: ControlOptions): Control {
   const gone = new GoneWaiters(options.clock)
   const parts = partsOf(deps, dashboard, launch, installs)
   const repoSync = createRepoSync(deps, launch)
+  const reopen = new Reopen(deps, launch)
   options.flow.extend(extensionFor(dashboard, gone))
   options.flow.extend(repoSync.extension)
   const handoff = createHandoff(deps, options.transcripts, gone)
@@ -273,7 +275,7 @@ export function createControl(options: ControlOptions): Control {
     pastSessions: (machineId, cwd, limit, provider) => pastSessionsOf(deps, machineId, cwd, limit, provider),
     settled: () => settledOf(tracker, dashboard),
     attach() {
-      const detach = combined(listen(options.links, parts, failure), repoSync.attach(), handoff.attach(), memory.attach(), toolkit.attach())
+      const detach = combined(listen(options.links, parts, failure), repoSync.attach(), handoff.attach(), memory.attach(), toolkit.attach(), reopen.attach())
       parts.reaper?.start()
       return () => {
         detach()

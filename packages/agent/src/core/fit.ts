@@ -1,4 +1,13 @@
-import { MAX_HELLO_SESSIONS, OMITTED_TYPE, byteSize, type HookEvent, type MirrorEvent, type PermissionRequest, type SessionInfo } from '@scherff/protocol'
+import {
+  MAX_HELLO_SESSIONS,
+  OMITTED_TYPE,
+  byteSize,
+  type HookEvent,
+  type InterruptedSession,
+  type MirrorEvent,
+  type PermissionRequest,
+  type SessionInfo,
+} from '@scherff/protocol'
 
 export { MAX_BATCH_BYTES, byteSize, chunkItems } from '@scherff/protocol'
 
@@ -81,4 +90,12 @@ export function fitPermission(req: PermissionRequest, budget: number): Permissio
 
 export function helloSessions(all: SessionInfo[]): SessionInfo[] {
   return [...all].sort((a, b) => Number(b.connected) - Number(a.connected) || b.lastSeen - a.lastSeen).slice(0, MAX_HELLO_SESSIONS)
+}
+
+export function helloFields(
+  from: { sessions(): SessionInfo[]; interrupted?(): InterruptedSession[] },
+  complete: (s: SessionInfo) => SessionInfo,
+): { sessions: SessionInfo[]; interrupted?: InterruptedSession[] } {
+  const interrupted = (from.interrupted?.() ?? []).slice(0, MAX_HELLO_SESSIONS)
+  return { sessions: helloSessions(from.sessions()).map(complete), ...(interrupted.length === 0 ? {} : { interrupted }) }
 }

@@ -4,7 +4,7 @@ import type { ConnectionKind, HookEvent, SessionInfo } from '@scherff/protocol'
 import { DEFAULT_ACCOUNT_ID } from '../accounts/default-account'
 import type { TranscriptCost } from '../cost/transcript-cost'
 import { contextUsage } from '../transcript/context'
-import { conversationTitle, encodeCwd, firstPromptTitle, hasConversation, transcriptTitle } from '../transcript/resume-index'
+import { conversationTitle, encodeCwd, firstPromptTitle, hasConversation, hasTurn, transcriptTitle } from '../transcript/resume-index'
 import type { AgentState } from '../state/agent-state'
 import { realClock, type Clock } from '../util/clock'
 import { isSubagentEvent, statusAfterHook } from './hook-status'
@@ -342,6 +342,21 @@ export class SessionTable {
 
   storedCwds(): string[] {
     return Object.values(this.cwds)
+  }
+
+  storedTags(): { tag: string; sessionId: string }[] {
+    return Object.entries(this.tags).map(([tag, sessionId]) => ({ tag, sessionId }))
+  }
+
+  forgetTags(tags: readonly string[]): void {
+    if (tags.length === 0) return
+    for (const tag of tags) Reflect.deleteProperty(this.tags, tag)
+    this.persist()
+  }
+
+  hasStoredConversation(sessionId: string): boolean {
+    const cwd = this.cwds[sessionId]
+    return cwd !== undefined && hasTurn(this.restoredPath(cwd, sessionId))
   }
 
   storedSession(sessionId: string): { cwd: string } | undefined {
