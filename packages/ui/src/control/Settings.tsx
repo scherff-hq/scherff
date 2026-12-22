@@ -103,7 +103,12 @@ function UpdateSetting(): React.JSX.Element | null {
   )
 }
 
-function SettingsBar({ dashboard, toggleVoice }: { dashboard: DashboardState; toggleVoice: () => Promise<void> }): React.JSX.Element {
+interface BarProps {
+  dashboard: DashboardState
+  toggleVoice: () => Promise<void>
+}
+
+function SettingsBar({ dashboard, toggleVoice }: BarProps): React.JSX.Element {
   const session = useSession()
   const { state, api, toast } = session
   const locale = useAppState((value) => value.locale)

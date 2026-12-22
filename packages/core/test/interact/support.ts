@@ -1,6 +1,6 @@
 import type { CommandHandlers, PermissionRequest, SessionInfo } from '@scherff/protocol'
 import type { Block, Message } from '@scherff/sdk'
-import { createInteractions } from '../../src/index'
+import { PermissionGuard, createConnectionSecrets, createGuardSecrets, createInteractions } from '../../src/index'
 import type { Interactions } from '../../src/index'
 import { until } from '../support/helpers'
 import { SID_A } from '../support/sessions'
@@ -11,6 +11,7 @@ import type { StoreEnv } from '../support/stores'
 
 export interface InteractRig extends InputRig {
   interactions: Interactions
+  guard: PermissionGuard
 }
 
 export const interactDefaults: CommandHandlers = {
@@ -18,8 +19,16 @@ export const interactDefaults: CommandHandlers = {
   answerQuestion: () => ({ result: 'sent' }),
 }
 
-export async function interactRig(env: StoreEnv, options: InputRigOptions = {}): Promise<InteractRig> {
+export async function interactRig(env: StoreEnv, options: InputRigOptions = {}, guardFetch?: typeof fetch): Promise<InteractRig> {
   const r = await inputRig(env, options)
+  const guard = new PermissionGuard({
+    settings: r.store.settings,
+    secrets: createGuardSecrets(env.home),
+    connectionSecrets: createConnectionSecrets(env.home),
+    directory: r.directory,
+    log: (e) => r.logged.push(e),
+    fetch: guardFetch ?? ((() => Promise.reject(new Error('no guard service'))) as unknown as typeof fetch),
+  })
   const interactions = await createInteractions({
     store: r.store,
     records: r.records,
@@ -28,11 +37,12 @@ export async function interactRig(env: StoreEnv, options: InputRigOptions = {}):
     flow: r.flow,
     links: r.links,
     user: r.input.user,
+    guard,
     log: () => (e) => r.logged.push(e),
   })
   interactions.attach()
   const start: InputRig['start'] = (machineId, sessions, handlers = {}) => r.start(machineId, sessions, { ...interactDefaults, ...handlers })
-  return { ...r, interactions, start }
+  return { ...r, interactions, guard, start }
 }
 
 export const PANE = '%1'

@@ -11,6 +11,7 @@ import {
   usageSchema,
 } from '@scherff/protocol'
 import { z } from 'zod'
+import { connectionChecksSchema } from './checks'
 import { alarmEntrySchema, alarmLimitsSchema } from './alarms'
 import { jobEntrySchema } from './jobs'
 import { actionSchema, dashboardActionSchema, labelRefSchema, mirrorLevelSchema, modeSchema } from './actions'
@@ -101,9 +102,13 @@ export const toolkitPanelSchema = z.object({
 
 export type ToolkitPanel = z.infer<typeof toolkitPanelSchema>
 
-export const connectionPanelSchema = hubConnectionSchema.extend({ kind: z.string(), off: z.array(z.string()) })
+export const connectionPanelSchema = hubConnectionSchema.extend({ kind: z.string(), off: z.array(z.string()), checks: connectionChecksSchema.optional() })
 
 export type ConnectionPanel = z.infer<typeof connectionPanelSchema>
+
+export const guardPanelSchema = z.object({ ready: z.boolean() })
+
+export type GuardPanel = z.infer<typeof guardPanelSchema>
 
 export const dashboardStateSchema = z.object({
   mode: modeSchema,
@@ -118,6 +123,7 @@ export const dashboardStateSchema = z.object({
   memory: memoryPanelSchema.optional(),
   toolkit: toolkitPanelSchema.optional(),
   connections: z.array(connectionPanelSchema).optional(),
+  guard: guardPanelSchema.optional(),
   plugins: z.array(pluginButtonSchema).refine(withinPerPluginCap, { error: 'too many buttons for one plugin' }).default([]),
 })
 

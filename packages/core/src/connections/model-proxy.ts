@@ -11,7 +11,7 @@ import { KEY_HEADER, loadConnections } from './connection-store'
 import type { StoredConnection } from './connection-store'
 import { TextOnlyModels, imageRefusal, withoutImages } from './images'
 import { keepAlive } from './keepalive'
-import { ANTHROPIC_BASE, authorizeBearer, routeOf, translates } from './kinds'
+import { ANTHROPIC_BASE, authorizeBearer, routeOf, tokenFieldOf, translates } from './kinds'
 import type { KindRoute } from './kinds'
 import { TranslateError, estimateTokens, toChatRequest } from './translate/request'
 import { ERROR_BODY_MAX_BYTES, isTooLong, maskKey, toErrorBody, toMessage } from './translate/response'
@@ -45,7 +45,6 @@ const NOT_FOUND = new Set([404, 405])
 const BAD_GATEWAY = 502
 const COUNT_PATH = 'v1/messages/count_tokens'
 const MESSAGES_PATH = 'v1/messages'
-const OPENAI_HOST = 'api.openai.com'
 const ID_BYTES = 12
 const REDIRECTED = 'the model service answered with a redirect'
 const TOO_MUCH = 'the model service sent more data than can be held'
@@ -325,8 +324,7 @@ class Relay {
     if (path === COUNT_PATH) return estimate(parsed)
     const signatures = connection.kind === 'gemini' ? prefixed(this.signatures, connection.id) : undefined
     const stored = signatures === undefined ? {} : { signatures }
-    const tokenField = new URL(base).hostname === OPENAI_HOST ? 'max_completion_tokens' : 'max_tokens'
-    const chat = toChatRequest(parsed, { ...stored, tokenField })
+    const chat = toChatRequest(parsed, { ...stored, tokenField: tokenFieldOf(base) })
     const options: AnswerOptions = { ...stored, model: String(parsed.model), key, newId: () => randomBytes(ID_BYTES).toString('hex') }
     return {
       url: route.chatUrl(base),

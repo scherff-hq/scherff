@@ -9,6 +9,7 @@ import { useAppState, useSession } from '../session'
 import { tokens } from '../theme/tokens'
 import { Txt } from '../ui/Txt'
 import { data } from '../ui/data'
+import { ConnectionChecks, JevKey } from './Checks'
 import { Chip, None, Remove, Section } from './parts'
 
 type Machine = DashboardState['machines'][number]
@@ -125,6 +126,9 @@ function HubRow({ panel, dashboard }: { panel: Panel; dashboard: DashboardState 
           <MachineChip key={machine.id} panel={panel} machine={machine} />
         ))}
       </View>
+      {panel.checks === undefined || dashboard.guard === undefined ? null : (
+        <ConnectionChecks id={panel.id} checks={panel.checks} keyed={dashboard.guard.ready} />
+      )}
       {entries.map((entry) =>
         entry.api.error === undefined ? null : (
           <Txt key={entry.machine.id} testID="connection-error" style={styles.error}>
@@ -177,6 +181,7 @@ export function ApiKeys({ dashboard }: { dashboard: DashboardState }): React.JSX
       {only.map((entry) => (
         <OnlyRow key={`${entry.machine.id}/${entry.account.id}`} entry={entry} />
       ))}
+      {dashboard.guard?.ready === true ? <JevKey /> : null}
     </Section>
   )
 }

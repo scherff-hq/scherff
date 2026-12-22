@@ -8,6 +8,8 @@ import { newUlid } from '../util/ulid'
 import { DEFAULT_PROVIDER, sendsPermissionOptions } from '../providers'
 import { inSerial, isLoud, noticeIn, sessionMessage } from './common'
 import type { InteractDeps } from './common'
+import { GUARDED_TOOL } from './guard'
+import type { PermissionGuard } from './guard'
 import type { InteractionStore, PermissionEntry } from './interaction-store'
 
 export const PREVIEW_LIMIT = 3000
@@ -43,11 +45,13 @@ function settledBy(hook: HookEvent, p: PermissionEntry): boolean {
 
 export class Permissions {
   private readonly calls = new Map<string, string>()
+  private readonly started = new Map<string, HookEvent[]>()
   private changed: (() => void) | undefined
 
   constructor(
     private readonly deps: InteractDeps,
     private readonly interactions: InteractionStore,
+    private readonly guard?: Pick<PermissionGuard, 'decide'>,
   ) {}
 
   onRequest(s: HubSession, request: PermissionRequest): Promise<void> {
@@ -56,6 +60,7 @@ export class Permissions {
 
   async onHook(s: HubSession, hook: HookEvent): Promise<void> {
     if (hook.hook_event_name === 'PermissionRequest' && hook.tool_name !== undefined) await this.remember(s, hook, hook.tool_name)
+    this.note(s, hook)
     const name = hook.hook_event_name
     if ((name !== 'PostToolUse' && !TURN_HOOKS.has(name)) || !this.interactions.has(s.key)) return
     await this.deps.serial(s.key, async () => {
@@ -133,6 +138,7 @@ export class Permissions {
   }
 
   async closeAll(s: HubSession, note: NoticeCode): Promise<void> {
+    this.started.delete(s.key)
     await this.deps.serial(s.key, async () => {
       for (const p of await this.interactions.permissionsOf(s.machineId, s.tag)) await this.finish(p, 'closed', note)
     })
@@ -167,6 +173,35 @@ export class Permissions {
       await this.finish(p, result, result, option?.name)
       return OK
     })
+  }
+
+  private note(s: HubSession, hook: HookEvent): void {
+    const kept = this.started.get(s.key) ?? []
+    if (hook.hook_event_name === 'PreToolUse' && hook.tool_name === GUARDED_TOOL) this.started.set(s.key, [...kept, hook])
+    if (kept.length === 0) return
+    if (!isSubagentEvent(hook) && TURN_HOOKS.has(hook.hook_event_name)) this.started.delete(s.key)
+    else if (hook.hook_event_name === 'PostToolUse') {
+      const done = toolCall(hook)
+      this.started.set(
+        s.key,
+        kept.filter((call) => toolCall(call) !== done),
+      )
+    }
+  }
+
+  private async guarded(s: HubSession, request: PermissionRequest): Promise<'allowed' | 'denied' | undefined> {
+    if (this.guard === undefined || request.options !== undefined) return undefined
+    const inputs = (this.started.get(s.key) ?? []).map((hook) => hook.tool_input)
+    const decision = await this.guard.decide(s, request, inputs)
+    if (decision === 'ask') return undefined
+    try {
+      await this.deps.command(s.machineId, 'verdict', { tag: s.tag, requestId: request.request_id, behavior: decision })
+    } catch (e) {
+      this.deps.log('interact')(e)
+      return undefined
+    }
+    this.deps.directory.markBusy(s.key)
+    return decision === 'allow' ? 'allowed' : 'denied'
   }
 
   private async remember(s: HubSession, hook: HookEvent, tool: string): Promise<void> {
@@ -204,6 +239,12 @@ export class Permissions {
         ...(call?.startsWith(`${request.tool_name}\n`) === true ? { call } : {}),
         ...(request.options === undefined ? {} : { options: request.options }),
       },
+    }
+    const decided = await this.guarded(s, request)
+    if (decided !== undefined) {
+      this.calls.delete(s.key)
+      await sessionMessage(this.deps, conversationId, [this.block(entry, decided, `guard_${decided}`)], [], false)
+      return
     }
     await this.interactions.addPermission(entry)
     const buttons = this.buttons(entry)

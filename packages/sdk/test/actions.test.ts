@@ -51,6 +51,7 @@ const memoryActions: Action[] = [
 const connectionActions: Action[] = [
   { type: 'connection.save', kind: 'anthropic', label: 'Team key', key: 'sk-ant-test-0000000000000000' },
   { type: 'connection.setMachine', id: '0a1b2c3d', machineId: 'laptop', on: false },
+  { type: 'connection.setCheck', id: '0a1b2c3d', check: 'auto', on: true },
   { type: 'connection.remove', id: '0a1b2c3d', confirm: false },
 ]
 

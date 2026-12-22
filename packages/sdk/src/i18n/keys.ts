@@ -103,6 +103,8 @@ const OWN_CODES = [
   'answered_in_terminal',
   'answered_remotely',
   'allowed',
+  'guard_allowed',
+  'guard_denied',
   'denied',
   'needs_terminal',
   'ask_no_pane',

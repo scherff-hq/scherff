@@ -53,6 +53,8 @@ export const tr: Record<NoticeCode, string> = {
   answered_in_terminal: '✅ Terminalde cevaplandı',
   answered_remotely: '✅ Uzaktan cevaplandı',
   allowed: '✅ İzin verildi',
+  guard_allowed: '✅ Otomatik denetim izin verdi',
+  guard_denied: '⛔ Otomatik denetim engelledi',
   denied: '❌ Reddedildi',
   needs_terminal: '⚠️ Oturum terminalde cevabını bekliyor (bilgisayar kullanımı açılsın mı?)',
   ask_no_pane: 'Bu oturum tmux dışında, terminalden cevapla',

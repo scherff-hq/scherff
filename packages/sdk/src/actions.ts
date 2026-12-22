@@ -21,6 +21,7 @@ import {
 } from '@scherff/protocol'
 import { z } from 'zod'
 import { alarmLimitsPatchSchema } from './alarms'
+import { connectionChecksSchema } from './checks'
 import { noticeCodeSchema, noticeParamsSchema } from './i18n/schemas'
 import { ulidSchema } from './ids'
 
@@ -184,7 +185,10 @@ export const actionSchema = z.discriminatedUnion('type', [
     context: z.number().optional(),
   }),
   z.object({ type: z.literal('connection.setMachine'), id: hubConnectionSchema.shape.id, machineId, on: z.boolean() }),
+  z.object({ type: z.literal('connection.setCheck'), id: hubConnectionSchema.shape.id, check: connectionChecksSchema.keyof(), on: z.boolean() }),
   z.object({ type: z.literal('connection.remove'), id: hubConnectionSchema.shape.id, confirm: z.boolean() }),
+  z.object({ type: z.literal('guard.save'), key: connectionKeySchema }),
+  z.object({ type: z.literal('guard.remove') }),
   z.object({ type: z.literal('repo.add'), machineId, label: z.string().min(1), repo: z.string().min(1).max(500) }),
   z.object({
     type: z.literal('plugin.action'),

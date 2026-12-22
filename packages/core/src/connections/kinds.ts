@@ -7,6 +7,7 @@ import { isRecord } from './translate/signatures'
 
 export const ANTHROPIC_BASE = 'https://api.anthropic.com'
 export const GEMINI_BASE = 'https://generativelanguage.googleapis.com'
+const OPENAI_HOST = 'api.openai.com'
 const GEMINI_KEY_HEADER = 'x-goog-api-key'
 const CHECK_TIMEOUT_MS = 15_000
 const MIN_OK = 200
@@ -57,6 +58,14 @@ export function authorizeBearer(headers: Headers, key: string | undefined): void
 
 export function translates(connection: StoredConnection): boolean {
   return connection.kind === 'gemini' || (connection.kind === 'openai' && connection.wire !== 'messages')
+}
+
+export function checkable(connection: Pick<StoredConnection, 'kind'>): boolean {
+  return connection.kind !== 'anthropic'
+}
+
+export function tokenFieldOf(base: string): 'max_tokens' | 'max_completion_tokens' {
+  return new URL(base).hostname === OPENAI_HOST ? 'max_completion_tokens' : 'max_tokens'
 }
 
 const MESSAGES_ALLOWED = ['POST v1/messages', 'POST v1/messages/count_tokens']

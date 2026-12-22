@@ -394,3 +394,21 @@ describe('dashboard', () => {
     expect(JSON.stringify(state)).not.toContain(KEY)
   })
 })
+
+describe('connection.setCheck', () => {
+  eachStore('a new connection starts with both off and keeps what is switched on, a Claude key has no checks', async (env) => {
+    const models = fakeModels(() => Response.json({ type: 'message' }))
+    const r = await controlRig(env, { config, modelFetch: models.fetch })
+    await r.up('mac', HUB)
+    await r.act({ type: 'connection.save', kind: 'openai', label: 'Local', baseUrl: LOCAL, context: 32_000 })
+    await r.act(save())
+    const [local, claude] = await stored(r)
+    const checksOf = async () => (await r.control.connections.panel())?.map((panel) => panel.checks)
+    expect(await checksOf()).toEqual([{ auto: false, jev: false, ask: true }, undefined])
+    expect(await r.act({ type: 'connection.setCheck', id: local?.id ?? '', check: 'auto', on: true })).toEqual({ ok: true })
+    expect(await r.act({ type: 'connection.setCheck', id: local?.id ?? '', check: 'ask', on: false })).toEqual({ ok: true })
+    expect(await checksOf()).toEqual([{ auto: true, jev: false, ask: false }, undefined])
+    expect(await r.act({ type: 'connection.setCheck', id: claude?.id ?? '', check: 'auto', on: true })).toMatchObject({ code: 'connection_unknown' })
+    expect(await r.control.connections.forMachine('mac')).not.toContainEqual(expect.objectContaining({ checks: expect.anything() as unknown }))
+  })
+})

@@ -1,12 +1,12 @@
 import { randomBytes } from 'node:crypto'
 import { HUB_CONNECTIONS_MAX, connectionBaseUrlSchema, connectionContextSchema } from '@scherff/protocol'
 import type { HubConnection } from '@scherff/protocol'
-import type { ConnectionPanel } from '@scherff/sdk'
+import type { ConnectionChecks, ConnectionPanel, IntentResult } from '@scherff/sdk'
 import { OK, failureOf, refuse } from '../input/common'
 import type { ActionHandlers, Refusal } from '../input/common'
-import { KEY_HEADER, loadConnections, saveConnections } from '../connections/connection-store'
+import { KEY_HEADER, NO_CHECKS, loadConnections, saveConnections } from '../connections/connection-store'
 import type { StoredConnection, Wire } from '../connections/connection-store'
-import { ANTHROPIC_BASE, GEMINI_BASE, probe, probeWire } from '../connections/kinds'
+import { ANTHROPIC_BASE, GEMINI_BASE, checkable, probe, probeWire } from '../connections/kinds'
 import type { ToolkitSecrets } from '../toolkit/secrets'
 import { DEFAULT_PROVIDER } from '../providers'
 import { isRefusal, target } from './common'
@@ -42,12 +42,13 @@ export class ConnectionHub {
   }
 
   async panel(): Promise<ConnectionPanel[] | undefined> {
-    return (await loadConnections(this.deps.store.settings))?.map(({ id, kind, label, context, off }) => ({
+    return (await loadConnections(this.deps.store.settings))?.map(({ id, kind, label, context, off, checks }) => ({
       id,
       kind,
       label,
       ...(context === undefined ? {} : { context }),
       off,
+      ...(checkable({ kind }) ? { checks: checks ?? NO_CHECKS } : {}),
     }))
   }
 
@@ -83,23 +84,8 @@ export class ConnectionHub {
         }
         return this.locked(() => this.add(input)).catch((e: unknown) => failureOf(e, this.deps.log('connections')))
       },
-      'connection.setMachine': async ({ id, machineId, on }) =>
-        this.locked(async () => {
-          const machine = await target(this.deps, machineId)
-          if (isRefusal(machine)) return machine
-          const list = await loadConnections(this.deps.store.settings)
-          if (list === undefined) return refuse('not_ready')
-          const found = list.find((c) => c.id === id)
-          if (found === undefined) return refuse('connection_unknown')
-          if (!on && this.inUse(id, machineId) !== undefined) return await this.busy(found, machineId)
-          const off = on ? found.off.filter((m) => m !== machineId) : [...new Set([...found.off, machineId])]
-          await saveConnections(
-            this.deps.store.settings,
-            list.map((c) => (c.id === id ? { ...c, off } : c)),
-          )
-          this.changed()
-          return OK
-        }).catch((e: unknown) => failureOf(e, this.deps.log('connections'))),
+      'connection.setMachine': ({ id, machineId, on }) => this.setMachine(id, machineId, on),
+      'connection.setCheck': ({ id, check, on }) => this.setCheck(id, check, on),
       'connection.remove': async ({ id, confirm }) => {
         if (!confirm) return refuse('remove_confirm')
         return this.locked(async () => {
@@ -119,6 +105,39 @@ export class ConnectionHub {
         }).catch((e: unknown) => failureOf(e, this.deps.log('connections')))
       },
     }
+  }
+
+  private setMachine(id: string, machineId: string, on: boolean): Promise<IntentResult> {
+    return this.locked(async () => {
+      const machine = await target(this.deps, machineId)
+      if (isRefusal(machine)) return machine
+      const list = await loadConnections(this.deps.store.settings)
+      if (list === undefined) return refuse('not_ready')
+      const found = list.find((c) => c.id === id)
+      if (found === undefined) return refuse('connection_unknown')
+      if (!on && this.inUse(id, machineId) !== undefined) return await this.busy(found, machineId)
+      const off = on ? found.off.filter((m) => m !== machineId) : [...new Set([...found.off, machineId])]
+      await saveConnections(
+        this.deps.store.settings,
+        list.map((c) => (c.id === id ? { ...c, off } : c)),
+      )
+      this.changed()
+      return OK
+    }).catch((e: unknown) => failureOf(e, this.deps.log('connections')))
+  }
+
+  private setCheck(id: string, check: keyof ConnectionChecks, on: boolean): Promise<IntentResult> {
+    return this.locked(async () => {
+      const list = await loadConnections(this.deps.store.settings)
+      if (list === undefined) return refuse('not_ready')
+      if (!list.some((c) => c.id === id && checkable(c))) return refuse('connection_unknown')
+      await saveConnections(
+        this.deps.store.settings,
+        list.map((c) => (c.id === id ? { ...c, checks: { ...(c.checks ?? NO_CHECKS), [check]: on } } : c)),
+      )
+      this.changed()
+      return OK
+    }).catch((e: unknown) => failureOf(e, this.deps.log('connections')))
   }
 
   private locked<T>(work: () => Promise<T>): Promise<T> {

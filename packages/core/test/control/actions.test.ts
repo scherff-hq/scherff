@@ -1,6 +1,6 @@
 import { expect } from 'bun:test'
 import { actionSchema } from '@scherff/sdk'
-import { createPluginActions } from '../../src/index'
+import { PermissionGuard, createConnectionSecrets, createGuardSecrets, createPluginActions } from '../../src/index'
 import { moduleActions } from '../../src/assemble'
 import { eachStore } from '../support/stores'
 import { alarmRig } from '../alarms/support'
@@ -16,6 +16,15 @@ eachStore('every action has exactly one handler', async (env) => {
   const maps = moduleActions({
     input: r.input,
     interactions: r.interactions,
+    guard: {
+      actions: new PermissionGuard({
+        settings: r.store.settings,
+        secrets: createGuardSecrets(env.home),
+        connectionSecrets: createConnectionSecrets(env.home),
+        directory: r.directory,
+        log: noop,
+      }).actions(),
+    },
     control: r.control,
     alarms: r.alarms,
     jobs: j.jobs,

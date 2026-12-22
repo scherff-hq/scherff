@@ -8,6 +8,7 @@ import type { SessionDirectory } from '../sessions/directory'
 import type { Store } from '../store/store'
 import type { Clock } from '../util/clock'
 import type { Records } from '../bus/records'
+import type { PermissionGuard } from './guard'
 import { InteractionStore } from './interaction-store'
 import { Permissions } from './permissions'
 import { Questions } from './questions'
@@ -20,6 +21,7 @@ export interface InteractionsOptions {
   flow: SessionFlow
   links: Links
   user: UserInput
+  guard?: PermissionGuard
   log: (scope: string) => (e: unknown) => void
 }
 
@@ -67,7 +69,7 @@ export async function createInteractions(options: InteractionsOptions): Promise<
     log: options.log,
   }
   const store = await InteractionStore.load(options.store)
-  const permissions = new Permissions(deps, store)
+  const permissions = new Permissions(deps, store, options.guard)
   const questions = new Questions(deps, store)
   flow.extend(extensionFor(permissions, questions))
   options.user.extend({ text: (s, text, messageId) => questions.text(s, text, messageId) })

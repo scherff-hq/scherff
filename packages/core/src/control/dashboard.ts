@@ -6,6 +6,7 @@ import type {
   JobEntry,
   DashboardState,
   ConnectionPanel,
+  GuardPanel,
   MemoryPanel,
   PluginDashboardButton,
   ToolkitPanel,
@@ -35,6 +36,10 @@ export interface MemorySource {
 
 export interface ConnectionSource {
   panel(): Promise<ConnectionPanel[] | undefined>
+}
+
+export interface GuardSource {
+  panel(): Promise<GuardPanel>
 }
 
 export interface ToolkitSource {
@@ -102,6 +107,7 @@ export class Dashboard {
   private memory: MemorySource | undefined
   private toolkit: ToolkitSource | undefined
   private connections: ConnectionSource | undefined
+  private guard: GuardSource | undefined
   private readonly failure: (e: unknown) => void
 
   constructor(
@@ -144,6 +150,11 @@ export class Dashboard {
 
   setConnections(source: ConnectionSource): void {
     this.connections = source
+    this.schedule()
+  }
+
+  setGuard(source: GuardSource): void {
+    this.guard = source
     this.schedule()
   }
 
@@ -205,14 +216,16 @@ export class Dashboard {
     )
   }
 
-  private async panels(): Promise<Pick<DashboardState, 'memory' | 'toolkit' | 'connections'>> {
+  private async panels(): Promise<Pick<DashboardState, 'memory' | 'toolkit' | 'connections' | 'guard'>> {
     const memory = await this.memory?.panel()
     const toolkit = await this.toolkit?.panel()
     const connections = await this.connections?.panel()
+    const guard = await this.guard?.panel()
     return {
       ...(memory === undefined ? {} : { memory }),
       ...(toolkit === undefined ? {} : { toolkit }),
       ...(connections === undefined ? {} : { connections }),
+      ...(guard === undefined ? {} : { guard }),
     }
   }
 

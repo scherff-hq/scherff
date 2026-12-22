@@ -2,6 +2,8 @@ import { join } from 'node:path'
 import { z } from 'zod'
 import { connectionBaseUrlSchema, hubConnectionSchema } from '@scherff/protocol'
 import type { HubConnection } from '@scherff/protocol'
+import { connectionChecksSchema } from '@scherff/sdk'
+import type { ConnectionChecks } from '@scherff/sdk'
 import type { SettingsRepo } from '../store/settings'
 import { createSecretsFile } from '../toolkit/secrets'
 import type { ToolkitSecrets } from '../toolkit/secrets'
@@ -17,12 +19,16 @@ export interface StoredConnection extends HubConnection {
   baseUrl?: string | undefined
   wire?: Wire | undefined
   off: string[]
+  checks?: ConnectionChecks | undefined
 }
+
+export const NO_CHECKS: ConnectionChecks = { auto: false, jev: false, ask: true }
 
 const storedSchema = hubConnectionSchema.extend({
   baseUrl: connectionBaseUrlSchema.optional(),
   wire: z.enum(['messages', 'chat']).optional(),
   off: z.array(z.string()).default([]),
+  checks: connectionChecksSchema.optional(),
 })
 
 export async function loadConnections(settings: SettingsRepo): Promise<StoredConnection[] | undefined> {

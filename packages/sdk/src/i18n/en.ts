@@ -53,6 +53,8 @@ export const en: Record<NoticeCode, string> = {
   answered_in_terminal: '✅ Answered in the terminal',
   answered_remotely: '✅ Answered remotely',
   allowed: '✅ Allowed',
+  guard_allowed: '✅ Allowed by the automatic check',
+  guard_denied: '⛔ Blocked by the automatic check',
   denied: '❌ Denied',
   needs_terminal: '⚠️ The session is waiting for your answer in the terminal (turn on computer use?)',
   ask_no_pane: 'This session is outside tmux, answer in the terminal',

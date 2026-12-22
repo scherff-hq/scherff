@@ -16,6 +16,7 @@ import type { SessionFlow } from './flow/session-flow'
 import { createInput } from './input/create-input'
 import type { Input } from './input/create-input'
 import { createInteractions } from './interact/create-interactions'
+import type { Interactions } from './interact/create-interactions'
 import { createLinks } from './links/links'
 import { createPluginActions } from './plugins/actions'
 import { pluginInput } from './plugins/input'
@@ -42,6 +43,7 @@ import { createBackend } from './backend'
 import type { ActionHandlers } from './input/common'
 import { createToolkitSecrets } from './toolkit/secrets'
 import { createMcpProxy } from './toolkit/mcp-proxy'
+import { PermissionGuard, createGuardSecrets } from './interact/guard'
 import { createConnectionSecrets } from './connections/connection-store'
 import { createModelProxy } from './connections/model-proxy'
 
@@ -146,26 +148,45 @@ function controlOptions(options: AssembleOptions, base: Base, input: Input, tran
 export function moduleActions(modules: {
   input: Input
   interactions: { actions: ActionHandlers }
+  guard: { actions: ActionHandlers }
   control: Control
   alarms: { actions: ActionHandlers }
   jobs: { actions: ActionHandlers }
   plugins: PluginActions
 }): ActionHandlers[] {
-  const { input, interactions, control, alarms, jobs, plugins } = modules
-  return [input.actions, interactions.actions, control.actions, alarms.actions, jobs.actions, plugins.handlers]
+  const { input, interactions, guard, control, alarms, jobs, plugins } = modules
+  return [input.actions, interactions.actions, guard.actions, control.actions, alarms.actions, jobs.actions, plugins.handlers]
+}
+
+function guardOf(options: AssembleOptions, directory: SessionDirectory): PermissionGuard {
+  return new PermissionGuard({
+    settings: options.store.settings,
+    secrets: createGuardSecrets(options.home),
+    connectionSecrets: createConnectionSecrets(options.home),
+    directory,
+    log: options.log('guard'),
+  })
+}
+
+function showInteractions(interactions: Interactions, guard: PermissionGuard, control: Control): void {
+  const refresh = (): void => {
+    control.dashboard.schedule()
+  }
+  control.dashboard.setGuard(guard)
+  guard.onChange(refresh)
+  interactions.onAutoAcceptChange(refresh)
 }
 
 async function buildModules(options: AssembleOptions, base: Base, pluginActions: PluginActions) {
   const { store, config, clock, log } = options
   const { bus, records, links, directory, flow, detach } = base
   const input = await createInput({ store, records, directory, bus, clock, queue: config.queue, flow, links, machines: () => options.registry.list(), log })
-  const interactions = await createInteractions({ store, records, directory, clock, flow, links, user: input.user, log })
+  const guard = guardOf(options, directory)
+  const interactions = await createInteractions({ store, records, directory, clock, flow, links, user: input.user, guard, log })
   const transcripts = createTranscripts({ home: options.home, store, links, clock, retentionDays: config.retention.transcriptsDays, log })
   const hubRepo = createHubRepo(options.home)
   const control = createControl(controlOptions(options, base, input, transcripts, hubRepo))
-  interactions.onAutoAcceptChange(() => {
-    control.dashboard.schedule()
-  })
+  showInteractions(interactions, guard, control)
   const launch = control.actions['session.start']
   if (launch === undefined) throw new Error('control has no session.start handler')
   const start = createStarter({
@@ -210,7 +231,7 @@ async function buildModules(options: AssembleOptions, base: Base, pluginActions:
     store,
     input,
     control,
-    actions: moduleActions({ input, interactions, control, alarms, jobs, plugins: pluginActions }),
+    actions: moduleActions({ input, interactions, guard: { actions: guard.actions() }, control, alarms, jobs, plugins: pluginActions }),
   })
   return { input, control, alarms, start, backend, hubRepo }
 }
