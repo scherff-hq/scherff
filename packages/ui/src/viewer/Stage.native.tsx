@@ -167,6 +167,7 @@ export function Stage({ fileId, url, natural, onNatural, onClose, from, children
               {url === undefined ? null : (
                 <Image
                   resizeMode="contain"
+                  resizeMethod="scale"
                   source={{ uri: url }}
                   style={styles.fill}
                   onLoad={(event) => {
