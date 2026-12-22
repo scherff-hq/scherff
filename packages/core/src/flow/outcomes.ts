@@ -5,7 +5,13 @@ import { post } from './context'
 import type { FlowDeps } from './context'
 
 const ERROR_CLIP = 200
+const ADDRESS = /\b[a-z][a-z0-9+.-]*:\/\/[^\s)\]"'>]+/gi
+const KEY = /\b(?:sk-|AIza)[\w-]+|\bBearer\s+\S+/gi
 const QUIET_STOPS: ReadonlySet<string> = new Set(['end_turn', 'cancelled'])
+
+function scrub(text: string): string {
+  return text.replace(ADDRESS, '[address]').replace(KEY, '[key]')
+}
 
 function clip(text: string): string {
   const chars = Array.from(text)
@@ -36,5 +42,7 @@ export async function postStopReason(deps: FlowDeps, s: HubSession, hook: HookEv
   const reason = hook.stop_reason
   if (typeof reason !== 'string' || reason === '' || QUIET_STOPS.has(reason)) return
   const { provider } = await names(deps, s)
-  await post(deps, s, { author: { kind: 'system' }, blocks: [{ type: 'notice', code: 'turn_stopped', params: { provider, reason } }] })
+  const error = typeof hook.error === 'string' ? clip(scrub(hook.error.trim())) : ''
+  const block: Block = { type: 'notice', code: 'turn_stopped', params: { provider, reason: error === '' ? reason : `${reason}: ${error}` } }
+  await post(deps, s, { author: { kind: 'system' }, blocks: [block] })
 }

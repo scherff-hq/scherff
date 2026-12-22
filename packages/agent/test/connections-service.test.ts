@@ -252,3 +252,27 @@ describe('connection account folder', () => {
     expect(statSync(file).mode & 0o777).toBe(0o600)
   })
 })
+
+describe('refreshing models on demand', () => {
+  test('asks again for lists that failed or are empty and shares the queued retry', async () => {
+    const asked: unknown[][] = []
+    const service = new ConnectionService({
+      scherffHome: '/nowhere',
+      home: '/nowhere',
+      hubUrl: 'wss://hub.example/agent',
+      models: {
+        get: () => ({ kind: 'gemini', models: [] }),
+        refresh: (force?: boolean, retryFailed?: boolean) => {
+          asked.push([force, retryFailed])
+          return Promise.resolve()
+        },
+      },
+      inUse: () => false,
+      settled: () => true,
+      onChanged: () => undefined,
+      onError: () => undefined,
+    })
+    await service.refreshModels()
+    expect(asked).toEqual([[false, true]])
+  })
+})

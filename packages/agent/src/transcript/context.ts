@@ -1,4 +1,5 @@
 import { closeSync, fstatSync, openSync } from 'node:fs'
+import { modelIdSchema } from '@scherff/protocol'
 import { isObject, parseObject } from './json'
 import { readTailText } from './tail'
 
@@ -54,7 +55,7 @@ export function contextLimit(model: string | undefined, override?: number, used 
   return used > limit ? LONG_LIMIT : limit
 }
 
-export function readUsageSample(path: string, tailBytes = TAIL_BYTES, grow = true, sidechain = false): UsageSample | undefined {
+function searchTail<T>(path: string, tailBytes: number, grow: boolean, find: (text: string) => T | undefined): T | undefined {
   let fd: number
   try {
     fd = openSync(path, 'r')
@@ -67,8 +68,8 @@ export function readUsageSample(path: string, tailBytes = TAIL_BYTES, grow = tru
     for (;;) {
       const tail = readTailText(fd, size, span)
       const text = tail.truncated ? tail.text.slice(tail.text.indexOf('\n') + 1) : tail.text
-      const found = lastUsage(text, sidechain)
-      if (found || !tail.truncated || !grow) return found
+      const found = find(text)
+      if (found !== undefined || !tail.truncated || !grow) return found
       span = Math.min(size, span * TAIL_GROWTH)
     }
   } catch {
@@ -76,6 +77,26 @@ export function readUsageSample(path: string, tailBytes = TAIL_BYTES, grow = tru
   } finally {
     closeSync(fd)
   }
+}
+
+export function readUsageSample(path: string, tailBytes = TAIL_BYTES, grow = true, sidechain = false): UsageSample | undefined {
+  return searchTail(path, tailBytes, grow, (text) => lastUsage(text, sidechain))
+}
+
+export function lastModel(lines: readonly string[]): string | undefined {
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const line = lines[i] ?? ''
+    if (!line.includes('"model"')) continue
+    const obj = parseObject(line)
+    if (!obj || obj.isSidechain === true || obj.type !== 'assistant' || !isObject(obj.message)) continue
+    const model = modelIdSchema.safeParse(obj.message.model)
+    if (model.success) return model.data
+  }
+  return undefined
+}
+
+export function readLastModel(path: string): string | undefined {
+  return searchTail(path, TAIL_BYTES, true, (text) => lastModel(text.split('\n')))
 }
 
 export function contextUsage(path: string, options: ContextUsageOptions = {}): ContextUsage | undefined {

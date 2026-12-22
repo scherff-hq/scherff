@@ -7,6 +7,7 @@ import {
   type CommandResult,
   type SubagentSnapshot,
 } from '@scherff/protocol'
+import { accountModel, transcriptModel } from '../connections/session-model'
 import type { TerminalOp } from '../tmux/pane-terminal'
 import { agentErrorOf, AgentFailure } from '../util/failure'
 import type { AccountService } from './accounts'
@@ -102,10 +103,10 @@ function launcherCommands(s: Services): Group<'launch' | 'resume' | 'stop' | 'st
       const backend = acpOf(s, args.provider)
       s.guard.allowCwd(args.cwd)
       await s.sync.settled(args.cwd)
-      const tag = backend
-        ? await backend.start(args.provider, args.cwd, args.name, args.accountId)
-        : await launcher.startNew(args.cwd, args.name, args.accountId, args.model)
-      return { tag }
+      if (backend) return { tag: await backend.start(args.provider, args.cwd, args.name, args.accountId) }
+      const chosen = args.model === undefined ? undefined : { id: args.model }
+      const model = (await accountModel(s.ctx.deps, args.accountId, () => args.model)) ?? chosen
+      return { tag: await launcher.startNew(args.cwd, args.name, args.accountId, model) }
     },
     resume: async (args) => {
       const backend = acpOf(s, args.provider)
@@ -117,7 +118,8 @@ function launcherCommands(s: Services): Group<'launch' | 'resume' | 'stop' | 'st
       s.guard.allowCwd(args.cwd, args.sessionId)
       s.guard.refuseOpen(args.sessionId)
       await s.sync.settled(args.cwd)
-      await launcher.resume(args.cwd, args.sessionId, args.accountId, args.name)
+      const model = await accountModel(s.ctx.deps, args.accountId, () => transcriptModel(s.ctx.deps, args.sessionId, args.cwd))
+      await launcher.resume(args.cwd, args.sessionId, args.accountId, args.name, model)
       return undefined
     },
     stop: async (args) => {

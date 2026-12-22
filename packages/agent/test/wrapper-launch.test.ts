@@ -46,6 +46,7 @@ describe('buildLaunch', () => {
   test('every hook event runs the hook script with exec so the hook parent stays claude', () => {
     const { settings } = parse(buildLaunch([], def, base, wiring, () => 'T').args)
     expect(Object.keys(settings.hooks).sort()).toEqual([...HOOK_EVENTS].sort())
+    expect(HOOK_EVENTS).toContain('StopFailure')
     for (const event of HOOK_EVENTS) {
       const entry = settings.hooks[event]?.[0]
       expect(entry?.hooks).toEqual([

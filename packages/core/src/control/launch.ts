@@ -49,6 +49,12 @@ function offersModel(list: ProviderAccount[], accountId: string | undefined, mod
   return list.find((a) => a.id === accountId)?.api?.models.some((m) => m.id === model) === true
 }
 
+function modelRefusal(list: ProviderAccount[], accountId: string | undefined, model: string | undefined): Refusal | undefined {
+  if (model !== undefined) return offersModel(list, accountId, model) ? undefined : refuse('action_stale')
+  const kind = list.find((a) => a.id === accountId)?.api?.kind
+  return kind === 'gemini' || kind === 'openai' ? refuse('connection_model_required') : undefined
+}
+
 function unknownProvider(machine: Machine, provider: string): Refusal {
   return refuse('provider_unknown', { provider, machine: machine.name })
 }
@@ -100,7 +106,8 @@ export class Launch {
       if (!this.deps.links.canLaunch(machine.id, provider)) return unknownProvider(machine, provider)
       const list = this.deps.links.accounts(machine.id, provider)
       const { model } = action
-      if (model !== undefined && !offersModel(list, action.accountId, model)) return refuse('action_stale')
+      const unfit = modelRefusal(list, action.accountId, model)
+      if (unfit !== undefined) return unfit
       const picked = await this.accountFor(machine, provider, list, action.accountId, undefined, action.remember !== false)
       if (picked === undefined) return refuse('action_stale')
       const { accountId } = picked

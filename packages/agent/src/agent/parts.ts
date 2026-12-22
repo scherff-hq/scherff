@@ -3,7 +3,7 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import type { MachineFavorite } from '@scherff/protocol'
 import { AccountManager } from '../accounts/login-manager'
-import { claudeBin } from '../accounts/accounts'
+import { claudeBin, isTranslatedConnection } from '../accounts/accounts'
 import { PANE_POLL_MS } from '../accounts/login-flow'
 import { ProviderAccounts } from '../accounts/provider-accounts'
 import { probeAcpUsage } from '../acp/usage'
@@ -72,6 +72,7 @@ function buildSessions(
   exec: Exec,
   home: string,
   costs: ReturnType<typeof buildCost>,
+  models: () => ModelMonitor,
 ) {
   const { config } = options
   const launcher: Launcher = new Launcher(exec, options.runtime?.wrapperPath, {
@@ -86,6 +87,11 @@ function buildSessions(
     hint: (tag) => launcher.expected.get(tag),
     clock,
     cost: costs.cost,
+    translated: costs.translated,
+    modelContext: (accountId, model) =>
+      models()
+        .get(accountId)
+        .models.find((m) => m.id === model)?.context,
     ...(config.contextLimit === undefined ? {} : { contextLimit: config.contextLimit }),
   })
   return { launcher, table, prices: costs.prices }
@@ -132,7 +138,11 @@ function buildCost(options: CreateAgentOptions, home: string, clock: Clock, fail
         .list()
         .find((a) => a.id === id)?.api?.kind,
   }
-  return { prices, cost }
+  const translated = (id: string) =>
+    accounts()
+      .list()
+      .some((a) => a.id === id && isTranslatedConnection(a))
+  return { prices, cost, translated }
 }
 
 function buildModels(
@@ -306,7 +316,7 @@ export function buildParts(createOptions: CreateAgentOptions, core: () => AgentC
   const state = new AgentState(join(home, 'state.json'))
   const projectsDir = runtime.projectsDir ?? join(userHome, '.claude', 'projects')
   const costs = buildCost(createOptions, home, clock, failure, () => accounts)
-  const { launcher, table, prices } = buildSessions(createOptions, state, projectsDir, clock, exec, home, costs)
+  const { launcher, table, prices } = buildSessions(createOptions, state, projectsDir, clock, exec, home, costs, () => models)
   const accounts = new AccountManager({
     exec,
     state,

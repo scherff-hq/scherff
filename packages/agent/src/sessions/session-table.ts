@@ -46,6 +46,8 @@ export interface SessionTableOptions {
   projectsDir: string
   hint?: (tag: string) => SessionHint | undefined
   contextLimit?: number
+  translated?(accountId: string): boolean
+  modelContext?(accountId: string, model: string): number | undefined
   clock?: Clock
   cost?: { transcripts: TranscriptCost; apiKind(accountId: string): ConnectionKind | undefined }
 }
@@ -56,6 +58,8 @@ export class SessionTable {
   private readonly projectsDir: string
   private readonly hint: (tag: string) => SessionHint | undefined
   private readonly limitOverride: number | undefined
+  private readonly modelContext: (accountId: string, model: string) => number | undefined
+  private readonly translated: (accountId: string) => boolean
   private readonly clock: Clock
   private readonly cost: SessionTableOptions['cost']
   private readonly tags: Record<string, string>
@@ -69,6 +73,8 @@ export class SessionTable {
     this.projectsDir = options.projectsDir
     this.hint = options.hint ?? (() => undefined)
     this.limitOverride = options.contextLimit
+    this.modelContext = (accountId, model) => options.modelContext?.(accountId, model)
+    this.translated = (accountId) => options.translated?.(accountId) === true
     this.clock = options.clock ?? realClock
     this.cost = options.cost
     const data = this.state.load()
@@ -210,7 +216,8 @@ export class SessionTable {
     if (!usage) return
     if (usage.model) s.model = usage.model
     s.contextUsed = usage.used
-    s.contextLimit = usage.limit
+    const known = s.account === undefined || usage.model === undefined ? undefined : this.modelContext(s.account, usage.model)
+    s.contextLimit = known ?? usage.limit
   }
 
   private refreshCost(s: SessionInfo): void {
@@ -257,10 +264,16 @@ export class SessionTable {
     this.learnTitles(s, ev)
     if (ev.model) s.model = ev.model
     this.refreshGauges(s, ev, isStart)
-    const status = statusAfterHook(ev)
+    const status = this.statusAfter(s, ev)
     if (status !== undefined) s.status = status
     if (status === 'ended') this.forgetEnded(s)
     return s
+  }
+
+  private statusAfter(s: SessionInfo, ev: HookEvent): SessionInfo['status'] | undefined {
+    const limited = ev.hook_event_name === 'StopFailure' && ev.error === 'rate_limit'
+    const status = statusAfterHook(ev, limited && s.account !== undefined && this.translated(s.account))
+    return status ?? (limited && s.status === 'idle' ? 'busy' : undefined)
   }
 
   private refreshGauges(s: SessionInfo, ev: HookEvent, isStart: boolean): void {

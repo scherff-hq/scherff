@@ -18,7 +18,7 @@ export class TranscriptTails {
       this.followSubagent(ev)
       return
     }
-    if (ev.hook_event_name === 'Stop') this.stopSubagents(ev.tag)
+    if (ev.hook_event_name === 'Stop' || ev.hook_event_name === 'StopFailure') this.stopSubagents(ev.tag)
     if (ev.hook_event_name === 'SessionEnd') {
       this.stop(ev.tag)
       return

@@ -1,6 +1,8 @@
 import { createDismissable } from './dismiss'
 import type { ProviderAccount } from '@scherff/protocol'
 import type { ActionButton, Conversation, IntentResult } from '@scherff/sdk'
+import { connectionRefusal } from '../handoff/connection-refusal'
+import type { HandoffTranscripts } from '../handoff/handoff-steps'
 import { failureOf, liveSession, OK, refuse } from '../input/common'
 import type { ActionHandler, Refusal } from '../input/common'
 import { DEFAULT_PROVIDER } from '../providers'
@@ -28,6 +30,7 @@ export class AccountSwitch {
     private readonly deps: ControlDeps,
     private readonly launch: Launch,
     private readonly gone: GoneWaiters,
+    private readonly transcripts: Pick<HandoffTranscripts, 'store'>,
   ) {}
 
   action(): ActionHandler<'session.switchAccount'> {
@@ -70,6 +73,8 @@ export class AccountSwitch {
   private async run(t: SwitchTarget, account: ProviderAccount, previous: string | undefined, force: boolean): Promise<IntentResult> {
     const { live, sessionId, conversation } = t
     const label = accountLabel(account)
+    const unfit = await connectionRefusal(this.transcripts, account, t.machine.id, sessionId)
+    if (unfit !== undefined) return unfit
     if (live !== undefined) {
       const stopped = await this.stop(t, live, account, force)
       if (stopped !== undefined) return stopped

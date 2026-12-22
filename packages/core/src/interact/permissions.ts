@@ -20,7 +20,7 @@ const offersRejectOnce = (options: readonly PermissionOption[]): boolean => show
 
 const allowOnceOf = (options: readonly PermissionOption[] | undefined): PermissionOption | undefined => options?.find((o) => o.kind === 'allow_once')
 
-const TURN_HOOKS: ReadonlySet<string> = new Set(['UserPromptSubmit', 'Stop'])
+const TURN_HOOKS: ReadonlySet<string> = new Set(['UserPromptSubmit', 'Stop', 'StopFailure'])
 
 const toolCall = (hook: HookEvent): string => `${hook.tool_name ?? ''}\n${JSON.stringify(hook.tool_input ?? null)}`
 

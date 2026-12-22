@@ -280,6 +280,8 @@ eachStore('a user prompt closes the open questions', (env) => closedBy(env, 'Use
 
 eachStore('a stop closes the open questions', (env) => closedBy(env, 'Stop', 'Bash', ['done']))
 
+eachStore('a failed turn closes the open questions', (env) => closedBy(env, 'StopFailure', 'Bash'))
+
 eachStore('any other tool call closes the open questions', (env) => closedBy(env, 'PreToolUse', 'Bash'))
 
 eachStore('a closing hook that arrives while the questions are still being posted closes them after the post', async (env) => {

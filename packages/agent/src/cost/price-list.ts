@@ -41,7 +41,7 @@ interface Cache {
   kinds: Partial<Record<ConnectionKind, { models: Record<string, { cost: unknown }> }>>
 }
 
-const PROVIDER_OF: Record<ConnectionKind, string> = { anthropic: 'anthropic' }
+const PROVIDER_OF: Partial<Record<ConnectionKind, string>> = { anthropic: 'anthropic' }
 const FILE = 'prices.json'
 const HOUR_MS = 3_600_000
 const RETRY_MS = 900_000

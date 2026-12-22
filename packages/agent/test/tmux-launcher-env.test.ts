@@ -100,3 +100,22 @@ describe('launcher account and resume argv', () => {
     expect(launcher.expected.get(TAG)).toEqual({ sessionId: 'sess-1', name: 'plan 2' })
   })
 })
+
+describe('launcher model', () => {
+  const tail = (call: string[] | undefined) => call?.slice(call.indexOf('/w/claude-scherff') + 1)
+  const modelVars = (call: string[] | undefined) => call?.filter((a) => a.startsWith('SCHERFF_MODEL_'))
+
+  test('resume passes the model and what is known about it', async () => {
+    const { launcher, calls } = setup([READY_NEEDLE])
+    await launcher.resume('/x/demo', 'sess-1', 'c1', 'plan', { id: 'm1', context: 64000, output: 8000 })
+    expect(tail(calls[0])).toEqual(['--resume', 'sess-1', '-n', 'plan', '--model', 'm1'])
+    expect(modelVars(calls[0])).toEqual(['SCHERFF_MODEL_CONTEXT=64000', 'SCHERFF_MODEL_OUTPUT=8000'])
+  })
+
+  test('startNew passes only the known limits', async () => {
+    const { launcher, calls } = setup([READY_NEEDLE])
+    await launcher.startNew('/x/demo', undefined, 'c1', { id: 'm1', output: 8000 })
+    expect(tail(calls[0])).toEqual(['--model', 'm1'])
+    expect(modelVars(calls[0])).toEqual(['SCHERFF_MODEL_OUTPUT=8000'])
+  })
+})

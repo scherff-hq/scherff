@@ -133,6 +133,13 @@ describe('dashboard connections', () => {
     expect(parsed.connections).toEqual(panel)
     expect(parsed.machines[0]?.hubConnections).toBe(true)
   })
+  test('the panel accepts an unknown kind and a context, and a machine lists its connection kinds', () => {
+    const parsed = connectionPanelSchema.parse({ id: '0a1b2c3d', kind: 'future', label: 'X', off: [], context: 64_000 })
+    expect(parsed.kind).toBe('future')
+    expect(parsed.context).toBe(64_000)
+    const machineState = dashboardStateSchema.parse(state([{ ...machine, providers: [], connectionKinds: ['anthropic', 'openai'] }]))
+    expect(machineState.machines[0]?.connectionKinds).toEqual(['anthropic', 'openai'])
+  })
   test('the panel drops an extra key field from its output', () => {
     const parsed = connectionPanelSchema.parse({ id: '0a1b2c3d', kind: 'anthropic', label: 'Team key', off: [], key: 'sk-ant-test-0000000000000000' })
     expect(parsed).toEqual({ id: '0a1b2c3d', kind: 'anthropic', label: 'Team key', off: [] })

@@ -1,7 +1,17 @@
 import { readFileSync } from 'node:fs'
 import { t } from '../i18n/t'
 
-export const HOOK_EVENTS = ['SessionStart', 'UserPromptSubmit', 'PreToolUse', 'PermissionRequest', 'Notification', 'PostToolUse', 'Stop', 'SessionEnd'] as const
+export const HOOK_EVENTS = [
+  'SessionStart',
+  'UserPromptSubmit',
+  'PreToolUse',
+  'PermissionRequest',
+  'Notification',
+  'PostToolUse',
+  'Stop',
+  'StopFailure',
+  'SessionEnd',
+] as const
 
 export const PRE_TOOL_USE_TIMEOUT_S = 600
 
@@ -45,6 +55,18 @@ export function mergeSessionSettings(user: Settings, wiring: SessionWiring): Set
   const hooks: Record<string, HookEntry[]> = { ...user.hooks }
   for (const event of HOOK_EVENTS) hooks[event] = [...(hooks[event] ?? []), ownEntry(event, command)]
   return { ...user, hooks }
+}
+
+export function connectionSettings(settings: Settings, env: Record<string, string | undefined>): Settings {
+  const permissions = settings.permissions as Record<string, unknown> | undefined
+  const given = settings.env as Record<string, unknown> | undefined
+  const fixed = Object.fromEntries(Object.entries(env).map(([key, value]) => [key, value ?? '']))
+  return {
+    ...settings,
+    apiKeyHelper: '',
+    env: { ...given, ...fixed },
+    permissions: { ...permissions, defaultMode: 'default', disableAutoMode: 'disable' },
+  }
 }
 
 export interface SettingsFlag {

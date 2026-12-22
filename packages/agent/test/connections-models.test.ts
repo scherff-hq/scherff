@@ -152,6 +152,18 @@ describe('model monitor', () => {
     expect(r.calls).toHaveLength(1)
   })
 
+  test('retries asked for while one is queued share that run and skip healthy lists', async () => {
+    const r = rig(['c1', 'c2'])
+    put(join(r.scherffHome, 'accounts', 'c1', '.claude.json'), JSON.stringify({ primaryApiKey: 'sk-ant-test-1111111111111111' }))
+    r.answerFor('sk-ant-test-1111111111111111', json({}, 403))
+    const restoring = Array.from({ length: 5 }, () => r.monitor.refresh(false, true))
+    await Promise.all(restoring)
+    expect(r.keys.filter((key) => key !== KEY)).toHaveLength(2)
+    expect(r.keys.filter((key) => key === KEY)).toHaveLength(1)
+    await r.monitor.refresh(false, true)
+    expect(r.calls).toHaveLength(4)
+  })
+
   test('seed fills a connection and a forced refresh asks again', async () => {
     const r = rig()
     r.monitor.seed('c1', [{ id: 'm9', label: 'Nine' }])

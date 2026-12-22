@@ -4,7 +4,9 @@ import { commandArgsSchemas, COMMAND_NAMES, type CommandArgs, type CommandName }
 import { agentErrorSchema, noticeSchema } from './errors'
 import { mirrorEventSchema, hookEventSchema, permissionRequestSchema, recapSchema } from './events'
 import {
+  CONNECTION_KIND_ID_MAX,
   FILE_OFFER_MAX_BYTES,
+  HELLO_CONNECTION_KINDS_MAX,
   LOGIN_EMAIL_MAX,
   LOGIN_FAILURE_CODES,
   LOGIN_REASON_MAX,
@@ -53,6 +55,7 @@ export const helloSchema = z.object({
   toolkit: z.literal(true).optional(),
   connections: z.literal(true).optional(),
   hubConnections: z.literal(true).optional(),
+  connectionKinds: z.array(z.string().max(CONNECTION_KIND_ID_MAX)).max(HELLO_CONNECTION_KINDS_MAX).optional(),
 })
 
 export const accountsMessageSchema = z.object({

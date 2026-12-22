@@ -1,4 +1,4 @@
-import type { ProviderInfo } from '@scherff/protocol'
+import { CONNECTION_KINDS, type Hello, type ProviderInfo } from '@scherff/protocol'
 
 export const CLAUDE_PROVIDER: ProviderInfo = {
   id: 'claude',
@@ -17,3 +17,9 @@ export const CLAUDE_PROVIDER: ProviderInfo = {
     login: false,
   },
 }
+
+export const connectionsHello = (): Pick<Hello, 'connections' | 'hubConnections' | 'connectionKinds'> => ({
+  connections: true,
+  hubConnections: true,
+  connectionKinds: [...CONNECTION_KINDS],
+})

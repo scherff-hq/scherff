@@ -1,4 +1,5 @@
 import type { Account, CommandArgs, CommandResult, LoginResult, SessionInfo } from '@scherff/protocol'
+import { accountModel, transcriptModel } from '../connections/session-model'
 import { AgentFailure } from '../util/failure'
 import type { CoreContext } from './context'
 import type { AgentAcp } from './deps'
@@ -47,10 +48,13 @@ export class AccountService {
 
   async switchTo(args: CommandArgs<'switchAccount'>): Promise<CommandResult<'switchAccount'>> {
     const { deps } = this.ctx
-    const live = deps.sessions().find((s) => s.sessionId === args.sessionId && s.connected && s.status !== 'ended')
+    const find = () => deps.sessions().find((s) => s.sessionId === args.sessionId && s.connected && s.status !== 'ended')
+    let live = find()
     const cwd = live?.cwd ?? deps.storedCwd(args.sessionId)
     if (cwd === undefined) throw new AgentFailure('unknown_session', { session: args.sessionId })
     if (live && deps.acp?.owns(live.tag) === true) return this.switchAcp(deps.acp, live, args)
+    const model = await accountModel(deps, args.accountId, () => transcriptModel(deps, args.sessionId, cwd, live?.transcriptPath))
+    live = find()
     if (live) {
       if (!(await deps.launcher.isHosted(live.tag, live.pid))) return { outcome: 'not_hosted' }
       if (live.status !== 'idle') return { outcome: 'busy' }
@@ -63,7 +67,7 @@ export class AccountService {
       }
       await gone.promise
     }
-    await deps.launcher.resume(cwd, args.sessionId, args.accountId)
+    await deps.launcher.resume(cwd, args.sessionId, args.accountId, undefined, model)
     deps.setAccountForSession(args.sessionId, args.accountId)
     return { outcome: 'switched' }
   }

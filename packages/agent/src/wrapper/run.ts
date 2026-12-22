@@ -1,6 +1,6 @@
 import { unlinkSync } from 'node:fs'
 import { join } from 'node:path'
-import { authStatus, listAccounts, type Account } from '../accounts/accounts'
+import { authStatus, isTranslatedConnection, listAccounts, type Account } from '../accounts/accounts'
 import { DEFAULT_ACCOUNT_ID } from '../accounts/default-account'
 import { loadAgentConfig, type AgentConfig } from '../config/agent-config'
 import { scherffHome } from '../config/home'
@@ -13,11 +13,11 @@ import { pickLaunchAccount, promptAccount } from './account-pick'
 import { shouldBridge } from './bridge-args'
 import { hookToken } from '../local/hook-token'
 import { resolveClaude } from './claude-path'
-import { buildLaunch, launchedTag } from './launch'
+import { buildLaunch, launchedTag, launchRefusal } from './launch'
 import type { SessionWiring } from './session-settings'
 import { askTrust, syncFromAgent } from './sync-client'
 import { shouldSync } from './sync'
-import { onSigint, terminalPrompt } from './terminal'
+import { onSigint, terminalPrompt, waitForKey } from './terminal'
 import { LAUNCH_FILE_ENV, readLaunchFile, runTmuxPlan, tmuxKill, tmuxPlan, WRAPPED_ENV, writeLaunchFile } from './tmux-plan'
 
 const BIN_DIR = join(import.meta.dir, '..', '..', 'bin')
@@ -104,6 +104,23 @@ function watchStartupPrompts(config: AgentConfig | undefined, home: string, isDo
   confirmStartupPrompts(runCommand, pane, { trust, finished: isDone, ask }).catch(() => undefined)
 }
 
+async function knownAccountRefusal(argv: string[], home: string, config: AgentConfig | undefined): Promise<string | undefined> {
+  if (!config) return undefined
+  const forced = process.env.SCHERFF_ACCOUNT
+  const picked = await pickLaunchAccount(
+    argv,
+    { interactive: false, ...(forced ? { forced } : {}), launched: launchedTag(process.env) !== undefined },
+    listAccounts({ scherffHome: home }),
+    () => Promise.resolve(undefined),
+  )
+  return picked.kind === 'account' ? launchRefusal(picked.argv, picked.account) : undefined
+}
+
+function warnWithoutTmux(argv: string[], tty: boolean, tmux: string | undefined): void {
+  const bridged = shouldBridge(argv) && !process.env.TMUX && process.env[WRAPPED_ENV] !== '1' && process.env.SCHERFF_LAUNCHED !== '1'
+  if (tty && !tmux && bridged) warn(t('wrapper.noTmux'))
+}
+
 export async function runWrapper(rawArgv: string[], selfPath: string): Promise<number> {
   const argv = restoreLaunch(rawArgv)
   const home = scherffHome(process.env)
@@ -117,11 +134,15 @@ export async function runWrapper(rawArgv: string[], selfPath: string): Promise<n
   const prefix = config?.tmuxPrefix ?? DEFAULT_TMUX_PREFIX
   const tty = process.stdin.isTTY && process.stdout.isTTY
   const tmux = Bun.which('tmux') ?? undefined
+  const refusal = await knownAccountRefusal(argv, home, config)
+  if (refusal !== undefined) {
+    warn(refusal)
+    return 2
+  }
   if (shouldSync(argv, process.env, tty)) await syncStart(home).catch(() => undefined)
   const outer = runInTmux(argv, home, prefix, tty, tmux)
   if (outer !== undefined) return outer
-  const bridged = shouldBridge(argv) && !process.env.TMUX && process.env[WRAPPED_ENV] !== '1' && process.env.SCHERFF_LAUNCHED !== '1'
-  if (tty && !tmux && bridged) warn(t('wrapper.noTmux'))
+  warnWithoutTmux(argv, tty, tmux)
   return launchClaude(argv, found.path, home, config)
 }
 
@@ -156,6 +177,10 @@ async function launchClaude(argv: string[], claude: string, home: string, config
     plan = buildLaunch(picked.argv, picked.account, process.env, wiringFor(home), () => crypto.randomUUID())
   } catch (e) {
     warn(e instanceof Error ? e.message : String(e))
+    if (process.env[WRAPPED_ENV] === '1' && isTranslatedConnection(picked.account)) {
+      warn(t('wrapper.pressKey'))
+      await waitForKey()
+    }
     return 2
   }
   return spawnClaude(claude, plan.args, plan.env, picked.argv, home, config)

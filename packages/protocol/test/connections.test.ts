@@ -6,7 +6,11 @@ import {
   MODEL_BODY_MAX_BYTES,
   MODEL_STREAMS_PER_MACHINE,
   NON_RETRYABLE,
+  CONNECTION_KINDS,
   accountApiSchema,
+  connectionBaseUrlSchema,
+  connectionContextSchema,
+  connectionModelSchema,
   commandArgsSchemas,
   commandResultSchemas,
   connectionKeySchema,
@@ -68,5 +72,94 @@ describe('hub connections', () => {
     expect(helloSchema.parse({ ...hello, hubConnections: true }).hubConnections).toBe(true)
     expect(helloSchema.safeParse({ ...hello, hubConnections: false }).success).toBe(false)
     expect(accountApiSchema.parse({ kind: 'anthropic', models: [], hub: true }).hub).toBe(true)
+  })
+})
+
+describe('connection kinds and addresses', () => {
+  test('the kinds', () => {
+    expect([...CONNECTION_KINDS]).toEqual(['anthropic', 'gemini', 'openai'])
+    expect(hubConnectionSchema.parse({ ...hubConnection, kind: 'gemini', context: 200_000 }).context).toBe(200_000)
+  })
+  const accepted: [string, string][] = [
+    ['https://api.example.com/v1/', 'https://api.example.com/v1'],
+    ['http://100.64.0.1:8090/v1', 'http://100.64.0.1:8090/v1'],
+    ['http://100.127.255.255/v1', 'http://100.127.255.255/v1'],
+    ['http://192.168.1.5/v1', 'http://192.168.1.5/v1'],
+    ['http://10.1.2.3/v1', 'http://10.1.2.3/v1'],
+    ['http://172.16.0.1/v1', 'http://172.16.0.1/v1'],
+    ['http://172.31.255.1/v1', 'http://172.31.255.1/v1'],
+    ['http://127.0.0.1:1234/v1', 'http://127.0.0.1:1234/v1'],
+    ['http://localhost:11434/v1', 'http://localhost:11434/v1'],
+    ['http://[::1]:8080/v1', 'http://[::1]:8080/v1'],
+    ['http://[fd12:3456::1]/v1', 'http://[fd12:3456::1]/v1'],
+    ['http://[fc00::1]/v1', 'http://[fc00::1]/v1'],
+    ['https://8.8.8.8/v1', 'https://8.8.8.8/v1'],
+    ['http://0x7f.1/v1', 'http://127.0.0.1/v1'],
+  ]
+  for (const [input, output] of accepted) {
+    test(`accepts ${input}`, () => {
+      expect(connectionBaseUrlSchema.parse(input)).toBe(output)
+    })
+  }
+  const refused = [
+    'http://example.com/v1',
+    'http://8.8.8.8/v1',
+    'http://100.128.0.1/v1',
+    'http://100.63.255.255/v1',
+    'http://172.15.0.1/v1',
+    'http://172.32.0.1/v1',
+    'http://mac-mini:8090/v1',
+    'http://localhost.example.com/v1',
+    'https://u:p@x.com/v1',
+    'https://u@x.com/v1',
+    'https://x.com/v1?a=1',
+    'https://x.com/v1?',
+    'https://x.com/v1#a',
+    'https://x.com/v1#',
+    'http://169.254.169.254/v1',
+    'https://169.254.169.254/v1',
+    'https://[::ffff:169.254.169.254]/v1',
+    'http://[::ffff:8.8.8.8]/v1',
+    'http://2130706433.example.com/v1',
+    'http://134744072/v1',
+    'http://0x08080808/v1',
+    'http://010.8.8.8/v1',
+    'http://[fe80::1]/v1',
+    'http://[2001:db8::1]/v1',
+    'ftp://x.com',
+    'not a url',
+    '',
+    `https://x.com/${'a'.repeat(500)}`,
+  ]
+  for (const input of refused) {
+    test(`refuses ${input.slice(0, 40)}`, () => {
+      expect(connectionBaseUrlSchema.safeParse(input).success).toBe(false)
+    })
+  }
+  test('decimal and hex forms of a private address are judged by the normalised host', () => {
+    expect(connectionBaseUrlSchema.parse('http://3232235777/v1')).toBe('http://192.168.1.1/v1')
+    expect(connectionBaseUrlSchema.parse('http://[::ffff:192.168.1.1]/v1')).toBe('http://[::ffff:c0a8:101]/v1')
+  })
+  test('context is a whole number from 1000 to 10000000', () => {
+    expect(connectionContextSchema.parse(1000)).toBe(1000)
+    expect(connectionContextSchema.parse(10_000_000)).toBe(10_000_000)
+    for (const bad of [999, 10_000_001, 1000.5, '5000']) expect(connectionContextSchema.safeParse(bad).success).toBe(false)
+  })
+  test('a model may carry context and output', () => {
+    expect(connectionModelSchema.parse({ id: 'm1', label: 'M', context: 128_000, output: 8192 })).toEqual({
+      id: 'm1',
+      label: 'M',
+      context: 128_000,
+      output: 8192,
+    })
+    expect(connectionModelSchema.parse({ id: 'm1', label: 'M' })).toEqual({ id: 'm1', label: 'M' })
+    expect(connectionModelSchema.safeParse({ id: 'm1', label: 'M', output: 0 }).success).toBe(false)
+  })
+  test('hello carries optional connection kinds, at most 20 of at most 40 characters', () => {
+    const hello = { type: 'hello', protocol: 4, machineId: 'm', name: 'M', version: '1', sessions: [], providers: [], accounts: [], favorites: [] }
+    expect(helloSchema.parse(hello).connectionKinds).toBeUndefined()
+    expect(helloSchema.parse({ ...hello, connectionKinds: ['anthropic', 'future'] }).connectionKinds).toEqual(['anthropic', 'future'])
+    expect(helloSchema.safeParse({ ...hello, connectionKinds: Array(21).fill('a') }).success).toBe(false)
+    expect(helloSchema.safeParse({ ...hello, connectionKinds: ['a'.repeat(41)] }).success).toBe(false)
   })
 })

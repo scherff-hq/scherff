@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
+import type { ModelChoice } from '../accounts/accounts'
 import { scherffHome } from '../config/home'
 import type { SessionHint } from '../sessions/session-table'
 import type { Exec } from '../util/exec'
@@ -66,24 +67,26 @@ export class Launcher {
     this.home = opts.home ?? scherffHome()
   }
 
-  startNew(cwd: string, name?: string, accountId?: string, model?: string): Promise<string> {
+  startNew(cwd: string, name?: string, accountId?: string, model?: ModelChoice): Promise<string> {
     return this.launch(cwd, [], name, undefined, accountId, model)
   }
 
-  async resume(cwd: string, sessionId: string, accountId?: string, name?: string): Promise<void> {
-    await this.launch(cwd, ['--resume', sessionId], name, sessionId, accountId)
+  async resume(cwd: string, sessionId: string, accountId?: string, name?: string, model?: ModelChoice): Promise<void> {
+    await this.launch(cwd, ['--resume', sessionId], name, sessionId, accountId, model)
   }
 
-  private async launch(cwd: string, args: string[], name?: string, sessionId?: string, accountId?: string, model?: string): Promise<string> {
+  private async launch(cwd: string, args: string[], name?: string, sessionId?: string, accountId?: string, model?: ModelChoice): Promise<string> {
     const tag = this.newId()
     const session = sessionName(this.prefix, tag)
     const since = this.now()
     const cmd = [this.wrapperPath, ...args]
     const clean = cleanName(name)
     if (clean) cmd.push('-n', clean)
-    if (model) cmd.push('--model', model)
+    if (model) cmd.push('--model', model.id)
     const env = this.path ? ['-e', `PATH=${this.path}`] : []
     if (accountId) env.push('-e', `SCHERFF_ACCOUNT=${accountId}`)
+    if (model?.context !== undefined) env.push('-e', `SCHERFF_MODEL_CONTEXT=${String(model.context)}`)
+    if (model?.output !== undefined) env.push('-e', `SCHERFF_MODEL_OUTPUT=${String(model.output)}`)
     const hint: LaunchHint = {}
     if (sessionId) hint.sessionId = sessionId
     if (clean) hint.name = clean

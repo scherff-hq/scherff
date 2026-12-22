@@ -18,6 +18,8 @@ export const hookEventSchema = z.looseObject({
 
 export type HookEvent = z.infer<typeof hookEventSchema>
 
+export const PROMPT_TOO_LONG = 'Prompt is too long'
+
 export const PERMISSION_OPTION_KINDS = ['allow_once', 'allow_always', 'reject_once', 'reject_always'] as const
 
 export const permissionOptionSchema = z.object({

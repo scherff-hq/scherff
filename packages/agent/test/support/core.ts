@@ -106,11 +106,12 @@ export class Fakes {
       setAccountForSession: (sid, acc) => this.calls.push(['setAccount', sid, acc]),
       launcher: {
         startNew: (cwd, name, acc, model) => {
-          this.calls.push(model === undefined ? ['startNew', cwd, name, acc] : ['startNew', cwd, name, acc, model])
+          this.calls.push(model === undefined ? ['startNew', cwd, name, acc] : ['startNew', cwd, name, acc, model.id])
           return this.failStart ? Promise.reject(new Error('boom')) : Promise.resolve(this.newTag)
         },
-        resume: (cwd, sid, acc, name) => {
-          this.calls.push(name === undefined ? ['resume', cwd, sid, acc] : ['resume', cwd, sid, acc, name])
+        resume: (cwd, sid, acc, name, model) => {
+          if (model !== undefined) this.calls.push(['resume', cwd, sid, acc, name, model.id])
+          else this.calls.push(name === undefined ? ['resume', cwd, sid, acc] : ['resume', cwd, sid, acc, name])
           return this.failResume ? Promise.reject(new Error('resume failed')) : Promise.resolve()
         },
         isHosted: (tag, pid) => {

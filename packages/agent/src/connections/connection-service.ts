@@ -36,6 +36,10 @@ export class ConnectionService {
     return this.deps.models.get(accountId)
   }
 
+  refreshModels(): Promise<void> {
+    return this.deps.models.refresh(false, true)
+  }
+
   sync(input: ConnectionSyncInput): void {
     const base = modelBase(this.deps.hubUrl)
     const list = input.connections
@@ -86,7 +90,8 @@ export class ConnectionService {
       return false
     }
     this.deferred.delete(connection.id)
-    const wanted: AccountEntry = { id: connection.id, label: connection.label, api: { kind: connection.kind, hub: { base } } }
+    const { kind, context } = connection
+    const wanted: AccountEntry = { id: connection.id, label: connection.label, api: { kind, hub: { base }, ...(context === undefined ? {} : { context }) } }
     const dir = accountDir(connection.id, scherffHome)
     const fresh = !existsSync(dir)
     try {

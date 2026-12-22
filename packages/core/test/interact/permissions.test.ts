@@ -168,6 +168,18 @@ eachStore('a permission denied in the terminal closes when the turn ends', async
   expect(await permissionBlock(r, 't1@mac')).toMatchObject({ state: 'closed', note: 'answered_in_terminal' })
 })
 
+eachStore('a permission denied in the terminal closes when the turn fails', async (env) => {
+  const r = await started(env)
+  await permissionHook(r, 'PermissionRequest', 'Read', { file_path: '/a' }, {}, 'awaiting_permission')
+  await request(r, 't1@mac', permissionRequest('r1', { tool_name: 'Read' }))
+  await permissionHook(r, 'PreToolUse', 'Bash', { command: 'ls' })
+  await settle(r)
+  expect(await stateOf(r)).toBe('open')
+  await r.hook('mac', 't1', 'StopFailure', {}, snap('t1', { sessionId: SID_A, pane: PANE }))
+  await settle(r)
+  expect(await permissionBlock(r, 't1@mac')).toMatchObject({ state: 'closed', note: 'answered_in_terminal' })
+})
+
 eachStore('a user prompt closes an open permission', async (env) => {
   const r = await started(env)
   await request(r, 't1@mac')

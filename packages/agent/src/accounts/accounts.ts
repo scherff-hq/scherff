@@ -30,7 +30,13 @@ export interface Account {
   isDefault: boolean
   loggedIn?: false
   label?: string
-  api?: { kind: ConnectionKind; hub?: { base: string } }
+  api?: { kind: ConnectionKind; hub?: { base: string }; context?: number }
+}
+
+export interface ModelChoice {
+  id: string
+  context?: number
+  output?: number
 }
 
 export interface AuthStatus {
@@ -49,6 +55,24 @@ const SHARED_FOLDERS = ['skills', 'agents', 'commands', 'plugins', 'projects']
 export const SHARED_ENTRIES = ['settings.json', 'CLAUDE.md', ...SHARED_FOLDERS]
 
 const API_KEY_TAIL = 20
+const CONNECTION_OUTPUT_TOKENS = 32_000
+const CONNECTION_TIMEOUT_MS = 600_000
+const CONNECTION_CANCELLED_ENV = [
+  'CLAUDE_CODE_USE_BEDROCK',
+  'CLAUDE_CODE_USE_VERTEX',
+  'CLAUDE_CODE_USE_FOUNDRY',
+  'CLAUDE_CODE_USE_MANTLE',
+  'CLAUDE_CODE_USE_ANTHROPIC_AWS',
+  'CLAUDE_CODE_USE_ANTHROPIC_GOOGLE_CLOUD',
+  'CLAUDE_CODE_OAUTH_TOKEN',
+  'ANTHROPIC_PROFILE',
+  'ANTHROPIC_FEDERATION_RULE_ID',
+  'ANTHROPIC_CUSTOM_HEADERS',
+  'ANTHROPIC_BETAS',
+  'ANTHROPIC_SMALL_FAST_MODEL',
+  'CLAUDE_CODE_SUBAGENT_MODEL',
+  'CLAUDE_CODE_EXTRA_BODY',
+]
 
 export const AUTH_LOGOUT_TIMEOUT_MS = 30_000
 export const AUTH_STATUS_TIMEOUT_MS = 15_000
@@ -70,7 +94,8 @@ export function listAccounts(paths: AccountPaths = {}): Account[] {
       if (entry.email !== undefined) account.email = entry.email
       if (entry.label !== undefined) account.label = entry.label
       if (entry.api !== undefined) {
-        account.api = { kind: entry.api.kind, ...(entry.api.hub === undefined ? {} : { hub: { base: entry.api.hub.base } }) }
+        const { kind, hub, context } = entry.api
+        account.api = { kind, ...(hub === undefined ? {} : { hub: { base: hub.base } }), ...(context === undefined ? {} : { context }) }
         if (account.dir !== undefined && readApiKey(account.dir) === undefined) account.loggedIn = false
       }
       return account
@@ -112,6 +137,29 @@ export function accountEnv(account: Account): Record<string, string | undefined>
   }
   if (account.api !== undefined) return { CLAUDE_CONFIG_DIR: account.dir, ANTHROPIC_API_KEY: undefined, ANTHROPIC_BASE_URL: undefined }
   return { CLAUDE_CONFIG_DIR: account.dir }
+}
+
+export function isTranslatedConnection(account: Account): boolean {
+  return account.api?.hub !== undefined && account.api.kind !== 'anthropic'
+}
+
+export function connectionEnv(account: Account, model: ModelChoice): Record<string, string | undefined> {
+  if (!isTranslatedConnection(account)) return {}
+  const { id, context, output } = model
+  const limits = [CONNECTION_OUTPUT_TOKENS, output, context === undefined ? undefined : Math.floor(context / 4)]
+  return {
+    ...Object.fromEntries(CONNECTION_CANCELLED_ENV.map((key) => [key, undefined])),
+    ANTHROPIC_MODEL: id,
+    ANTHROPIC_DEFAULT_OPUS_MODEL: id,
+    ANTHROPIC_DEFAULT_SONNET_MODEL: id,
+    ANTHROPIC_DEFAULT_HAIKU_MODEL: id,
+    ANTHROPIC_DEFAULT_FABLE_MODEL: id,
+    CLAUDE_CODE_MAX_CONTEXT_TOKENS: context === undefined ? undefined : String(context),
+    CLAUDE_CODE_MAX_OUTPUT_TOKENS: String(Math.min(...limits.filter((limit) => limit !== undefined))),
+    CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS: '1',
+    CLAUDE_CODE_ATTRIBUTION_HEADER: '0',
+    API_TIMEOUT_MS: String(CONNECTION_TIMEOUT_MS),
+  }
 }
 
 export function withEnv(base: Record<string, string | undefined>, overrides: Record<string, string | undefined>): Record<string, string | undefined> {

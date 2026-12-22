@@ -18,6 +18,9 @@ export const userLine = (text: string): string => JSON.stringify({ type: 'user',
 export const assistantLine = (text: string): string =>
   JSON.stringify({ type: 'assistant', cwd: '/m/r', sessionId: SID, message: { role: 'assistant', content: [{ type: 'text', text }] } })
 
+export const modelLine = (model: string, extra: object = {}): string =>
+  JSON.stringify({ type: 'assistant', cwd: '/m/r', sessionId: SID, message: { role: 'assistant', model, content: [] }, ...extra })
+
 export type RepoState = Extract<HandoffState, { repo: true }>
 
 export const cleanState: RepoState = {

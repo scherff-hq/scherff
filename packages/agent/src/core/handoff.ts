@@ -1,8 +1,11 @@
 import { isAbsolute } from 'node:path'
 import type { CommandArgs, HandoffReceipt, HandoffState } from '@scherff/protocol'
 import { checkTarget, checkoutTarget, gitState, pushWip, wipNeeded } from '../git/handoff-git'
+import type { ModelChoice } from '../accounts/accounts'
+import { accountModel } from '../connections/session-model'
 import { validSessionId } from '../git/remote'
 import { TransferBuffer, placeTranscript, rewriteTranscript } from '../git/transcript-transfer'
+import { lastModel } from '../transcript/context'
 import { errorText } from '../util/exec'
 import { AgentFailure } from '../util/failure'
 import type { CoreContext } from './context'
@@ -44,10 +47,11 @@ export class HandoffService {
     this.guard.refuseOpen(args.sessionId)
     const lines = args.transferId === undefined ? undefined : this.transfers.take(args.transferId, args.sessionId)
     if (!lines) throw new AgentFailure('handoff_no_transfer')
+    const model = await accountModel(this.ctx.deps, args.accountId, () => lastModel(lines))
     const git = await checkoutTarget(h.git, args.targetPath, args.git)
     const rewritten = rewriteTranscript(lines, args.targetPath)
     const placed = placeTranscript(h.configDir(args.accountId), args.targetPath, args.sessionId, rewritten.lines, this.ctx.clock.now())
-    await this.resume(args, git)
+    await this.resume(args, git, model)
     if (args.accountId !== undefined) this.ctx.deps.setAccountForSession(args.sessionId, args.accountId)
     const out: HandoffReceipt = { dropped: rewritten.dropped }
     if (placed.backup !== undefined) out.backup = placed.backup
@@ -55,9 +59,9 @@ export class HandoffService {
     return out
   }
 
-  private async resume(args: CommandArgs<'handoffReceive'>, git: Receipt | undefined): Promise<void> {
+  private async resume(args: CommandArgs<'handoffReceive'>, git: Receipt | undefined, model: ModelChoice | undefined): Promise<void> {
     try {
-      await this.ctx.deps.launcher.resume(args.targetPath, args.sessionId, args.accountId, args.name)
+      await this.ctx.deps.launcher.resume(args.targetPath, args.sessionId, args.accountId, args.name, model)
     } catch (e) {
       const params =
         git === undefined ? undefined : { ...(git.branch === undefined ? {} : { branch: git.branch }), sha: git.sha, detached: git.detached ? 1 : 0 }

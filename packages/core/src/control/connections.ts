@@ -1,30 +1,25 @@
 import { randomBytes } from 'node:crypto'
-import { HUB_CONNECTIONS_MAX } from '@scherff/protocol'
+import { HUB_CONNECTIONS_MAX, connectionBaseUrlSchema, connectionContextSchema } from '@scherff/protocol'
 import type { HubConnection } from '@scherff/protocol'
 import type { ConnectionPanel } from '@scherff/sdk'
 import { OK, failureOf, refuse } from '../input/common'
 import type { ActionHandlers, Refusal } from '../input/common'
 import { KEY_HEADER, loadConnections, saveConnections } from '../connections/connection-store'
-import type { StoredConnection } from '../connections/connection-store'
+import type { StoredConnection, Wire } from '../connections/connection-store'
+import { ANTHROPIC_BASE, GEMINI_BASE, probe, probeWire } from '../connections/kinds'
 import type { ToolkitSecrets } from '../toolkit/secrets'
 import { DEFAULT_PROVIDER } from '../providers'
 import { isRefusal, target } from './common'
 import type { ControlDeps } from './common'
 
-const DEFAULT_UPSTREAM = 'https://api.anthropic.com'
-const CHECK_TIMEOUT_MS = 15_000
 const ID_BYTES = 4
-const MIN_OK = 200
-const MAX_OK = 299
-const REJECTED = new Set([401, 403])
+const LEGACY_KINDS = ['anthropic']
 
 export interface ConnectionOptions {
   secrets: ToolkitSecrets
   fetch?: typeof fetch
   upstream?: string
 }
-
-type Check = 'ok' | 'connection_key_rejected' | 'connection_unreachable'
 
 export class ConnectionHub {
   readonly secrets: ToolkitSecrets
@@ -39,7 +34,7 @@ export class ConnectionHub {
   ) {
     this.secrets = options.secrets
     this.send = options.fetch ?? fetch
-    this.base = (options.upstream ?? DEFAULT_UPSTREAM).replace(/\/$/, '')
+    this.base = (options.upstream ?? ANTHROPIC_BASE).replace(/\/$/, '')
   }
 
   onChange(listener: () => void): void {
@@ -47,23 +42,46 @@ export class ConnectionHub {
   }
 
   async panel(): Promise<ConnectionPanel[] | undefined> {
-    return (await loadConnections(this.deps.store.settings))?.map(({ id, kind, label, off }) => ({ id, kind, label, off }))
+    return (await loadConnections(this.deps.store.settings))?.map(({ id, kind, label, context, off }) => ({
+      id,
+      kind,
+      label,
+      ...(context === undefined ? {} : { context }),
+      off,
+    }))
   }
 
   async forMachine(machineId: string): Promise<HubConnection[] | undefined> {
     const list = await loadConnections(this.deps.store.settings)
     if (list === undefined) this.deps.log('connections')(new Error('the stored connection list cannot be read; machines keep what they have'))
-    return list?.filter((c) => !c.off.includes(machineId)).map(({ id, kind, label }) => ({ id, kind, label }))
+    const kinds = this.deps.links.connectionKindsOf(machineId) ?? LEGACY_KINDS
+    return list
+      ?.filter((c) => !c.off.includes(machineId) && kinds.includes(c.kind))
+      .map(({ id, kind, label, context }) => ({ id, kind, label, ...(context === undefined ? {} : { context }) }))
   }
 
   actions(): ActionHandlers {
     return {
-      'connection.save': async ({ kind, label, key }) => {
+      'connection.save': async ({ kind, label, key, baseUrl: rawBaseUrl, context }) => {
+        const parsedUrl = rawBaseUrl === undefined ? undefined : connectionBaseUrlSchema.safeParse(rawBaseUrl)
+        if (parsedUrl !== undefined && !parsedUrl.success) return refuse('connection_url_invalid')
+        if (context !== undefined && !connectionContextSchema.safeParse(context).success) return refuse('connection_context_invalid')
+        const baseUrl = parsedUrl?.data
+        if (kind !== 'openai' && key === undefined) return refuse('connection_key_required')
+        if (kind === 'openai' && baseUrl === undefined) return refuse('connection_url_required')
         const early = await this.precheck(label)
         if (early !== undefined) return early
-        const checked = await this.check(key)
-        if (checked !== 'ok') return refuse(checked)
-        return this.locked(() => this.add({ kind, label, key })).catch((e: unknown) => failureOf(e, this.deps.log('connections')))
+        const checked = await this.check(kind, baseUrl, key, context)
+        if ('code' in checked) return checked
+        const input = {
+          kind,
+          label,
+          key,
+          wire: checked.wire,
+          baseUrl: kind === 'openai' ? baseUrl : undefined,
+          context: kind === 'anthropic' ? undefined : context,
+        }
+        return this.locked(() => this.add(input)).catch((e: unknown) => failureOf(e, this.deps.log('connections')))
       },
       'connection.setMachine': async ({ id, machineId, on }) =>
         this.locked(async () => {
@@ -133,32 +151,51 @@ export class ConnectionHub {
     return false
   }
 
-  private async check(key: string): Promise<Check> {
-    try {
-      const response = await this.send(`${this.base}/v1/models?limit=1`, {
-        method: 'GET',
-        headers: { [KEY_HEADER]: key, 'anthropic-version': '2023-06-01' },
-        redirect: 'manual',
-        signal: AbortSignal.timeout(CHECK_TIMEOUT_MS),
-      })
-      await response.body?.cancel()
-      if (response.status >= MIN_OK && response.status <= MAX_OK) return 'ok'
-      return REJECTED.has(response.status) ? 'connection_key_rejected' : 'connection_unreachable'
-    } catch {
-      return 'connection_unreachable'
-    }
+  private async check(
+    kind: StoredConnection['kind'],
+    baseUrl: string | undefined,
+    key: string | undefined,
+    context: number | undefined,
+  ): Promise<Refusal | { wire?: Wire }> {
+    const address = this.addressOf(kind, baseUrl)
+    const listed = await probe(kind, address, key, this.send, kind === 'openai' && context === undefined)
+    if (listed !== 'ok') return refuse(listed)
+    if (kind !== 'openai') return {}
+    const wire = await probeWire(address, key, this.send)
+    return wire === 'messages' || wire === 'chat' ? { wire } : refuse(wire)
   }
 
-  private async add(input: { kind: StoredConnection['kind']; label: string; key: string }): Promise<Refusal | typeof OK> {
+  private addressOf(kind: StoredConnection['kind'], baseUrl: string | undefined): string {
+    if (kind === 'anthropic') return this.base
+    return kind === 'gemini' ? GEMINI_BASE : (baseUrl ?? '')
+  }
+
+  private async add(input: {
+    kind: StoredConnection['kind']
+    label: string
+    key?: string | undefined
+    baseUrl?: string | undefined
+    wire?: Wire | undefined
+    context?: number | undefined
+  }): Promise<Refusal | typeof OK> {
     const { settings } = this.deps.store
     const list = await loadConnections(settings)
     if (list === undefined) return refuse('not_ready')
     if (list.length >= HUB_CONNECTIONS_MAX) return refuse('connection_limit')
     if (await this.nameTaken(list, input.label)) return refuse('connection_name_taken')
     const id = this.freshId(list)
-    await this.secrets.replace(id, { headers: { [KEY_HEADER]: input.key }, env: {} })
+    await this.secrets.replace(id, { headers: input.key === undefined ? {} : { [KEY_HEADER]: input.key }, env: {} })
+    const entry: StoredConnection = {
+      id,
+      kind: input.kind,
+      label: input.label,
+      ...(input.baseUrl === undefined ? {} : { baseUrl: input.baseUrl }),
+      ...(input.wire === undefined ? {} : { wire: input.wire }),
+      ...(input.context === undefined ? {} : { context: input.context }),
+      off: [],
+    }
     try {
-      await saveConnections(settings, [...list, { id, kind: input.kind, label: input.label, off: [] }])
+      await saveConnections(settings, [...list, entry])
     } catch (e) {
       await this.secrets.remove(id).catch(this.deps.log('connections'))
       this.deps.log('connections')(new Error(`saving the connection list failed: ${e instanceof Error ? e.name : 'error'}`))

@@ -76,6 +76,21 @@ describe('transcript tails', () => {
     expect((await getSessions(home))[0]?.status).toBe('idle')
   })
 
+  test('a rate limit ends the turn only on a gemini or openai connection', async () => {
+    const h = hub()
+    const hubAccount = (id: string, kind: string) => ({ id, label: id, api: { kind, hub: { base: 'https://hub.test/c' } } })
+    const accounts = [hubAccount('aaaa0001', 'gemini'), hubAccount('aaaa0002', 'openai'), hubAccount('aaaa0003', 'anthropic')]
+    const { home } = await running(h, { config: { accounts }, rawConfig: true })
+    const cases = [...accounts.map((a) => a.id), 'default', 'gone']
+    for (const account of cases) {
+      await bridge(home, account, { account })
+      await postHook(home, hookBody(account, { session_id: `sid-${account}` }))
+      await postHook(home, hookBody(account, { session_id: `sid-${account}`, hook_event_name: 'StopFailure', error: 'rate_limit' }))
+    }
+    const statuses = Object.fromEntries((await getSessions(home)).map((s) => [s.tag, s.status]))
+    expect(statuses).toEqual({ aaaa0001: 'idle', aaaa0002: 'idle', aaaa0003: 'busy', default: 'busy', gone: 'busy' })
+  })
+
   test('the tail of a session stops when its bridge goes away', async () => {
     const h = hub()
     const { home, projectsDir } = await running(h)

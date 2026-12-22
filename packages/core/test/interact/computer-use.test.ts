@@ -21,7 +21,7 @@ const computerUseCase = async (env: StoreEnv, mode: 'desk' | 'away', skill: stri
   expect(messages.map((m) => [m.blocks, m.notify])).toEqual([[[{ type: 'notice', code: 'needs_terminal' }], mode === 'away']])
 }
 
-const computerUseSettled = async (env: StoreEnv, event: 'PostToolUse' | 'Stop') => {
+const computerUseSettled = async (env: StoreEnv, event: 'PostToolUse' | 'Stop' | 'StopFailure') => {
   const clock = manualClock()
   const r = await interactRig(env, { clock })
   await r.start('mac', [awaiting('t1')])
@@ -58,6 +58,8 @@ eachStore('the computer-use notice is skipped when the session ended before the 
 })
 
 eachStore('the computer-use notice is cancelled when the turn stops', (env) => computerUseSettled(env, 'Stop'))
+
+eachStore('the computer-use notice is cancelled when the turn fails', (env) => computerUseSettled(env, 'StopFailure'))
 
 eachStore('the computer-use skill posts a silent notice in desk mode', (env) => computerUseCase(env, 'desk', 'computer-use'))
 

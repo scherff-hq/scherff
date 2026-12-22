@@ -41,6 +41,12 @@ describe('hello', () => {
     expect(setup({ connections }).core.hello().connections).toBe(true)
   })
 
+  test('hello lists the connection kinds the agent can sync', () => {
+    expect(setup().core.hello().connectionKinds).toBeUndefined()
+    const connections = { apiOf: () => undefined, sweep: () => undefined }
+    expect(setup({ connections }).core.hello().connectionKinds).toEqual(['anthropic', 'gemini', 'openai'])
+  })
+
   test('every reconnect announces the current state and resends the last usage', async () => {
     const { core, received, pair, fakes } = setup()
     core.announce()

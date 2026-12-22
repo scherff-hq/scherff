@@ -57,6 +57,7 @@ interface Up {
   toolkit?: true
   connections?: true
   hubConnections?: true
+  connectionKinds?: string[]
 }
 
 export interface ControlRig extends InteractRig {
@@ -155,6 +156,7 @@ export async function controlRig(env: StoreEnv, options: ControlRigOptions = {})
           ...(over.toolkit === undefined ? {} : { toolkit: over.toolkit }),
           ...(over.connections === undefined ? {} : { connections: over.connections }),
           ...(over.hubConnections === undefined ? {} : { hubConnections: over.hubConnections }),
+          ...(over.connectionKinds === undefined ? {} : { connectionKinds: over.connectionKinds }),
         },
         { ...defaults, ...controlDefaults, ...interactDefaults, ...over.handlers },
       )

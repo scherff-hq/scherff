@@ -73,3 +73,36 @@ eachStore('a stop with a reason other than end_turn or cancelled is reported nex
     { type: 'notice', code: 'done' },
   ])
 })
+
+eachStore('a provider error is shown with its message, trimmed and without addresses or keys', async (env) => {
+  const r = await started(env)
+  await r.hook('mac', 'g1', 'Stop', {
+    stop_reason: 'error',
+    error: 'Your prepayment credits are depleted (https://hub.example/c/abcd1234/v1beta/interactions) key AIzaSyExample0123456789',
+  })
+  await r.hook('mac', 'g1', 'Stop', { stop_reason: 'error', error: 'y'.repeat(500) })
+  await r.hook('mac', 'g1', 'Stop', { stop_reason: 'error' })
+  await r.flow.settled()
+  const turns = (await notices(r)).filter((b) => b.code.startsWith('turn_stopped'))
+  expect(turns[0]).toEqual({
+    type: 'notice',
+    code: 'turn_stopped',
+    params: { provider: 'Gemini CLI', reason: 'error: Your prepayment credits are depleted ([address]) key [key]' },
+  })
+  const clipped = String(turns[1]?.type === 'notice' ? turns[1].params?.reason : '')
+  expect(clipped).toStartWith('error: yyy')
+  expect(clipped.length).toBeLessThan(300)
+  expect(turns[2]).toEqual({ type: 'notice', code: 'turn_stopped', params: { provider: 'Gemini CLI', reason: 'error' } })
+})
+
+eachStore('a bearer token is masked whatever the case of the word', async (env) => {
+  const r = await started(env)
+  await r.hook('mac', 'g1', 'Stop', {
+    stop_reason: 'error',
+    error: 'rejected: bearer abc123secret and authorization: BEARER def456secret and Bearer ghi789secret',
+  })
+  await r.flow.settled()
+  const turn = (await notices(r)).find((b) => b.code === 'turn_stopped')
+  const text = String(turn?.type === 'notice' ? turn.params?.reason : '')
+  expect(text).toBe('error: rejected: [key] and authorization: [key] and [key]')
+})

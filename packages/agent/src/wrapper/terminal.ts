@@ -21,6 +21,19 @@ export function terminalPrompt(): TerminalPrompt {
   }
 }
 
+export function waitForKey(): Promise<void> {
+  if (!process.stdin.isTTY) return Promise.resolve()
+  process.stdin.setRawMode(true)
+  return new Promise((resolve) => {
+    process.stdin.once('data', () => {
+      process.stdin.setRawMode(false)
+      process.stdin.pause()
+      resolve()
+    })
+    process.stdin.resume()
+  })
+}
+
 export function onSigint(handler: () => void): () => void {
   const wrapped = () => {
     process.stderr.write('\n')

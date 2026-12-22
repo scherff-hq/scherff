@@ -2,7 +2,7 @@ export interface HttpServer {
   timeout(request: Request, seconds: number): void
 }
 
-export async function readBody(request: Request, max: number): Promise<Uint8Array<ArrayBuffer> | undefined> {
+export async function readBody(request: Pick<Request, 'body' | 'headers'>, max: number): Promise<Uint8Array<ArrayBuffer> | undefined> {
   if (request.body === null) return new Uint8Array()
   const declared = Number(request.headers.get('content-length') ?? 0)
   if (declared > max) return undefined
@@ -26,6 +26,12 @@ export async function readBody(request: Request, max: number): Promise<Uint8Arra
     at += chunk.byteLength
   }
   return body
+}
+
+export async function readCapped(response: Response, max: number): Promise<Uint8Array<ArrayBuffer> | undefined> {
+  const bytes = await readBody(response, max)
+  if (bytes === undefined && response.body?.locked === false) await response.body.cancel().catch(() => undefined)
+  return bytes
 }
 
 export class Streams {

@@ -1,5 +1,5 @@
-import type { AgentError, HookEvent, MirrorEvent, PermissionRequest, Recap, SessionEvent } from '@scherff/protocol'
-import { isSubagentEvent } from '@scherff/protocol'
+import type { AgentError, HookEvent, MirrorEvent, PermissionRequest, Recap, SessionEvent, SessionInfo } from '@scherff/protocol'
+import { isSubagentEvent, PROMPT_TOO_LONG } from '@scherff/protocol'
 import type { Links } from '../links/links'
 import { hubKey } from '../sessions/directory'
 import { chainTitle } from '../sessions/titles'
@@ -35,6 +35,15 @@ export interface FlowExtension {
 export interface SessionFlowOptions extends FlowDeps {
   log: (scope: string) => (e: unknown) => void
   hookReply: Links['hookReply']
+}
+
+function hitUsageLimit(hook: HookEvent, reported: SessionInfo['status'] | undefined): boolean {
+  return hook.hook_event_name === 'StopFailure' && hook.error === 'rate_limit' && reported !== 'idle'
+}
+
+function filledContext(hook: HookEvent): boolean {
+  const said = hook.last_assistant_message
+  return hook.error === 'invalid_request' && typeof said === 'string' && said.startsWith(PROMPT_TOO_LONG)
 }
 
 export class SessionFlow implements PresenceSink {
@@ -225,6 +234,7 @@ export class SessionFlow implements PresenceSink {
     this.queueRecap(s, hook, recap)
     if (hook.hook_event_name === 'SessionEnd') void this.serial(s.key, () => postSessionEnd(this.options, s, hook))
     if (hook.hook_event_name === 'Stop') this.queueDone(s, hook)
+    if (hook.hook_event_name === 'StopFailure') this.queueFailed(s, hook, session?.status)
     return undefined
   }
 
@@ -243,6 +253,14 @@ export class SessionFlow implements PresenceSink {
       } finally {
         await this.each((x) => x.afterDone?.(s))
       }
+    })
+  }
+
+  private queueFailed(s: HubSession, hook: HookEvent, reported: SessionInfo['status'] | undefined): void {
+    void this.serial(s.key, async () => {
+      this.mirror.rotate(s.key)
+      if (hitUsageLimit(hook, reported) || filledContext(hook)) return
+      await this.each((x) => x.afterDone?.(s))
     })
   }
 

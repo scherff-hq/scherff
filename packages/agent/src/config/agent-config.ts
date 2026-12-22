@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import { isAbsolute, join } from 'node:path'
-import { COMMAND_TIMEOUTS_MS, CONNECTION_KINDS, MACHINE_ID, machineFavoriteSchema, type MachineFavorite } from '@scherff/protocol'
+import { COMMAND_TIMEOUTS_MS, CONNECTION_KINDS, MACHINE_ID, connectionContextSchema, machineFavoriteSchema, type MachineFavorite } from '@scherff/protocol'
 import { z } from 'zod'
 import { errorText } from '../util/exec'
 import { writeFileAtomic } from '../util/fs'
@@ -171,7 +171,9 @@ export const accountEntrySchema = z.object({
   email: z.string().optional(),
   provider: z.string().regex(PROVIDER_ID).optional(),
   label: z.string().optional(),
-  api: z.object({ kind: z.enum(CONNECTION_KINDS), hub: z.object({ base: z.string().min(1) }).optional() }).optional(),
+  api: z
+    .object({ kind: z.enum(CONNECTION_KINDS), hub: z.object({ base: z.string().min(1) }).optional(), context: connectionContextSchema.optional() })
+    .optional(),
 })
 
 export type ProviderConfig = z.infer<typeof providerConfigSchema>

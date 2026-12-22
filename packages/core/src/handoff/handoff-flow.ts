@@ -8,6 +8,7 @@ import type { ActionHandler, Refusal } from '../input/common'
 import { DEFAULT_PROVIDER } from '../providers'
 import type { HubSession } from '../sessions/directory'
 import { resumeName } from '../sessions/titles'
+import { connectionRefusal } from './connection-refusal'
 import { offer, pickAccount, pressFor } from './handoff-offer'
 import { flush, machineName, needsChoice, plan, prepare, Progress, readCopy, receiptBlocks, receive, StepError, stepError, transfer } from './handoff-steps'
 import type { HandoffDeps, HandoffRun } from './handoff-steps'
@@ -100,7 +101,7 @@ export class HandoffFlow {
     const targetName = await machineName(deps, run.target.id)
     await progress.add('handoff_started', { source: await machineName(deps, run.machineId), target: targetName })
     try {
-      const git = mode === 'offline' ? await this.offline(run, progress) : await this.live(run, mode, accountId, progress)
+      const git = mode === 'offline' ? await this.offline(run, accountId, progress) : await this.live(run, mode, accountId, progress)
       if (git === undefined) return
       await progress.add('handoff_transferring')
       const lines = await readCopy(deps, run.machineId, run.sessionId)
@@ -123,7 +124,14 @@ export class HandoffFlow {
     }
   }
 
-  private async offline(run: HandoffRun, progress: Progress): Promise<GitTarget> {
+  private async requireModel(run: HandoffRun, accountId: string | undefined): Promise<void> {
+    const account = this.deps.links.accounts(run.target.id, run.provider).find((a) => a.id === accountId)
+    const unfit = await connectionRefusal(this.deps.transcripts, account, run.machineId, run.sessionId)
+    if (unfit !== undefined) throw new StepError('check', unfit.code, unfit.params)
+  }
+
+  private async offline(run: HandoffRun, accountId: string | undefined, progress: Progress): Promise<GitTarget> {
+    await this.requireModel(run, accountId)
     let git: GitTarget = {}
     if (run.branch === undefined) await progress.add('handoff_unknownBranch')
     else git = run.sourceFavorite.repo === undefined ? { branch: run.branch } : { branch: run.branch, remoteUrl: run.sourceFavorite.repo }
@@ -142,6 +150,7 @@ export class HandoffFlow {
     if (!deps.links.isOnline(machineId)) throw new StepError('prepare', 'handoff_sourceGone')
     await progress.add('handoff_flushing')
     await flush(deps, machineId, sessionId)
+    await this.requireModel(run, accountId)
     const state = await prepare(deps, machineId, sessionId)
     if (mode === 'confirm' && needsChoice(state)) throw new StepError('prepare', 'handoff_changedSince')
     let git = plan(mode, state)

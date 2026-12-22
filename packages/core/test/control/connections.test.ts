@@ -2,68 +2,56 @@ import { statSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, test } from 'bun:test'
 import type { Account } from '@scherff/protocol'
-import { loadConnections, saveConnections } from '../../src/index'
+import { saveConnections } from '../../src/index'
 import { chosenAccount } from '../../src/control/common'
 import { maskSecrets } from '../../src/util/log'
 import { eachStore } from '../support/stores'
 import { until } from '../support/helpers'
 import { ACCOUNTS, controlRig, live } from './support'
-import type { ControlRig } from './support'
 
-const KEY = 'sk-ant-test-0000000000000000'
-const config = { agent: { path: '/agent', url: 'wss://hub.example/agent' } }
-const save = (label = 'Work key', key = KEY) => ({ type: 'connection.save' as const, kind: 'anthropic' as const, label, key })
-const MODELS = [
-  { id: 'm1', label: 'Model one' },
-  { id: 'm2', label: 'Model two' },
-]
-const API: Account = { id: 'api1', isDefault: false, label: 'Work key', api: { kind: 'anthropic', models: MODELS } }
-const ACCOUNTS_WITH_API: Account[] = [...ACCOUNTS, API]
-
-const start = (over: Record<string, unknown> = {}) => ({ type: 'session.start' as const, machineId: 'mac', cwd: '/w/demo', ...over })
-
-interface Call {
-  url: string
-  init: RequestInit
-}
-
-function fakeModels(answer: () => Response | Promise<Response> = () => new Response('{}', { status: 200 })): { fetch: typeof fetch; calls: Call[] } {
-  const calls: Call[] = []
-  const fn = (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
-    calls.push({ url: input instanceof Request ? input.url : input.toString(), init: init ?? {} })
-    return Promise.resolve(answer())
-  }
-  return { fetch: fn as unknown as typeof fetch, calls }
-}
-
-interface Sent {
-  list: unknown[]
-  proxyBase: string
-  credential?: string
-  connections?: { id: string; kind: string; label: string }[]
-}
-
-const sentOf = (r: ControlRig, machineId: string): Sent[] =>
-  (r.agents[machineId]?.received ?? []).flatMap((m) => ((m as { type: string }).type === 'toolkitSettings' ? [(m as { settings: Sent }).settings] : []))
-
-const HUB = { toolkit: true as const, hubConnections: true as const }
-
-async function everythingStored(r: ControlRig): Promise<string> {
-  const messages = await r.control_()
-  const events = await r.store.events.after(0, 100_000)
-  const conversations = await r.store.conversations.list()
-  const settings = await r.store.settings.get('connections')
-  return JSON.stringify({ messages, events, conversations, settings, logged: r.logged.map(String), sent: r.agents.mac?.received })
-}
-
-const stored = async (r: ControlRig) => (await loadConnections(r.store.settings)) ?? []
-
-async function saved(r: ControlRig, label = 'Work key'): Promise<string> {
-  expect(await r.act(save(label))).toEqual({ ok: true })
-  return (await stored(r)).find((c) => c.label === label)?.id ?? ''
-}
+import { ACCOUNTS_WITH_API, HUB, KEY, LOCAL, MODELS, config, everythingStored, fakeModels, save, saved, sentOf, start, stored } from './connections-support'
 
 describe('connection.save', () => {
+  eachStore('refuses a missing key, or a missing address for an OpenAI compatible one, without any upstream call', async (env) => {
+    const models = fakeModels()
+    const r = await controlRig(env, { config, modelFetch: models.fetch })
+    await r.up('mac', HUB)
+    expect(await r.act({ type: 'connection.save', kind: 'anthropic', label: 'No key' })).toMatchObject({ ok: false, code: 'connection_key_required' })
+    expect(await r.act({ type: 'connection.save', kind: 'gemini', label: 'No key', baseUrl: LOCAL })).toMatchObject({
+      ok: false,
+      code: 'connection_key_required',
+    })
+    expect(await r.act({ type: 'connection.save', kind: 'openai', label: 'No address', key: KEY })).toMatchObject({
+      ok: false,
+      code: 'connection_url_required',
+    })
+    expect(models.calls).toHaveLength(0)
+    expect(await stored(r)).toEqual([])
+  })
+  eachStore('answers connection_url_invalid for a public address, a hostname over http and credentials, and accepts a local ip over http', async (env) => {
+    const models = fakeModels(() => Response.json({ type: 'message' }))
+    const r = await controlRig(env, { config, modelFetch: models.fetch })
+    await r.up('mac', HUB)
+    for (const baseUrl of ['http://203.0.113.5/v1', 'http://models.example/v1', 'ftp://127.0.0.1/v1', 'https://user:pw@models.example/v1', 'not a url']) {
+      expect(await r.act({ type: 'connection.save', kind: 'openai', label: 'Bad', baseUrl })).toMatchObject({ ok: false, code: 'connection_url_invalid' })
+    }
+    expect(models.calls).toHaveLength(0)
+    expect(await stored(r)).toEqual([])
+    expect(await r.act({ type: 'connection.save', kind: 'openai', label: 'Good', baseUrl: LOCAL })).toEqual({ ok: true })
+  })
+  eachStore('answers connection_context_invalid for a context outside the range', async (env) => {
+    const models = fakeModels()
+    const r = await controlRig(env, { config, modelFetch: models.fetch })
+    await r.up('mac', HUB)
+    for (const context of [500, 20_000_000, 1000.5]) {
+      expect(await r.act({ type: 'connection.save', kind: 'gemini', label: 'Ctx', key: KEY, context })).toMatchObject({
+        ok: false,
+        code: 'connection_context_invalid',
+      })
+    }
+    expect(models.calls).toHaveLength(0)
+    expect(await stored(r)).toEqual([])
+  })
   eachStore('checks the key upstream and keeps it only in the secrets file', async (env) => {
     const models = fakeModels()
     const r = await controlRig(env, { config, modelFetch: models.fetch })

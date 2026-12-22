@@ -22,6 +22,25 @@ describe('context gauge', () => {
     expect(table.get('t1')).toMatchObject({ model: 'm', contextUsed: 50_000, contextLimit: 100_000 })
   })
 
+  test("the model's context is the limit when it is known, ahead of the configured one", () => {
+    const dir = tempDir()
+    const path = join(dir, 't.jsonl')
+    writeFileSync(path, asst({ input_tokens: 50_000 }))
+    const asked: unknown[][] = []
+    const modelContext = (accountId: string, model: string) => {
+      asked.push([accountId, model])
+      return accountId === 'gem' ? 196_608 : undefined
+    }
+    const table = new SessionTable({ state: tempState(), projectsDir: dir, contextLimit: 100_000, modelContext })
+    table.onBridgeHello({ tag: 't1', cwd: '/x', account: 'gem' })
+    table.applyHook({ tag: 't1', hook_event_name: 'Stop', session_id: 's', cwd: '/x', transcript_path: path })
+    expect(table.get('t1')).toMatchObject({ contextUsed: 50_000, contextLimit: 196_608 })
+    table.onBridgeHello({ tag: 't2', cwd: '/x', account: 'h2' })
+    table.applyHook({ tag: 't2', hook_event_name: 'Stop', session_id: 's2', cwd: '/x', transcript_path: path })
+    expect(table.get('t2')?.contextLimit).toBe(100_000)
+    expect(asked).toContainEqual(['gem', 'm'])
+  })
+
   test('a restored session gets the gauge on bridge hello', () => {
     const dir = tempDir()
     const projects = join(dir, 'projects')

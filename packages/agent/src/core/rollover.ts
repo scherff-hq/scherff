@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs'
 import { basename } from 'node:path'
 import { modelIdSchema, nextTitle } from '@scherff/protocol'
 import type { AgentError, SessionInfo } from '@scherff/protocol'
+import type { ModelChoice } from '../accounts/accounts'
+import { accountModel, transcriptModel } from '../connections/session-model'
 import type { HandoffResult } from '../local/results'
 import { AgentFailure, agentErrorOf } from '../util/failure'
 import type { CoreContext } from './context'
@@ -138,7 +140,7 @@ export class Rollover {
     )
     const target = this.targets.get(tag) ?? { provider: old.provider, accountId: old.account, keep: false }
     this.requireProvider(target.provider)
-    const newTag = await this.open(target, old.cwd, title, this.modelFor(target, old))
+    const newTag = await this.open(target, old.cwd, title, await this.modelFor(target, old))
     const fresh = await this.waitForHello(newTag, cfg.helloTimeoutMs)
     if (!fresh) {
       await this.closeQuietly(newTag)
@@ -171,13 +173,17 @@ export class Rollover {
     throw new AgentFailure('session_not_connected', { tag })
   }
 
-  private modelFor(target: RolloverTarget, old: SessionInfo): string | undefined {
-    if (target.provider !== CLAUDE_PROVIDER.id || target.accountId === undefined || target.accountId !== old.account) return undefined
-    const paid = this.ctx.deps.accounts().some((a) => a.id === target.accountId && a.api !== undefined)
-    return paid && modelIdSchema.safeParse(old.model).success ? old.model : undefined
+  private async modelFor(target: RolloverTarget, old: SessionInfo): Promise<ModelChoice | undefined> {
+    if (target.provider !== CLAUDE_PROVIDER.id) return undefined
+    const { deps } = this.ctx
+    const translated = await accountModel(deps, target.accountId, () => transcriptModel(deps, old.sessionId, old.cwd, old.transcriptPath) ?? old.model)
+    if (translated !== undefined) return translated
+    if (target.accountId === undefined || target.accountId !== old.account) return undefined
+    const paid = deps.accounts().some((a) => a.id === target.accountId && a.api !== undefined)
+    return paid && old.model !== undefined && modelIdSchema.safeParse(old.model).success ? { id: old.model } : undefined
   }
 
-  private open(target: RolloverTarget, cwd: string, title: string, model?: string): Promise<string> {
+  private open(target: RolloverTarget, cwd: string, title: string, model?: ModelChoice): Promise<string> {
     const { launcher, acp } = this.ctx.deps
     if (target.provider === CLAUDE_PROVIDER.id) return launcher.startNew(cwd, title, target.accountId, model)
     if (acp === undefined) throw this.providerUnknown(target.provider)

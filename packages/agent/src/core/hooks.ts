@@ -14,7 +14,7 @@ interface OpenPermission {
   request: PermissionRequest
 }
 
-const PERMISSION_CLOSING_HOOKS = new Set(['PreToolUse', 'PostToolUse', 'UserPromptSubmit', 'Stop'])
+const PERMISSION_CLOSING_HOOKS = new Set(['PreToolUse', 'PostToolUse', 'UserPromptSubmit', 'Stop', 'StopFailure'])
 const SUBAGENT_PERMISSION_CLOSING_HOOKS = new Set(['PreToolUse', 'PostToolUse'])
 
 export class HookRelay {

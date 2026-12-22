@@ -97,6 +97,14 @@ describe('session events', () => {
     expect(received[0]).toMatchObject({ tag: 'tag-1', events: [{ kind: 'text', text: 'last words' }] })
   })
 
+  test('StopFailure drains pending mirror events before forwarding the hook', async () => {
+    const { core, received, fakes } = setup()
+    fakes.drained = [{ kind: 'text', text: 'API Error: 402' }]
+    await core.onHook(hook({ hook_event_name: 'StopFailure', tool_name: undefined, tool_input: undefined }))
+    await tick()
+    expect(received.map((m) => m.type)).toEqual(['mirror', 'sessionEvent'])
+  })
+
   test('a failing mirror drain is reported and the hook still goes out', async () => {
     const errors: unknown[] = []
     const { core, received } = setup({

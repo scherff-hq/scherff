@@ -60,6 +60,7 @@ const machineEntrySchema = z.object({
   toolkit: toolkitStatusSchema.optional(),
   connections: z.literal(true).optional(),
   hubConnections: z.literal(true).optional(),
+  connectionKinds: z.array(z.string()).optional(),
 })
 
 export const PLUGIN_DASHBOARD_BUTTONS_MAX = 8
@@ -100,7 +101,7 @@ export const toolkitPanelSchema = z.object({
 
 export type ToolkitPanel = z.infer<typeof toolkitPanelSchema>
 
-export const connectionPanelSchema = hubConnectionSchema.extend({ off: z.array(z.string()) })
+export const connectionPanelSchema = hubConnectionSchema.extend({ kind: z.string(), off: z.array(z.string()) })
 
 export type ConnectionPanel = z.infer<typeof connectionPanelSchema>
 

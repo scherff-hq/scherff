@@ -14,7 +14,7 @@ import type { AskEntry, AskPick, InteractionStore } from './interaction-store'
 
 export const COMPUTER_USE_NOTICE_DELAY_MS = 3000
 
-const CLOSING_HOOKS: ReadonlySet<string> = new Set(['PreToolUse', 'PostToolUse', 'UserPromptSubmit', 'Stop'])
+const CLOSING_HOOKS: ReadonlySet<string> = new Set(['PreToolUse', 'PostToolUse', 'UserPromptSubmit', 'Stop', 'StopFailure'])
 
 const RESULT_NOTES: Record<string, NoticeCode> = {
   sent: 'answered_remotely',
@@ -54,7 +54,7 @@ export class Questions {
   }
 
   private settlesNotice(key: string, hook: HookEvent): boolean {
-    if (hook.hook_event_name === 'Stop') return true
+    if (hook.hook_event_name === 'Stop' || hook.hook_event_name === 'StopFailure') return true
     return hook.hook_event_name === 'PostToolUse' && hook.tool_name === 'Skill' && hook.tool_use_id === this.pendingNotices.get(key)?.toolUseId
   }
 

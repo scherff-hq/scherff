@@ -287,6 +287,7 @@ export class Dashboard {
       }
       const memory = links.memoryOf(machine.id)
       const toolkit = links.toolkitOf(machine.id)
+      const connectionKinds = links.connectionKindsOf(machine.id)
       entries.push({
         id: machine.id,
         name: machine.name,
@@ -301,6 +302,7 @@ export class Dashboard {
         ...(toolkit === undefined ? {} : { toolkit }),
         ...(links.supportsConnections(machine.id) ? { connections: true as const } : {}),
         ...(links.supportsHubConnections(machine.id) ? { hubConnections: true as const } : {}),
+        ...(connectionKinds === undefined ? {} : { connectionKinds }),
       })
     }
     return entries

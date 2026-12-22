@@ -45,6 +45,7 @@ export interface Links extends ProviderLookup {
   usage(machineId: string, provider: string): ReadonlyMap<string, Usage | undefined>
   usageMissing(machineId: string, provider: string, accountId: string): boolean
   favorites(machineId: string): MachineFavorite[]
+  connectionKindsOf(machineId: string): string[] | undefined
   providerLabelsOf(machineId: string): Record<string, string>
   installableOf(machineId: string): InstallableProvider[]
   memorySettings(machineId: string, settings: MemorySettings | null): boolean
@@ -251,6 +252,10 @@ class HubLinks implements Links {
   supportsHubConnections(machineId: string): boolean {
     const hello = this.links.get(machineId)?.conn.hello
     return hello?.hubConnections === true && hello.toolkit === true
+  }
+
+  connectionKindsOf(machineId: string): string[] | undefined {
+    return this.links.get(machineId)?.conn.hello.connectionKinds
   }
 
   providerLabelsOf(machineId: string): Record<string, string> {

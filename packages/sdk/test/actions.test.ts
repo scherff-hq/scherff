@@ -65,6 +65,14 @@ describe('connection actions', () => {
     expect(actionSchema.parse({ ...save, key: ' sk-ant-test-0000000000000000\n' })).toEqual({ ...save, key: 'sk-ant-test-0000000000000000' })
     expect(actionSchema.safeParse({ ...save, key: 'sk-ant test-000000' }).success).toBe(false)
   })
+  test('connection.save takes a gemini or openai connection with optional key, address and context', () => {
+    const open = { type: 'connection.save', kind: 'openai', label: 'Local', baseUrl: 'http://192.168.1.5:8090/v1/', context: 32_000 } as const
+    expect(actionSchema.parse(open)).toEqual(open)
+    expect(actionSchema.parse({ type: 'connection.save', kind: 'gemini', label: 'G', key: 'AIza-test-000000000' }).type).toBe('connection.save')
+    expect(actionSchema.safeParse({ ...open, kind: 'other' }).success).toBe(false)
+    expect(actionSchema.safeParse({ ...open, baseUrl: 'x'.repeat(501) }).success).toBe(false)
+    expect(actionSchema.safeParse({ ...open, baseUrl: 'http://example.com/v1', context: 10 }).success).toBe(true)
+  })
   test('connection.add is gone and the id must be eight hex digits', () => {
     expect(
       actionSchema.safeParse({ type: 'connection.add', machineId: 'laptop', kind: 'anthropic', label: 'a', key: 'sk-ant-test-0000000000000000' }).success,

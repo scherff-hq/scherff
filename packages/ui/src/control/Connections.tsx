@@ -43,8 +43,19 @@ export function connectionError(locale: Locale, code: string): string {
   return (NOTICE_CODES as readonly string[]).includes(code) ? notice(locale, code as NoticeCode) : ui('models.error_unknown')
 }
 
+const KIND_LABELS: Record<string, 'models.kind_anthropic' | 'models.kind_gemini' | 'models.kind_openai'> = {
+  anthropic: 'models.kind_anthropic',
+  gemini: 'models.kind_gemini',
+  openai: 'models.kind_openai',
+}
+
 function kindLabel(kind: string): string {
-  return kind === 'anthropic' ? ui('models.kind_anthropic') : kind
+  const key = Object.hasOwn(KIND_LABELS, kind) ? KIND_LABELS[kind] : undefined
+  return key === undefined ? kind : ui(key)
+}
+
+function supports(machine: Machine, kind: string): boolean {
+  return machine.hubConnections === true && (machine.connectionKinds ?? ['anthropic']).includes(kind)
 }
 
 function Head({ label, api, count, onRemove }: { label: string; api: string; count: number | undefined; onRemove: () => unknown }): React.JSX.Element {
@@ -64,7 +75,7 @@ function MachineChip({ panel, machine }: { panel: Panel; machine: Machine }): Re
   const session = useSession()
   const on = !panel.off.includes(machine.id)
   const extra = { id: machine.id, offline: String(!machine.online) }
-  if (machine.hubConnections !== true) {
+  if (!supports(machine, panel.kind)) {
     return (
       <View testID="connection-machine" {...data({ ...extra, stale: 'true', on: 'false' })} style={styles.stale}>
         <Txt style={styles.staleText}>{shown(`${machine.name} · ${ui('models.update_agent')}`)}</Txt>

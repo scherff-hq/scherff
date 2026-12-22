@@ -19,8 +19,10 @@ describe('notice catalogs', () => {
     expect(Object.keys(tr).sort()).toEqual([...NOTICE_CODES].sort())
   })
 
+  const NAMES_A_FORMAT: string[] = ['connection_format_unsupported']
+
   test('no notice text names Claude, so a text that every provider can reach carries the provider label instead', () => {
-    const named = NOTICE_CODES.filter((code) => /claude/i.test(en[code]) || /claude/i.test(tr[code]))
+    const named = NOTICE_CODES.filter((code) => !NAMES_A_FORMAT.includes(code) && (/claude/i.test(en[code]) || /claude/i.test(tr[code])))
     expect(named).toEqual([])
   })
 

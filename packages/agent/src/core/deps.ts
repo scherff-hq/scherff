@@ -14,7 +14,7 @@ import type {
   SubagentSnapshot,
   TermView,
 } from '@scherff/protocol'
-import type { Account } from '../accounts/accounts'
+import type { Account, ModelChoice } from '../accounts/accounts'
 import type { RemoveResult } from '../accounts/login-manager'
 import type { LoginEvents } from '../accounts/login-flow'
 import type { Usage } from '../accounts/usage-probe'
@@ -30,8 +30,8 @@ import type { Clock } from '../util/clock'
 import type { RolloverConfig } from './rollover-text'
 
 export interface AgentLauncher {
-  startNew(cwd: string, name?: string, accountId?: string, model?: string): Promise<string>
-  resume(cwd: string, sessionId: string, accountId?: string, name?: string): Promise<void>
+  startNew(cwd: string, name?: string, accountId?: string, model?: ModelChoice): Promise<string>
+  resume(cwd: string, sessionId: string, accountId?: string, name?: string, model?: ModelChoice): Promise<void>
   isHosted(tag: string, pid: number | undefined): Promise<boolean>
   stop(tag: string): Promise<void>
   stopIfDetached(tag: string): Promise<boolean>
@@ -135,7 +135,7 @@ export interface AgentCoreDeps {
   onMemorySettings?(settings: MemorySettings | null): void
   memory?: MemoryService
   toolkit?: ToolkitService
-  connections?: Pick<ConnectionService, 'apiOf' | 'sweep'>
+  connections?: Pick<ConnectionService, 'apiOf' | 'sweep'> & Partial<Pick<ConnectionService, 'refreshModels'>>
   handoff?: AgentHandoffDeps
   rollover?: RolloverConfig
   scherffHome?: string

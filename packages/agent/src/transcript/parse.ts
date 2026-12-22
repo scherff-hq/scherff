@@ -1,7 +1,6 @@
-import type { MirrorEvent } from '@scherff/protocol'
+import { PROMPT_TOO_LONG, type MirrorEvent } from '@scherff/protocol'
 import { isObject, parseObject, type JsonObject } from './json'
 
-export const PROMPT_TOO_LONG = 'Prompt is too long'
 export const IMAGE_PLACEHOLDER = '[image]'
 
 const SUMMARY_COMMAND_CHARS = 120

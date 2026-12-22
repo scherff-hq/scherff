@@ -32,6 +32,60 @@ describe('subagent hooks', () => {
     expect(table.get('t1')?.status).toBe('idle')
   })
 
+  test('a failed turn leaves the main session idle, a failed subagent does not', () => {
+    const table = tempTable()
+    table.onBridgeHello({ tag: 't1', cwd: '/x/demo' })
+    table.applyHook(ev({ hook_event_name: 'UserPromptSubmit' }))
+    table.applyHook(ev({ hook_event_name: 'StopFailure', agent_id: 'a1' }))
+    expect(table.get('t1')?.status).toBe('busy')
+    table.applyHook(ev({ hook_event_name: 'StopFailure' }))
+    expect(table.get('t1')?.status).toBe('idle')
+  })
+
+  test('a turn that hit a usage limit leaves the session busy, any other failure leaves it idle', () => {
+    const table = tempTable()
+    table.onBridgeHello({ tag: 't1', cwd: '/x/demo' })
+    table.applyHook(ev({ hook_event_name: 'UserPromptSubmit' }))
+    table.applyHook(ev({ hook_event_name: 'StopFailure', error: 'rate_limit' }))
+    expect(table.get('t1')?.status).toBe('busy')
+    for (const error of ['unknown', 'invalid_request']) {
+      table.applyHook(ev({ hook_event_name: 'UserPromptSubmit' }))
+      table.applyHook(ev({ hook_event_name: 'StopFailure', error }))
+      expect(table.get('t1')?.status).toBe('idle')
+    }
+  })
+
+  test('a rate limit leaves a session on a translated connection idle, other accounts and a full context behave as before', () => {
+    const table = tempTable({ translated: (accountId) => accountId === 'keyed' })
+    table.onBridgeHello({ tag: 't1', cwd: '/x/demo', account: 'keyed' })
+    table.onBridgeHello({ tag: 't2', cwd: '/x/demo', account: 'plain' })
+    for (const tag of ['t1', 't2']) {
+      table.applyHook(ev({ tag, hook_event_name: 'UserPromptSubmit' }))
+      table.applyHook(ev({ tag, hook_event_name: 'StopFailure', error: 'rate_limit', agent_id: 'a1' }))
+      expect(table.get(tag)?.status).toBe('busy')
+      table.applyHook(ev({ tag, hook_event_name: 'StopFailure', error: 'rate_limit' }))
+    }
+    expect(table.get('t1')?.status).toBe('idle')
+    expect(table.get('t2')?.status).toBe('busy')
+  })
+
+  test('a usage limit right after a mid-turn compaction reports an ordinary session as busy', () => {
+    const table = tempTable()
+    table.onBridgeHello({ tag: 't1', cwd: '/x/demo' })
+    table.applyHook(ev({ hook_event_name: 'UserPromptSubmit' }))
+    table.applyHook(ev({ hook_event_name: 'SessionStart', source: 'compact' }))
+    expect(table.applyHook(ev({ hook_event_name: 'StopFailure', error: 'rate_limit' }))?.status).toBe('busy')
+  })
+
+  test('a usage limit leaves a session that waits for the user waiting', () => {
+    const table = tempTable()
+    table.onBridgeHello({ tag: 't1', cwd: '/x/demo' })
+    table.applyHook(ev({ hook_event_name: 'PreToolUse', tool_name: 'AskUserQuestion' }))
+    expect(table.applyHook(ev({ hook_event_name: 'StopFailure', error: 'rate_limit' }))?.status).toBe('awaiting_answer')
+    table.applyHook(ev({ hook_event_name: 'PermissionRequest' }))
+    expect(table.applyHook(ev({ hook_event_name: 'StopFailure', error: 'rate_limit' }))?.status).toBe('awaiting_permission')
+  })
+
   test('a subagent event refreshes lastSeen and activeAt and nothing else', () => {
     const table = tempTable()
     table.onBridgeHello({ tag: 't1', cwd: '/x/demo' })

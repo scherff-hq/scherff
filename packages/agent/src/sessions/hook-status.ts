@@ -5,11 +5,13 @@ type SessionStatus = SessionInfo['status']
 
 export { SUBAGENT_TRANSCRIPT, isSubagentEvent } from '@scherff/protocol'
 
-export function statusAfterHook(ev: HookEvent): SessionStatus | undefined {
+export function statusAfterHook(ev: HookEvent, translated = false): SessionStatus | undefined {
   switch (ev.hook_event_name) {
     case 'SessionStart':
     case 'Stop':
       return 'idle'
+    case 'StopFailure':
+      return ev.error === 'rate_limit' && !translated ? undefined : 'idle'
     case 'UserPromptSubmit':
     case 'PostToolUse':
       return 'busy'

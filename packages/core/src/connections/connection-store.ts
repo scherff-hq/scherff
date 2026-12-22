@@ -1,6 +1,6 @@
 import { join } from 'node:path'
 import { z } from 'zod'
-import { hubConnectionSchema } from '@scherff/protocol'
+import { connectionBaseUrlSchema, hubConnectionSchema } from '@scherff/protocol'
 import type { HubConnection } from '@scherff/protocol'
 import type { SettingsRepo } from '../store/settings'
 import { createSecretsFile } from '../toolkit/secrets'
@@ -11,11 +11,19 @@ export const CONNECTIONS_DIR = 'connections'
 export const CONNECTION_SECRETS_FILE = 'secrets.json'
 export const KEY_HEADER = 'x-api-key'
 
+export type Wire = 'messages' | 'chat'
+
 export interface StoredConnection extends HubConnection {
+  baseUrl?: string | undefined
+  wire?: Wire | undefined
   off: string[]
 }
 
-const storedSchema = hubConnectionSchema.extend({ off: z.array(z.string()).default([]) })
+const storedSchema = hubConnectionSchema.extend({
+  baseUrl: connectionBaseUrlSchema.optional(),
+  wire: z.enum(['messages', 'chat']).optional(),
+  off: z.array(z.string()).default([]),
+})
 
 export async function loadConnections(settings: SettingsRepo): Promise<StoredConnection[] | undefined> {
   const raw = await settings.get(CONNECTIONS_KEY)

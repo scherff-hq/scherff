@@ -33,7 +33,7 @@ import { MAX_BATCH_BYTES, byteSize, chunkItems, fitMirrorEvent, helloSessions } 
 import { CwdGuard } from './guard'
 import { HandoffService } from './handoff'
 import { HookRelay } from './hooks'
-import { CLAUDE_PROVIDER } from './providers'
+import { CLAUDE_PROVIDER, connectionsHello } from './providers'
 import { RepoAdder } from './repo-add'
 import { Rollover } from './rollover'
 import type { RolloverConfig } from './rollover-text'
@@ -169,7 +169,7 @@ export class AgentCore {
       permissions: this.hooks.open(),
       ...(this.deps.onMemorySettings ? { memory: true as const } : {}),
       ...(this.deps.toolkit ? { toolkit: true as const } : {}),
-      ...(this.deps.connections ? { connections: true as const, hubConnections: true as const } : {}),
+      ...(this.deps.connections ? connectionsHello() : {}),
     }
   }
 
@@ -262,7 +262,7 @@ export class AgentCore {
 
   private mainEvent(ev: HookEvent): string | undefined {
     if (ev.transcript_path) this.transcripts.track(ev.session_id, ev.transcript_path)
-    if (ev.hook_event_name === 'Stop') {
+    if (ev.hook_event_name === 'Stop' || ev.hook_event_name === 'StopFailure') {
       this.deps.memory?.turnEnded()
       this.flushMirror(ev.tag)
       this.transcripts.pump(ev.session_id)

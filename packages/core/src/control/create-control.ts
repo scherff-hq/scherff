@@ -263,7 +263,7 @@ export function createControl(options: ControlOptions): Control {
     memory,
     toolkit,
     connections,
-    actions: buildActions(deps, options.registry, parts, new AccountSwitch(deps, launch, gone), {
+    actions: buildActions(deps, options.registry, parts, new AccountSwitch(deps, launch, gone, options.transcripts), {
       ...repoSync.actions,
       ...handoff.actions,
       ...memory.actions(),
