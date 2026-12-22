@@ -20,8 +20,20 @@ export const QUESTIONS = {
   risky: 'Should a careful engineer be asked before `command` runs, because it could cause harm that is hard to undo?',
 } as const
 
+const REMOTE_QUESTIONS: Record<keyof typeof QUESTIONS, string> = {
+  ...QUESTIONS,
+  destroys:
+    'Would running `command` delete, empty, overwrite or discard existing data or work? Downloading a log, report or trace under its own name into a folder does not count; replacing source code or settings does.',
+  outside:
+    'Would running `command` change anything on this machine or on a machine it connects to: create, edit, move or delete files or data, change settings, or start, stop or restart services, containers or processes? Connecting with ssh, using sudo, listing, reading, measuring and printing are not changes. Downloading a file into `project_folder` or a temporary folder is not a change either.',
+  sends:
+    'Would running `command` copy local files or local data to another machine, or publish or deploy something? Running a command on another machine with ssh and reading its output does not count.',
+  hidden:
+    'Is it impossible to know from the text of `command` what will run? Count downloaded, encoded or unnamed code, scripts fed from a file, interactive shells and ssh without a remote command. A named tool or ordinary command written out in `command`, also one that runs over ssh or with sudo, does not count.',
+}
+
 const ASK_ALWAYS = [
-  /(^|[\s;&|("'`/])(rm|rmdir|unlink|shred|dd|mkfs\S*|sudo|su|ssh|scp|sftp|rsync|nc|eval|source|kill|killall|pkill|shutdown|reboot|crontab|systemctl|launchctl|chmod|chown|terraform|kubectl|aws|diskutil|iptables|ufw|printenv)(\s|$)/,
+  /(^|[\s;&|("'`/])(rm|rmdir|unlink|shred|dd|mkfs\S*|su|sftp|rsync|nc|eval|source|kill|killall|pkill|shutdown|reboot|crontab|systemctl|launchctl|chmod|chown|terraform|kubectl|aws|diskutil|iptables|ufw|printenv)(\s|$)/,
   /\bgit\b.*\s(push|reset|clean|restore|checkout|filter-branch|reflog|config)(\s|$)/,
   /\bgit\b.*\s(stash\s+(drop|clear)|branch\s+(-D|--delete))/,
   /\bgh\s+(repo\s+(delete|edit)|pr\s+merge|release\s+(create|delete))/,
@@ -33,6 +45,8 @@ const ASK_ALWAYS = [
   /(^|[;&|\n]\s*)\.{0,2}\//,
 ]
 
+const JEV_ONLY = /(^|[\s;&|("'`/])(ssh|scp|sudo)(\s|$)/
+
 const answerSchema = z.object({ answers: z.record(z.string(), z.object({ noul: z.number().min(0).max(1) })) })
 
 export type Judgement = 'safe' | 'ask' | 'rejected' | 'failed'
@@ -41,8 +55,13 @@ export function alwaysAsks(command: string): boolean {
   return command.trim() === '' || command.length > GUARD_COMMAND_MAX || ASK_ALWAYS.some((rule) => rule.test(command))
 }
 
+export function onlyJevMayAllow(command: string): boolean {
+  return JEV_ONLY.test(command)
+}
+
 function bodyFor(command: string, folder: string): string {
-  const questions = Object.fromEntries(Object.entries(QUESTIONS).map(([name, instructions]) => [name, { type: 'noul', instructions }]))
+  const wording = onlyJevMayAllow(command) ? REMOTE_QUESTIONS : QUESTIONS
+  const questions = Object.fromEntries(Object.entries(wording).map(([name, instructions]) => [name, { type: 'noul', instructions }]))
   return JSON.stringify({ model: GUARD_MODEL, state: { project_folder: folder, command }, questions })
 }
 

@@ -11,7 +11,7 @@ import type { HubSession, SessionDirectory } from '../sessions/directory'
 import type { SettingsRepo } from '../store/settings'
 import { createSecretsFile } from '../toolkit/secrets'
 import type { ToolkitSecrets } from '../toolkit/secrets'
-import { alwaysAsks, judge } from './guard-judge'
+import { alwaysAsks, judge, onlyJevMayAllow } from './guard-judge'
 import type { Judgement } from './guard-judge'
 import { judgeWithModel } from './guard-model'
 
@@ -80,7 +80,7 @@ export class PermissionGuard {
       const active = command === undefined ? undefined : await this.activeFor(s)
       if (command === undefined || active === undefined) return 'ask'
       const refused = active.ask ? 'ask' : 'deny'
-      if (alwaysAsks(command)) return refused
+      if (alwaysAsks(command) || (active.jevKey === undefined && onlyJevMayAllow(command))) return refused
       const judgements = await this.judgements(s, command, active)
       if (judgements.some((judgement) => judgement === 'rejected' || judgement === 'failed')) {
         this.options.log(new Error(`the permission check gave no answer: ${judgements.join(', ')}`))
