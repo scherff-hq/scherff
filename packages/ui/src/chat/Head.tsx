@@ -1,10 +1,14 @@
-import type { ReactNode } from 'react'
+import { useRef } from 'react'
+import type { ComponentRef, ReactNode } from 'react'
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import type { ViewStyle } from 'react-native'
 import { avatarClass, headInfo, initials, select, titleOf, ui } from '@scherff/client'
 import type { State } from '@scherff/client'
 import { useLayout } from '../layout'
 import { Avatar } from '../list/Avatar'
+import { RoundButton } from '../list/RoundButton'
+import { usePane } from '../panes/context'
+import { useGrab } from '../panes/grab'
 import { useAppState, useSession } from '../session'
 import { floating } from '../shell/floating'
 import { tokens } from '../theme/tokens'
@@ -46,6 +50,40 @@ function PinButton({ id, pinned }: { id: string; pinned: boolean }): React.JSX.E
   )
 }
 
+function CloseButton({ onPress }: { onPress: () => void }): React.JSX.Element {
+  return (
+    <RoundButton
+      testID="pane-close"
+      label={ui('pane.close')}
+      name="close"
+      onPress={onPress}
+      rest={tokens.color.dim}
+      hot={tokens.color.text}
+      hoverBackground={tokens.color.hover}
+      slop={40}
+    />
+  )
+}
+
+function BackButton(): React.JSX.Element {
+  const { state } = useSession()
+  return (
+    <Pressable
+      testID="chat-back"
+      accessibilityLabel={ui('chat.back')}
+      aria-label={ui('chat.back')}
+      role="button"
+      onPress={() => {
+        select(state, undefined)
+      }}
+      hitSlop={slopFor(36)}
+      style={[styles.back, { marginLeft: floating.narrow.backMarginLeft }]}
+    >
+      <Icon color={tokens.color.text} name="left" size={20} />
+    </Pressable>
+  )
+}
+
 const LANDSCAPE_HEAD = 48
 
 const wideFrame: ViewStyle = { ...floating.wide.header, width: floating.wide.width, maxWidth: floating.wide.maxWidth, alignSelf: 'center', zIndex: 3 }
@@ -70,6 +108,9 @@ export function Head({ id, actions, icons }: { id: string; actions?: ReactNode; 
   const short = layout.phoneLandscape
   const safe = useSafeInsets()
   const key = useAppState(selectHead(id))
+  const pane = usePane()
+  const ref = useRef<ComponentRef<typeof View>>(null)
+  useGrab(ref, id, pane.split)
   const conversation = state.conversations.get(id)
   if (key === undefined || conversation === undefined) return null
   if (short && typing) return null
@@ -78,22 +119,8 @@ export function Head({ id, actions, icons }: { id: string; actions?: ReactNode; 
   const pinned = state.prefs.pinned.includes(id)
   const frame: ViewStyle = narrow ? narrowFrame(safe, short) : wideFrame
   return (
-    <View testID="chat-head" style={[styles.head, frame]}>
-      {narrow ? (
-        <Pressable
-          testID="chat-back"
-          accessibilityLabel={ui('chat.back')}
-          aria-label={ui('chat.back')}
-          role="button"
-          onPress={() => {
-            select(state, undefined)
-          }}
-          hitSlop={slopFor(36)}
-          style={[styles.back, { marginLeft: floating.narrow.backMarginLeft }]}
-        >
-          <Icon color={tokens.color.text} name="left" size={20} />
-        </Pressable>
-      ) : null}
+    <View ref={ref} testID="chat-head" style={[styles.head, frame, pane.split && styles.inPane]}>
+      {narrow ? <BackButton /> : null}
       <Avatar avatar={avatarClass(id)} initials={initials(title, state.locale)} size={40} closed={false} dot={false} dotBorder={tokens.color.panel} />
       <View style={styles.mid}>
         <Txt role="heading" aria-level={2} numberOfLines={narrow ? 2 : 1} style={styles.title}>
@@ -113,7 +140,7 @@ export function Head({ id, actions, icons }: { id: string; actions?: ReactNode; 
         </ScrollView>
       )}
       {icons}
-      <PinButton id={id} pinned={pinned} />
+      {pane.split ? <CloseButton onPress={pane.close} /> : <PinButton id={id} pinned={pinned} />}
     </View>
   )
 }
@@ -129,6 +156,7 @@ const styles = StyleSheet.create({
     backgroundColor: tokens.color.panel,
     borderBottomColor: tokens.color.line,
   },
+  inPane: { marginTop: 8 },
   back: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 18 },
   mid: { flex: 1, minWidth: 90 },
   title: { color: tokens.color.text, fontWeight: '500', fontSize: 16, lineHeight: 21 },

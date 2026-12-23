@@ -8,6 +8,7 @@ import { draggedOf } from './dragTypes'
 import type { DragInfo, DragProviderProps, GripProps, GripState, ScrollBinding } from './dragTypes'
 import { LONG_PRESS_MS, moved } from './press'
 import type { Point } from './press'
+import { PANE_TYPE } from '../panes/spot'
 
 interface Held {
   info: DragInfo
@@ -78,6 +79,7 @@ function useDropHandlers(item: GripProps['item'], api: HeldApi, setOver: (mark: 
     if (self === undefined) return
     const transfer = event.dataTransfer as DataTransfer | null | undefined
     transfer?.setData('text/plain', `${self.type}:${self.id}`)
+    if (self.type === 'conversation') transfer?.setData(PANE_TYPE, self.id)
     if (transfer !== null && transfer !== undefined) transfer.effectAllowed = 'move'
     held.begin(self)
   }
@@ -153,11 +155,13 @@ export function Grip({ item, testID, title, onTap, onMenu, onWarm, children }: G
       draggable={item.kind !== 'root'}
       role="button"
       tabIndex={0}
-      onClick={onTap}
+      onClick={(event) => {
+        onTap?.(event.metaKey || event.ctrlKey)
+      }}
       onKeyDown={(event) => {
         if (event.key === 'Enter' || event.key === ' ') {
           event.preventDefault()
-          onTap?.()
+          onTap?.(event.metaKey || event.ctrlKey)
         }
       }}
       onClickCapture={touch.swallow}

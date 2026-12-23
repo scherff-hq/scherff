@@ -1,4 +1,4 @@
-import { data, folderLive, folderOf, isInside, kids, titleOf, ui } from '@scherff/client'
+import { canOpenBeside, openBeside, openPanes, data, folderLive, folderOf, isInside, kids, titleOf, ui } from '@scherff/client'
 import type { FolderActions, Shown, State } from '@scherff/client'
 import type { Conversation } from '@scherff/sdk/browser'
 import type { Folder } from '@scherff/client/schemas'
@@ -11,6 +11,7 @@ export interface MenuDeps {
   menu: MenuApi
   arrange: ReturnType<typeof arranger>
   actions: FolderActions
+  beside: boolean
 }
 
 function choices(state: State, exclude: string | undefined, current: string | null, pick: (folderId: string | null) => void): MenuItem[] {
@@ -46,7 +47,18 @@ export function conversationMenu(deps: MenuDeps, conversation: Conversation, at:
   const pinned = state.prefs.pinned.includes(conversation.id)
   const current = folderOf(state, conversation.id)
   const title: Shown = data(titleOf(conversation))
+  const open = openPanes(state).includes(conversation.id)
+  const beside: MenuItem[] = [
+    {
+      label: ui('pane.beside'),
+      disabled: !canOpenBeside(state, conversation.id),
+      run: () => {
+        openBeside(state, conversation.id)
+      },
+    },
+  ]
   menu.show(at, title, [
+    ...(deps.beside && !open ? beside : []),
     {
       label: ui('folder.move'),
       keep: true,

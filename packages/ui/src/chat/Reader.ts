@@ -1,5 +1,5 @@
 import type { Outbox, State } from '@scherff/client'
-import { ApiFailure, deselect, fetchNewest, fetchOlder, mergeMessages, select, ui, visibleMessages } from '@scherff/client'
+import { ApiFailure, deselect, fetchNewest, fetchOlder, mergeMessages, select, ui, visibleMessages, openPanes } from '@scherff/client'
 import type { Message } from '@scherff/sdk/browser'
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { useSession } from '../session'
@@ -109,7 +109,7 @@ export function useChatData(id: string, onFailed: () => void): ChatData {
   const signature = String(outboxVersion) + pending.map((item) => `${String(item.key)}:${item.status}`).join()
 
   useEffect(() => {
-    select(state, id)
+    if (state.current === undefined || !openPanes(state).includes(id)) select(state, id)
     return () => {
       deselect(state, id)
     }

@@ -1,10 +1,16 @@
 import { useEffect, useRef } from 'react'
 import type { RefObject } from 'react'
 import type { FlatList } from 'react-native'
-import { shifted } from './shifted'
+import { SPLIT_PANE } from '../panes/context'
+import { keptOffset } from './shifted'
 
 interface Scrollable {
   getScrollableNode?: () => unknown
+}
+
+function paneSize(node: HTMLElement): string | undefined {
+  const pane = node.closest(`[${SPLIT_PANE}]`)
+  return pane === null ? undefined : `${String(pane.clientWidth)}x${String(pane.clientHeight)}`
 }
 
 export function useShiftNow(
@@ -18,9 +24,14 @@ export function useShiftNow(
     const node = (listRef.current as unknown as Scrollable | null)?.getScrollableNode?.() as HTMLElement | undefined
     if (node === undefined || watched.current?.node === node || typeof ResizeObserver === 'undefined') return
     watched.current?.observer.disconnect()
+    let pane = paneSize(node)
     const observer = new ResizeObserver(() => {
       const next = node.clientHeight
-      const kept = shifted(metricsRef.current.viewport, next, node.scrollTop)
+      const size = paneSize(node)
+      const paneResized = size !== undefined && size !== pane
+      pane = size
+      const { viewport, offset } = metricsRef.current
+      const kept = keptOffset({ before: viewport, next, scrollTop: node.scrollTop, offset, paneResized })
       if (kept === undefined) return
       if (kept !== node.scrollTop) {
         quietUntilRef.current = Date.now() + quietMs

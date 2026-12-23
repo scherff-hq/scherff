@@ -52,6 +52,10 @@ Oturumlar `tmux` içinde yaşar; agent yeniden başlarken ya da güncellenirken 
 
 Makinenin kendisi yeniden başlarsa `tmux` da durur. Makine açılıp agent bağlandıktan sonra hub, yeniden başlatmanın yarıda kestiği Claude oturumlarını konuşmalarıyla birlikte sırayla geri açar. Oturumlar yeni mesajınızı bekler; yarım kalan iş kendiliğinden sürmez. Kapatmış olduğunuz ve bu arada başka makinede sürdürdüğünüz oturumlara dokunulmaz. macOS'ta agent, siz oturum açtıktan sonra başlar.
 
+## Birden fazla oturumu aynı anda görebilir miyim?
+
+Evet, web panelinde ve masaüstü uygulamasında en çok dört oturum. Listede oturuma sağ tıklayıp **Yanda aç** deyin ya da Cmd (Windows ve Linux'ta Ctrl) basılıyken tıklayın. Yerini seçmek için oturumu listeden, açık bir sohbeti de başlığından tutup başka bir sohbetin kenarına sürükleyin; ortasına bırakırsanız yer değiştirirler. Boyutlandırmak için iki sohbetin arasındaki çizgiyi sürükleyin. Yerleşim o tarayıcıda saklanır. Dar pencerede tek sohbet görünür.
+
 ## Verilerim nerede?
 
 Hub'da: konuşmalar veritabanında (SQLite dosyası ya da PostgreSQL), konuşma kayıtları ve dosyalar hub ana klasöründe, saklama süresi boyunca. Her makinede: agent'ın durumu ve gelen kutusu `~/.scherff` içinde. Telegram ya da Firebase push'u açmadıkça hiçbir şey başka bir yere gönderilmez.

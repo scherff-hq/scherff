@@ -1,5 +1,6 @@
 import type { WebKey } from './keys'
 import { memoryEn } from './memory-texts'
+import { paneEn } from './pane-texts'
 import { toolsEn } from './tools-texts'
 import { voiceEn } from './voice-texts'
 import { jobsEn } from './jobs-texts'
@@ -38,7 +39,6 @@ export const en: Record<WebKey, string> = {
   'list.live': 'Live',
   'list.machine_off': '{machine} is off',
   'list.failed': 'The change could not be saved',
-  'list.resize': 'Width (double-click: reset)',
   'list.deleted_message': 'Deleted message',
   'folder.new': 'New folder',
   'folder.sub': 'New subfolder',
@@ -390,6 +390,7 @@ export const en: Record<WebKey, string> = {
   'desktop.confirm_replace': 'This computer is connected to {current}. Connecting to {hub} replaces that.',
   'desktop.pair_hint': 'Make a pair link in the panel (Control, Devices) or run "scherff-web pair-link" on the hub machine, then paste it below.',
   ...memoryEn,
+  ...paneEn,
   ...toolsEn,
   ...jobsEn,
   ...tickEn,

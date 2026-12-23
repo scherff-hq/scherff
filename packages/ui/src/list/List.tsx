@@ -24,7 +24,8 @@ export interface ListProps {
 }
 
 function Body({ onOpen, lead }: { onOpen: (tag: string) => void; lead: ReactNode }): React.JSX.Element {
-  const { state, api } = useSession()
+  const { state, api, host } = useSession()
+  const web = host.platform === 'web' || host.platform === 'desktop'
   const menu = useMenu()
   const actions = useFolderActions()
   const collapsed = useCollapsed()
@@ -33,7 +34,7 @@ function Body({ onOpen, lead }: { onOpen: (tag: string) => void; lead: ReactNode
   const safe = useSafeInsets()
   const [query, setQuery] = useState('')
   const deps = useMemo(() => ({ state, api, actions }), [state, api, actions])
-  const menuDeps = useMemo(() => ({ state, menu, arrange: arranger(deps), actions }), [state, menu, deps, actions])
+  const menuDeps = useMemo(() => ({ state, menu, arrange: arranger(deps), actions, beside: web && !narrow }), [state, menu, deps, actions, web, narrow])
   const needle = query.trim().toLocaleLowerCase(state.locale)
   return (
     <DragProvider

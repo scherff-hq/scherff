@@ -1,5 +1,6 @@
 import type { WebKey } from './keys'
 import { memoryTr } from './memory-texts'
+import { paneTr } from './pane-texts'
 import { toolsTr } from './tools-texts'
 import { voiceTr } from './voice-texts'
 import { jobsTr } from './jobs-texts'
@@ -38,7 +39,6 @@ export const tr: Record<WebKey, string> = {
   'list.live': 'Canlı',
   'list.machine_off': '{machine} kapalı',
   'list.failed': 'Değişiklik kaydedilemedi',
-  'list.resize': 'Genişlik (çift tıkla: sıfırla)',
   'list.deleted_message': 'Silinmiş mesaj',
   'folder.new': 'Yeni klasör',
   'folder.sub': 'Alt klasör',
@@ -390,6 +390,7 @@ export const tr: Record<WebKey, string> = {
   'desktop.pair_hint':
     'Panelde (Santral, Cihazlar) bir eşleme linki yap ya da sunucuda "scherff-web pair-link" komutunu çalıştır, sonra linki aşağıya yapıştır.',
   ...memoryTr,
+  ...paneTr,
   ...toolsTr,
   ...jobsTr,
   ...tickTr,

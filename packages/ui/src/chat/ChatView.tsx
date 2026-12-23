@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { StyleSheet, View } from 'react-native'
-import { select, ui } from '@scherff/client'
+import { closePane, ui } from '@scherff/client'
 import { useLayout } from '../layout'
 import { useSession } from '../session'
 import { BubbleSkeleton } from '../shell/Skeleton'
@@ -79,8 +79,8 @@ export function ChatView({ tag, hooks, actions, icons, footer, pills }: ChatView
   const narrow = useLayout().mode === 'narrow'
   const safe = useSafeInsets()
   const onFailed = useCallback(() => {
-    select(state, undefined)
-  }, [state])
+    closePane(state, tag)
+  }, [state, tag])
   const data = useChatData(tag, onFailed)
   const control = state.conversations.get(tag)?.kind === 'control'
   const scroll = useChatScroll({

@@ -52,6 +52,10 @@ Sessions live in `tmux`, so they keep running while the agent restarts or upgrad
 
 When the whole machine restarts, `tmux` stops too. After the machine is back and the agent is connected, the hub opens the Claude sessions that the restart cut off again, one by one, with their conversation. They wait for your next message: work that was in progress does not continue by itself. Sessions you had closed, and sessions that you continued on another machine in the meantime, stay as they are. On macOS the agent starts after you log in.
 
+## Can I see several sessions at once?
+
+Yes, in the web panel and the desktop app, up to four. Right-click a session in the list and pick **Open beside**, or click it with Cmd (Ctrl on Windows and Linux) held down. Drag a session from the list, or an open chat by its header, to the edge of another chat to choose where it goes; drop it on the middle to swap. Drag the line between two chats to resize them. The arrangement is kept in that browser. A narrow window shows one chat at a time.
+
 ## Where is my data?
 
 On the hub: conversations in the database (SQLite file or PostgreSQL), transcripts and files in the hub home, kept for the retention period. On each machine: the agent's state and inbox in `~/.scherff`. Nothing is sent anywhere else unless you turn on Telegram or Firebase push.

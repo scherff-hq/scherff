@@ -187,7 +187,9 @@ export function Grip({ item, testID, onTap, onMenu, onWarm, children }: GripProp
       onLongPress={() => {
         gestureRef.current?.input({ type: 'hold' })
       }}
-      onPress={onTap}
+      onPress={() => {
+        onTap?.(false)
+      }}
       onPressIn={onWarm}
       onTouchCancel={() => {
         gestureRef.current?.input({ type: 'cancel' })

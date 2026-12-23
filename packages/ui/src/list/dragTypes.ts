@@ -25,7 +25,7 @@ export interface GripProps {
   item: GripItem
   testID?: string
   title?: string
-  onTap?: () => void
+  onTap?: (beside: boolean) => void
   onMenu?: (at: Point) => void
   children: (state: GripState) => ReactNode
 }

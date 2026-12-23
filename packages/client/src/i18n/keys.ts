@@ -1,4 +1,5 @@
 import { MEMORY_KEYS } from './memory-texts'
+import { PANE_KEYS } from './pane-texts'
 import { MODELS_KEYS } from './models-texts'
 import { JOB_KEYS } from './jobs-texts'
 import { TICK_KEYS } from './tick-texts'
@@ -38,7 +39,6 @@ export const WEB_KEYS = [
   'list.live',
   'list.machine_off',
   'list.failed',
-  'list.resize',
   'list.deleted_message',
   'folder.new',
   'folder.sub',
@@ -388,6 +388,7 @@ export const WEB_KEYS = [
   'desktop.update_restart',
   'desktop.update_restart_failed',
   ...MEMORY_KEYS,
+  ...PANE_KEYS,
   ...TOOLKIT_KEYS,
   ...MODELS_KEYS,
   ...JOB_KEYS,

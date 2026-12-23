@@ -1,6 +1,6 @@
 import { memo, useCallback, useEffect, useSyncExternalStore } from 'react'
 import { StyleSheet, View } from 'react-native'
-import { select, subscribe } from '@scherff/client'
+import { openBeside, openPanes, select, subscribe } from '@scherff/client'
 import type { RowParts, State, Sub } from '@scherff/client'
 import { ui } from '@scherff/client'
 import { motion } from '../theme/motion'
@@ -14,7 +14,7 @@ import { ROW_MIN, fade } from './touch'
 import type { Point } from './press'
 import { prefetch } from '../chat/Reader'
 import { TickMark } from '../chat/TickMark'
-import { useSession } from '../session'
+import { useAppState, useSession } from '../session'
 import { markOpening } from './useVersion'
 
 const WARM_DELAY_MS = 400
@@ -69,9 +69,10 @@ function trailingOf(parts: RowParts, rail: boolean): React.JSX.Element | null {
   return null
 }
 
-function openConversation(state: State, id: string): void {
+function openConversation(state: State, id: string, beside: boolean): void {
   markOpening(state)
-  select(state, id)
+  if (beside) openBeside(state, id)
+  else select(state, id)
 }
 
 function useSelectedParts(id: string, given: RowParts): RowParts {
@@ -102,6 +103,7 @@ function RowView({ id, parts: given, rail, lines, narrow, onMenu }: RowProps): R
   const session = useSession()
   const warm = useWarm(id)
   const parts = useSelectedParts(id, given)
+  const inPane = useAppState((state) => !narrow && state.panes !== undefined && openPanes(state).includes(id))
   const trailing = trailingOf(parts, rail)
   return (
     <Grip
@@ -109,8 +111,8 @@ function RowView({ id, parts: given, rail, lines, narrow, onMenu }: RowProps): R
       testID={`row-${id}`}
       title={parts.title}
       onWarm={warm}
-      onTap={() => {
-        openConversation(session.state, id)
+      onTap={(beside) => {
+        openConversation(session.state, id, beside && !narrow)
       }}
       onMenu={(at) => {
         onMenu(id, at)
@@ -123,6 +125,7 @@ function RowView({ id, parts: given, rail, lines, narrow, onMenu }: RowProps): R
             rail && styles.rail,
             narrow && styles.narrow,
             hover && styles.hover,
+            inPane && styles.inPane,
             parts.selected && styles.selected,
             markStyle(mark),
             fade('background-color', motion.transitions.rowHover[0]?.duration ?? 0, 'ease'),
@@ -164,6 +167,7 @@ const styles = StyleSheet.create({
   rail: { justifyContent: 'center', marginTop: 0, marginBottom: 2, marginHorizontal: 6, paddingHorizontal: 0, paddingVertical: 6 },
   narrow: { paddingVertical: 9 },
   hover: { backgroundColor: tokens.color.hover },
+  inPane: { backgroundColor: tokens.color.accentBg },
   selected: { backgroundColor: tokens.color.sel },
   mid: { flex: 1, minWidth: 0 },
   name: { fontWeight: '500', lineHeight: 21 },

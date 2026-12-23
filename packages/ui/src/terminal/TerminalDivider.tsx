@@ -10,7 +10,7 @@ export function TerminalDivider({ dock }: { dock: Dock }): React.JSX.Element {
     <Separator
       testID="term-divider"
       title={ui('term.resize')}
-      side="left"
+      place={{ top: 0, left: -4, height: '100%', zIndex: 5 }}
       resizing={dock.resizing}
       onBegin={dock.begin}
       onMove={dock.move}

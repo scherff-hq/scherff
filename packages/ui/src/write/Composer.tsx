@@ -5,6 +5,7 @@ import type { ViewStyle } from 'react-native'
 import { ui } from '@scherff/client'
 import { useHost } from '../host'
 import { useLayout } from '../layout'
+import { useSession } from '../session'
 import { floating } from '../shell/floating'
 import { tokens } from '../theme/tokens'
 import { bottomOffset } from '../ui/bottomOffset'
@@ -30,16 +31,18 @@ function frameOf(wide: boolean, safe: string | number, sides: Insets): ViewStyle
     : { paddingTop: 8, paddingLeft: 10 + sides.left, paddingRight: 10 + sides.right, paddingBottom: bottomOffset(8, safe), borderTopWidth: 1 }
 }
 
-function useFocusable(control: ComposerControl, platform: string, ref: RefObject<ComponentRef<typeof TextInput> | null>): void {
+function useFocusable(control: ComposerControl, platform: string, ref: RefObject<ComponentRef<typeof TextInput> | null>, tag: string): void {
+  const { state } = useSession()
   useEffect(() => {
     control.attach(() => {
       ref.current?.focus()
     })
-    if (platform !== 'android' && platform !== 'ios') ref.current?.focus()
+    const free = state.current === undefined || state.current === tag
+    if (free && platform !== 'android' && platform !== 'ios') ref.current?.focus()
     return () => {
       control.attach(undefined)
     }
-  }, [control, platform, ref])
+  }, [control, platform, ref, state, tag])
 }
 
 function AttachButton(): React.JSX.Element {
@@ -97,7 +100,7 @@ export function Composer({ tag }: { tag: string }): React.JSX.Element {
   const safe = useKeyboard().open && typeof inset === 'number' ? 0 : inset
   const size = useFieldSize()
   const ref = useRef<ComponentRef<typeof TextInput>>(null)
-  useFocusable(control, host.platform, ref)
+  useFocusable(control, host.platform, ref, tag)
   useGrow(ref, snap.text)
   const files = useCallback(
     (list: File[]) => {

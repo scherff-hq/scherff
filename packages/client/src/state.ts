@@ -3,6 +3,8 @@ import { QUOTA_WAIT_SECONDS_DEFAULT } from './api/limits'
 import { liveOnly } from './api/live-only'
 import type { Boot, CoreEvent, DashboardState, DeviceRecord, Folder, Notification, Placement, Prefs, SocketFrame } from './api/schemas'
 import { setUiLocale } from './i18n/ui'
+import { mapPanes, paneIds } from './panes/tree'
+import type { PaneTree } from './panes/tree'
 
 export type TermEvent = Extract<CoreEvent, { type: 'term.data' | 'term.reset' | 'term.end' }>
 
@@ -32,6 +34,7 @@ export interface State {
   devices: DeviceRecord[] | undefined
   readState: Map<string, ReadEntry>
   current: string | undefined
+  panes: PaneTree | undefined
   drafts: Map<string, string>
   login: LoginFlow | undefined
   loginCards: Set<string>
@@ -60,6 +63,7 @@ export function createState(): State {
     devices: undefined,
     readState: new Map(),
     current: undefined,
+    panes: undefined,
     drafts: new Map(),
     login: undefined,
     loginCards: new Set(),
@@ -323,7 +327,18 @@ export function isLiveOnly(state: State, folderId: string | null): boolean {
 }
 
 export function select(state: State, conversationId: string | undefined): void {
+  if (conversationId !== undefined && state.panes !== undefined) {
+    const open = paneIds(state.panes)
+    const replaced = state.current ?? open[0]
+    if (!open.includes(conversationId)) state.panes = mapPanes(state.panes, (id) => (id === replaced ? conversationId : id))
+  }
   state.current = conversationId
+  emit(state)
+}
+
+export function setPanes(state: State, tree: PaneTree | undefined, focus: string | undefined): void {
+  state.panes = typeof tree === 'string' ? undefined : tree
+  state.current = focus
   emit(state)
 }
 
