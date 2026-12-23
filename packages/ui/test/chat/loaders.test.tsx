@@ -235,6 +235,27 @@ test('an upload in flight shows a non blocking sending note that disappears when
   expect(rig.view.queryByTestId('uploading')).toBeNull()
 })
 
+test('the sending note stays after the upload until the message itself is accepted', async () => {
+  const file = new File(['abc'], 'a.txt', { type: 'text/plain' })
+  const choose: PickedFile[] = [{ name: 'a.txt', type: 'text/plain', size: 3, uri: '', file }]
+  const rig = chatRig({ history: { 1: [message(1, ulid(CONV))] }, host: { pickFiles: () => Promise.resolve(choose) } })
+  await rig.open(CONV)
+  const gate = rig.fake.hold('POST', 'intent')
+  act(() => {
+    fireEvent.click(rig.view.getByTestId('composer-attach'))
+  })
+  await flush()
+  act(() => {
+    fireEvent.click(rig.view.getByTestId('sd-ok'))
+  })
+  await flush()
+  expect(rig.uploads.length).toBe(1)
+  expect(rig.view.getByTestId('uploading').textContent).toContain(en['upload.sending'].replace('{count}', '1'))
+  gate.release()
+  await flush()
+  expect(rig.view.queryByTestId('uploading')).toBeNull()
+})
+
 test('an action button on a message is busy until the core answers', async () => {
   const action = { id: ulid(900), action: { type: 'held.sendNow' as const, conversationId: ulid(CONV) }, label: { code: 'button_held_send_now' as const } }
   const rig = rigOf({ 1: [message(1, ulid(CONV), { actions: [[action]] })] })

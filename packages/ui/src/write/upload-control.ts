@@ -64,6 +64,11 @@ function emit(core: Core): void {
   for (const listener of [...core.listeners]) listener()
 }
 
+function finished(core: Core): void {
+  core.left -= 1
+  emit(core)
+}
+
 function close(core: Core, restore: boolean): void {
   const current = core.dialog
   if (current === undefined) return
@@ -76,7 +81,8 @@ function close(core: Core, restore: boolean): void {
 async function stageAll(core: Core, files: PickedFile[]): Promise<string[]> {
   const { api, toast, state } = core.deps
   const staged: string[] = []
-  for (const file of files) {
+  for (const [index, file] of files.entries()) {
+    if (index > 0) finished(core)
     try {
       const result = await api.stage(fileOf(file))
       if (result.ok) staged.push(result.file.fileId)
@@ -84,8 +90,6 @@ async function stageAll(core: Core, files: PickedFile[]): Promise<string[]> {
     } catch {
       toast(named(file, ui('upload.failed')))
     }
-    core.left -= 1
-    emit(core)
   }
   return staged
 }
@@ -106,6 +110,7 @@ async function send(core: Core, files: PickedFile[], caption: string): Promise<v
       toast(ui('upload.failed'))
     }
   }
+  finished(core)
   if (!sent) composer.give(caption)
 }
 
