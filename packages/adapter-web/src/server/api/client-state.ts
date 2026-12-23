@@ -115,6 +115,38 @@ function launchPlacement(parts: Parts): {
   }
 }
 
+const PLACED_KEY = 'placements.cursor'
+
+function followPlacements(ctx: AdapterContext, handle: (event: CoreEvent) => Promise<boolean>): { start(): void; stop(): void } {
+  const run = { epoch: 0, unsubscribe: undefined as (() => void) | undefined }
+  const failed = (error: unknown): void => {
+    ctx.log({ level: 'error', message: 'placement failed', data: { error: String(error) } })
+  }
+  async function follow(epoch: number): Promise<void> {
+    const saved = (await ctx.kv.get(PLACED_KEY)) as { seq?: unknown } | undefined
+    const since = typeof saved?.seq === 'number' ? saved.seq : await ctx.lastSeq()
+    if (epoch !== run.epoch) return
+    run.unsubscribe = ctx.subscribe(since, async (event) => {
+      try {
+        if (await handle(event)) await ctx.kv.put(PLACED_KEY, { seq: event.seq })
+      } catch (error) {
+        failed(error)
+      }
+    })
+  }
+  return {
+    start() {
+      run.epoch += 1
+      follow(run.epoch).catch(failed)
+    },
+    stop() {
+      run.epoch += 1
+      run.unsubscribe?.()
+      run.unsubscribe = undefined
+    },
+  }
+}
+
 export type NotificationSink = (notification: Notification) => void
 
 export function createClientState(ctx: AdapterContext, push: (frame: SocketFrame) => void, retentionMs: number, onNotify?: NotificationSink): ClientState {
@@ -132,7 +164,12 @@ export function createClientState(ctx: AdapterContext, push: (frame: SocketFrame
   })
   const launches = launchPlacement(parts)
   const notifier = createNotifier({ ctx, folders, placements, prefs, retentionMs, push, onCreated: onNotify })
-  let unsubscribe: (() => void) | undefined
+  const follower = followPlacements(ctx, async (event) => {
+    if (event.type === 'session.launched') await launches.onLaunched(event)
+    else if (event.type === 'conversation.opened' || event.type === 'conversation.updated') await chain(event.conversation)
+    else return false
+    return true
+  })
 
   async function chain(conversation: Conversation): Promise<void> {
     if (await chains.onConversation(conversation)) await pushFolders(parts)
@@ -160,19 +197,11 @@ export function createClientState(ctx: AdapterContext, push: (frame: SocketFrame
       notifier.start().catch((error: unknown) => {
         ctx.log({ level: 'error', message: 'notifications failed to start', data: { error: String(error) } })
       })
-      unsubscribe = ctx.subscribe(0, async (event) => {
-        try {
-          if (event.type === 'session.launched') await launches.onLaunched(event)
-          else if (event.type === 'conversation.opened' || event.type === 'conversation.updated') await chain(event.conversation)
-        } catch (error) {
-          ctx.log({ level: 'error', message: 'placement failed', data: { error: String(error) } })
-        }
-      })
+      follower.start()
     },
     stop() {
       notifier.stop()
-      unsubscribe?.()
-      unsubscribe = undefined
+      follower.stop()
     },
   }
 }

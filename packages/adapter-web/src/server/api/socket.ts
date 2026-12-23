@@ -79,6 +79,7 @@ class Hub implements SocketHub {
   private readonly visible = new Map<string, { sessionId: string; seen: number; inputAt: number }>()
   private ring: CoreEvent[] = []
   private head = 0
+  private epoch = 0
   private unsubscribe: (() => void) | undefined
   private timer: ReturnType<typeof setInterval> | undefined
   private beat: ReturnType<typeof setInterval> | undefined
@@ -86,9 +87,8 @@ class Hub implements SocketHub {
   constructor(private readonly deps: SocketHubDeps) {}
 
   start(): void {
-    this.unsubscribe = this.deps.ctx.subscribe(0, (event) => {
-      this.broadcast(event)
-    })
+    this.epoch += 1
+    void this.follow(this.epoch)
     this.timer = setInterval(() => {
       this.recheck().catch((error: unknown) => {
         this.warn('socket recheck failed', error)
@@ -101,7 +101,28 @@ class Hub implements SocketHub {
     this.beat.unref()
   }
 
+  private async lastKnown(): Promise<number> {
+    try {
+      return await this.deps.ctx.lastSeq()
+    } catch (error) {
+      this.warn('last event position is unavailable, replaying everything', error)
+      return 0
+    }
+  }
+
+  private async follow(epoch: number): Promise<void> {
+    const last = await this.lastKnown()
+    if (epoch !== this.epoch) return
+    const from = Math.max(0, last - RING_MAX)
+    this.head = from
+    for (const socket of [...this.sockets]) if (socket.data.since !== undefined) this.catchUp(socket, socket.data.since)
+    this.unsubscribe = this.deps.ctx.subscribe(from, (event) => {
+      this.broadcast(event)
+    })
+  }
+
   stop(): void {
+    this.epoch += 1
     this.unsubscribe?.()
     this.unsubscribe = undefined
     if (this.timer !== undefined) clearInterval(this.timer)
