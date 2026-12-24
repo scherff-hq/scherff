@@ -129,6 +129,7 @@ The machine appears in the panel under Control. Then install the phone app and p
 | Job cards: progress and health of long jobs        | [docs/jobs.md](docs/jobs.md)                                                                                   |
 | Shared memory across providers (optional practice) | [docs/shared-memory.md](docs/shared-memory.md)                                                                 |
 | Toolkit: one MCP server list for every machine     | [docs/toolkit.md](docs/toolkit.md)                                                                             |
+| Chat on the hub, without a computer                | [docs/chat.md](docs/chat.md)                                                                                   |
 
 The phone app has its own repository: [scherff-hq/scherff-mobile](https://github.com/scherff-hq/scherff-mobile).
 

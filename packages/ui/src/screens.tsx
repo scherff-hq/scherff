@@ -10,6 +10,7 @@ export function ListScreen({ onOpen = () => undefined }: { onOpen?: (tag: string
   return (
     <View testID="list-screen" style={{ flex: 1, minHeight: 0 }}>
       <List
+        onMoveChat={flows.moveChat}
         onOpen={(tag) => {
           if (tag === 'new-session') flows.newSession()
           else onOpen(tag)

@@ -1,4 +1,4 @@
-import { CONNECTION_MODELS_MAX, connectionModelSchema, type ConnectionModel } from '@scherff/protocol'
+import { CONNECTION_MODELS_MAX, readAnthropicModels, type ConnectionModel } from '@scherff/protocol'
 import { AgentFailure } from '../util/failure'
 
 const DEFAULT_BASE = 'https://api.anthropic.com'
@@ -13,22 +13,15 @@ export interface AnthropicDeps {
 }
 
 interface Page {
-  data: { id: string; display_name?: string }[]
+  data: ConnectionModel[]
   hasMore: boolean
   lastId: string | undefined
 }
 
 function pageOf(body: unknown): Page {
   const record = typeof body === 'object' && body !== null ? (body as Record<string, unknown>) : {}
-  const rows = Array.isArray(record.data) ? record.data : []
-  const data: Page['data'] = []
-  for (const row of rows) {
-    if (typeof row !== 'object' || row === null) continue
-    const { id, display_name: name } = row as Record<string, unknown>
-    if (typeof id !== 'string') continue
-    data.push({ id, ...(typeof name === 'string' ? { display_name: name } : {}) })
-  }
-  return { data, hasMore: record.has_more === true, lastId: typeof record.last_id === 'string' ? record.last_id : undefined }
+  const lastId = typeof record.last_id === 'string' ? record.last_id : undefined
+  return { data: readAnthropicModels(record.data), hasMore: record.has_more === true, lastId }
 }
 
 async function fetchPage(key: string, deps: AnthropicDeps, afterId: string | undefined): Promise<Page> {
@@ -56,10 +49,7 @@ export async function listAnthropicModels(key: string, deps: AnthropicDeps): Pro
   let afterId: string | undefined
   while (models.length < CONNECTION_MODELS_MAX) {
     const page = await fetchPage(key, deps, afterId)
-    for (const row of page.data) {
-      const parsed = connectionModelSchema.safeParse({ id: row.id, label: row.display_name ?? row.id })
-      if (parsed.success && models.length < CONNECTION_MODELS_MAX) models.push(parsed.data)
-    }
+    models.push(...page.data.slice(0, CONNECTION_MODELS_MAX - models.length))
     if (!page.hasMore || page.lastId === undefined || page.lastId === afterId) break
     afterId = page.lastId
   }

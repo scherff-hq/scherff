@@ -1,3 +1,4 @@
+import { isFinishedChatAnswer, isUnfinishedChatAnswer } from '@scherff/sdk'
 import type { AdapterContext, CoreEvent, Locale, Message } from '@scherff/sdk'
 import type { BotApi } from '../bot/api'
 import { TelegramError } from '../bot/errors'
@@ -99,7 +100,7 @@ export class MessageMirror {
   private async created(message: Message): Promise<void> {
     this.memory.remember(message)
     this.shown.note(message)
-    if (isEcho(message)) return
+    if (isEcho(message) || isUnfinishedChatAnswer(message)) return
     this.pending.set(message.id, message)
     if (isStatus(message)) this.throttle.touch(message.id)
     await this.deliverer.deliver(message.conversationId, () => this.attempt(message.id))
@@ -130,12 +131,15 @@ export class MessageMirror {
 
   private async updated(message: Message): Promise<void> {
     this.memory.remember(message)
-    if (isEcho(message) || this.shown.unchanged(message)) return
+    if (isEcho(message) || isUnfinishedChatAnswer(message) || this.shown.unchanged(message)) return
     if (this.pending.has(message.id)) {
       this.pending.set(message.id, message)
       return
     }
-    if ((await this.config.ctx.refs.external('message', message.id)) === undefined) return
+    if ((await this.config.ctx.refs.external('message', message.id)) === undefined) {
+      if (isFinishedChatAnswer(message)) await this.created(message)
+      return
+    }
     const run = (latest: Message): Promise<void> => this.deliverer.deliver(latest.conversationId, () => this.edit(latest))
     if (isStatus(message)) await this.throttle.submit(message.id, message, run)
     else await run(message)

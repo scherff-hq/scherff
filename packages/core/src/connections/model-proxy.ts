@@ -46,6 +46,10 @@ const BAD_GATEWAY = 502
 const COUNT_PATH = 'v1/messages/count_tokens'
 const MESSAGES_PATH = 'v1/messages'
 const ID_BYTES = 12
+const HUB_CALLER = '@hub'
+const HUB_URL = 'http://hub.invalid/'
+const ANTHROPIC_VERSION = '2023-06-01'
+const INCOMPLETE = 'the hub could not complete the request'
 const REDIRECTED = 'the model service answered with a redirect'
 const TOO_MUCH = 'the model service sent more data than can be held'
 
@@ -245,7 +249,7 @@ class Relay {
       return await this.forward(call, target, release)
     } catch {
       release()
-      return failure(503, 'api_error', 'the hub could not complete the request')
+      return failure(503, 'api_error', INCOMPLETE)
     }
   }
 
@@ -364,22 +368,33 @@ class Relay {
   }
 }
 
-export function createModelProxy(deps: ModelProxyDeps): ModelProxy {
+export interface ModelRelay {
+  proxy: ModelProxy
+  ask: (connectionId: string, body: unknown, signal: AbortSignal) => Promise<Response>
+}
+
+type Answer = (response: Response) => Response
+
+function tracked(deps: ModelProxyDeps, method: string, id: string, path: string, caller: () => string): { finish: Call['finish']; answer: Answer } {
   const now = deps.now ?? Date.now
-  const relay = new Relay(deps)
+  const started = now()
+  let logged = false
+  const finish = (status: number): void => {
+    if (logged) return
+    logged = true
+    deps.log(`model ${method} ${id} ${path} ${caller()} ${String(status)} ${String(now() - started)}ms`)
+  }
+  const answer: Answer = (response) => {
+    if (response.body === null || response.status >= MIN_FAILED) finish(response.status)
+    return response
+  }
+  return { finish, answer }
+}
+
+function proxyOf(deps: ModelProxyDeps, relay: Relay): ModelProxy {
   return async (request, id, path, server) => {
-    const started = now()
     let machineId = '-'
-    let logged = false
-    const finish = (status: number): void => {
-      if (logged) return
-      logged = true
-      deps.log(`model ${request.method} ${id} ${path} ${machineId} ${String(status)} ${String(now() - started)}ms`)
-    }
-    const answer = (response: Response): Response => {
-      if (response.body === null || response.status >= MIN_FAILED) finish(response.status)
-      return response
-    }
+    const { finish, answer } = tracked(deps, request.method, id, path, () => machineId)
     try {
       const list = await loadConnections(deps.settings)
       const connection = list?.find((c) => c.id === id)
@@ -389,7 +404,32 @@ export function createModelProxy(deps: ModelProxyDeps): ModelProxy {
       machineId = owner
       return answer(await relay.run({ request, id, path, machineId, server, list, connection, finish }))
     } catch {
-      return answer(failure(503, 'api_error', 'the hub could not complete the request'))
+      return answer(failure(503, 'api_error', INCOMPLETE))
     }
   }
+}
+
+function askOf(deps: ModelProxyDeps, relay: Relay): ModelRelay['ask'] {
+  return async (id, body, signal) => {
+    const headers = { 'content-type': 'application/json', 'anthropic-version': ANTHROPIC_VERSION }
+    const request = new Request(`${HUB_URL}${MESSAGES_PATH}`, { method: 'POST', headers, body: JSON.stringify(body), signal })
+    const { finish, answer } = tracked(deps, request.method, id, MESSAGES_PATH, () => HUB_CALLER)
+    try {
+      const list = await loadConnections(deps.settings)
+      const connection = list?.find((c) => c.id === id)
+      const server: HttpServer = { timeout: () => undefined }
+      return answer(await relay.run({ request, id, path: MESSAGES_PATH, machineId: HUB_CALLER, server, list, connection, finish }))
+    } catch {
+      return answer(failure(503, 'api_error', INCOMPLETE))
+    }
+  }
+}
+
+export function createModelRelay(deps: ModelProxyDeps): ModelRelay {
+  const relay = new Relay(deps)
+  return { proxy: proxyOf(deps, relay), ask: askOf(deps, relay) }
+}
+
+export function createModelProxy(deps: ModelProxyDeps): ModelProxy {
+  return createModelRelay(deps).proxy
 }

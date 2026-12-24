@@ -130,6 +130,35 @@ export function readOpenAiModels(body: unknown, fallbackContext?: number): Conne
   return models
 }
 
+const GEMINI_EXCLUDED = /tts|image|audio|embedding|live|robotics|computer-use/
+
+export function readAnthropicModels(rows: unknown): ConnectionModel[] {
+  return (Array.isArray(rows) ? (rows as unknown[]) : []).flatMap((row) => {
+    const { id, display_name: name } = fieldsOf(row)
+    const parsed = connectionModelSchema.safeParse({ id, label: typeof name === 'string' ? name : id })
+    return parsed.success ? [parsed.data] : []
+  })
+}
+
+export function readGeminiModels(body: unknown): ConnectionModel[] {
+  const { models: rows } = fieldsOf(body)
+  return (Array.isArray(rows) ? (rows as unknown[]) : []).flatMap((row) => {
+    const { name, displayName, inputTokenLimit, outputTokenLimit, supportedGenerationMethods: methods } = fieldsOf(row)
+    if (typeof name !== 'string' || !Array.isArray(methods) || !methods.includes('generateContent')) return []
+    const id = name.replace(/^models\//, '')
+    if (!id.startsWith('gemini-') || GEMINI_EXCLUDED.test(id)) return []
+    const context = tokenCount(inputTokenLimit)
+    const output = tokenCount(outputTokenLimit)
+    const parsed = connectionModelSchema.safeParse({
+      id,
+      label: typeof displayName === 'string' ? displayName : id,
+      ...(context === undefined ? {} : { context }),
+      ...(output === undefined ? {} : { output }),
+    })
+    return parsed.success ? [parsed.data] : []
+  })
+}
+
 export const hubConnectionSchema = z.object({
   id: z.string().regex(/^[0-9a-f]{8}$/),
   kind: z.enum(CONNECTION_KINDS),

@@ -23,6 +23,7 @@ import { useFieldSize } from './field-size'
 import { enterProps, useGrow, usePaste } from './input'
 import { pickedOf } from './upload-control'
 import { RoundButton } from './RoundButton'
+import { StopAnswer } from './StopAnswer'
 import { useVoiceActivity, VoiceButtons, VoiceRecording, VoiceWorking } from './VoiceButton'
 
 function frameOf(wide: boolean, safe: string | number, sides: Insets): ViewStyle {
@@ -136,6 +137,7 @@ export function Composer({ tag }: { tag: string }): React.JSX.Element {
           />
           {recording ? <VoiceRecording since={recordingSince} onCancel={cancel} /> : null}
         </View>
+        <StopAnswer tag={tag} />
         {working ? null : (
           <>
             <VoiceButtons tag={tag} />

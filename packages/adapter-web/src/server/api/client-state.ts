@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import type { AdapterContext, Conversation, CoreEvent } from '@scherff/sdk'
+import type { AdapterContext, Conversation, CoreEvent, Ulid } from '@scherff/sdk'
 import type { Folder, FolderArrangeRequest, FoldersState, Notification, Prefs, SocketFrame } from '@scherff/client/schemas'
 import { createNotifier } from '../notifications/notifier'
 import { createChains } from '../prefs/chains'
@@ -24,6 +24,7 @@ export interface ClientState {
   arrange(request: FolderArrangeRequest): Promise<'ok' | 'missing' | 'cycle'>
   expectLaunch(folderId: string): Promise<string | undefined>
   forgetLaunch(ref: string): void
+  placeLaunch(ref: string, conversationId: Ulid | undefined): Promise<void>
   start(): void
   stop(): void
 }
@@ -86,7 +87,7 @@ function folderMethods(parts: Parts): Pick<ClientState, 'createFolder' | 'update
 function launchPlacement(parts: Parts): {
   expect(folderId: string): Promise<string | undefined>
   forget(ref: string): void
-  onLaunched(event: Extract<CoreEvent, { type: 'session.launched' }>): Promise<void>
+  place(ref: string, conversationId: Ulid | undefined): Promise<void>
 } {
   const { folders, placements, serial } = parts
   const pending = new Map<string, string>()
@@ -100,11 +101,10 @@ function launchPlacement(parts: Parts): {
     forget(ref) {
       pending.delete(ref)
     },
-    async onLaunched(event) {
-      const folderId = pending.get(event.ref)
+    async place(ref, conversationId) {
+      const folderId = pending.get(ref)
       if (folderId === undefined) return
-      pending.delete(event.ref)
-      const { conversationId } = event
+      pending.delete(ref)
       if (conversationId === undefined) return
       await serial(async () => {
         if (!(await folders.list()).some((folder) => folder.id === folderId)) return
@@ -165,7 +165,7 @@ export function createClientState(ctx: AdapterContext, push: (frame: SocketFrame
   const launches = launchPlacement(parts)
   const notifier = createNotifier({ ctx, folders, placements, prefs, retentionMs, push, onCreated: onNotify })
   const follower = followPlacements(ctx, async (event) => {
-    if (event.type === 'session.launched') await launches.onLaunched(event)
+    if (event.type === 'session.launched') await launches.place(event.ref, event.conversationId)
     else if (event.type === 'conversation.opened' || event.type === 'conversation.updated') await chain(event.conversation)
     else return false
     return true
@@ -193,6 +193,7 @@ export function createClientState(ctx: AdapterContext, push: (frame: SocketFrame
     forgetLaunch: (ref) => {
       launches.forget(ref)
     },
+    placeLaunch: (ref, conversationId) => launches.place(ref, conversationId),
     start() {
       notifier.start().catch((error: unknown) => {
         ctx.log({ level: 'error', message: 'notifications failed to start', data: { error: String(error) } })

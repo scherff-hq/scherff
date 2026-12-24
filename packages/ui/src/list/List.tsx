@@ -9,7 +9,7 @@ import { useShell } from '../shell/Shell'
 import { framePadding } from '../ui/edges'
 import { useSafeInsets } from '../ui/safe'
 import { Alerts } from './Alerts'
-import { AskProvider, useFolderActions } from './Ask'
+import { AskProvider, useConfirm, useFolderActions } from './Ask'
 import { useCollapsed } from './collapsedStore'
 import { DragProvider } from './Drag'
 import { arranger } from './drop'
@@ -21,10 +21,12 @@ export interface ListProps {
   onOpen: (tag: string) => void
   ask?: Ask
   lead?: ReactNode
+  onMoveChat?: (conversationId: string) => void
 }
 
-function Body({ onOpen, lead }: { onOpen: (tag: string) => void; lead: ReactNode }): React.JSX.Element {
-  const { state, api, host } = useSession()
+function Body({ onOpen, lead, onMoveChat }: Omit<ListProps, 'ask'>): React.JSX.Element {
+  const { state, api, host, toast } = useSession()
+  const confirm = useConfirm()
   const web = host.platform === 'web' || host.platform === 'desktop'
   const menu = useMenu()
   const actions = useFolderActions()
@@ -34,7 +36,11 @@ function Body({ onOpen, lead }: { onOpen: (tag: string) => void; lead: ReactNode
   const safe = useSafeInsets()
   const [query, setQuery] = useState('')
   const deps = useMemo(() => ({ state, api, actions }), [state, api, actions])
-  const menuDeps = useMemo(() => ({ state, menu, arrange: arranger(deps), actions, beside: web && !narrow }), [state, menu, deps, actions, web, narrow])
+  const server = useMemo(() => ({ env: { state, api, toast }, menu, confirm, move: onMoveChat }), [state, api, toast, menu, confirm, onMoveChat])
+  const menuDeps = useMemo(
+    () => ({ state, menu, arrange: arranger(deps), actions, beside: web && !narrow, server }),
+    [state, menu, deps, actions, web, narrow, server],
+  )
   const needle = query.trim().toLocaleLowerCase(state.locale)
   return (
     <DragProvider
@@ -62,11 +68,11 @@ function Body({ onOpen, lead }: { onOpen: (tag: string) => void; lead: ReactNode
   )
 }
 
-export function List({ onOpen, ask, lead }: ListProps): React.JSX.Element {
+export function List({ onOpen, ask, lead, onMoveChat }: ListProps): React.JSX.Element {
   return (
     <AskProvider {...(ask === undefined ? {} : { ask })}>
       <MenuProvider>
-        <Body onOpen={onOpen} lead={lead ?? null} />
+        <Body onOpen={onOpen} lead={lead ?? null} {...(onMoveChat === undefined ? {} : { onMoveChat })} />
       </MenuProvider>
     </AskProvider>
   )

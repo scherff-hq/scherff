@@ -2,6 +2,8 @@ import { canOpenBeside, openBeside, openPanes, data, folderLive, folderOf, isIns
 import type { FolderActions, Shown, State } from '@scherff/client'
 import type { Conversation } from '@scherff/sdk/browser'
 import type { Folder } from '@scherff/client/schemas'
+import { serverChatItems } from '../chat/serverMenu'
+import type { ServerMenuDeps } from '../chat/serverMenu'
 import type { arranger } from './drop'
 import type { MenuApi, MenuItem } from './menuTypes'
 import type { Point } from './press'
@@ -12,6 +14,7 @@ export interface MenuDeps {
   arrange: ReturnType<typeof arranger>
   actions: FolderActions
   beside: boolean
+  server: ServerMenuDeps
 }
 
 function choices(state: State, exclude: string | undefined, current: string | null, pick: (folderId: string | null) => void): MenuItem[] {
@@ -76,6 +79,9 @@ export function conversationMenu(deps: MenuDeps, conversation: Conversation, at:
       },
     },
     { label: ui(pinned ? 'conversation.unpin' : 'conversation.pin'), run: () => void actions.setPinned(conversation.id, !pinned) },
+    ...serverChatItems(deps.server, conversation.id, at, () => {
+      conversationMenu(deps, conversation, at)
+    }),
   ])
 }
 

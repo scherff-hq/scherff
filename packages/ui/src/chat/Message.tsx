@@ -1,4 +1,4 @@
-import { messageTime, tickOf, ui } from '@scherff/client'
+import { authorName, messageTime, tickOf, ui } from '@scherff/client'
 import type { Locale, Message } from '@scherff/sdk/browser'
 import { memo, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
@@ -11,6 +11,7 @@ import { data } from '../ui/data'
 import { Icon } from '../ui/Icon'
 import { Animate } from '../ui/Animate'
 import { useLayout } from '../layout'
+import { useAppState } from '../session'
 import { floating } from '../shell/floating'
 import { useChatHooks } from './hooks'
 import { Tail } from './Tail'
@@ -145,11 +146,13 @@ function ToolsLive({ message, own, shown, held, late }: { message: Message; own:
 }
 
 function Who({ message }: { message: Message }) {
-  return message.author.kind === 'plugin' ? (
+  useAppState((state) => state.locale)
+  const name = authorName(message)
+  return name === undefined ? null : (
     <Text testID="who" style={styles.who}>
-      {message.author.plugin}
+      {name}
     </Text>
-  ) : null
+  )
 }
 
 function Blocks({ message }: { message: Message }) {

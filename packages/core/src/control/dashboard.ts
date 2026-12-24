@@ -2,6 +2,7 @@ import type { ProviderAccount, Usage } from '@scherff/protocol'
 import type {
   AlarmEntry,
   AlarmLimits,
+  ChatPanel,
   DashboardAction,
   JobEntry,
   DashboardState,
@@ -40,6 +41,10 @@ export interface ConnectionSource {
 
 export interface GuardSource {
   panel(): Promise<GuardPanel>
+}
+
+export interface ChatSource {
+  panel(): Promise<ChatPanel>
 }
 
 export interface ToolkitSource {
@@ -108,6 +113,7 @@ export class Dashboard {
   private toolkit: ToolkitSource | undefined
   private connections: ConnectionSource | undefined
   private guard: GuardSource | undefined
+  private chat: ChatSource | undefined
   private readonly failure: (e: unknown) => void
 
   constructor(
@@ -155,6 +161,11 @@ export class Dashboard {
 
   setGuard(source: GuardSource): void {
     this.guard = source
+    this.schedule()
+  }
+
+  setChat(source: ChatSource): void {
+    this.chat = source
     this.schedule()
   }
 
@@ -216,16 +227,18 @@ export class Dashboard {
     )
   }
 
-  private async panels(): Promise<Pick<DashboardState, 'memory' | 'toolkit' | 'connections' | 'guard'>> {
+  private async panels(): Promise<Pick<DashboardState, 'memory' | 'toolkit' | 'connections' | 'guard' | 'chat'>> {
     const memory = await this.memory?.panel()
     const toolkit = await this.toolkit?.panel()
     const connections = await this.connections?.panel()
     const guard = await this.guard?.panel()
+    const chat = await this.chat?.panel()
     return {
       ...(memory === undefined ? {} : { memory }),
       ...(toolkit === undefined ? {} : { toolkit }),
       ...(connections === undefined ? {} : { connections }),
       ...(guard === undefined ? {} : { guard }),
+      ...(chat === undefined ? {} : { chat }),
     }
   }
 

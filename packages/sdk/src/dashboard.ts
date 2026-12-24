@@ -1,5 +1,6 @@
 import {
   accountApiSchema,
+  connectionModelSchema,
   hubConnectionSchema,
   installableProviderSchema,
   memorySettingsSchema,
@@ -120,6 +121,13 @@ export const guardPanelSchema = z.object({ ready: z.boolean() })
 
 export type GuardPanel = z.infer<typeof guardPanelSchema>
 
+export const chatPanelSchema = z.object({
+  connections: z.array(z.object({ id: z.string(), label: z.string(), kind: z.string(), models: z.array(connectionModelSchema), error: z.string().optional() })),
+  conversations: z.array(z.object({ conversationId: ulidSchema, connectionId: z.string(), model: z.string(), answering: z.boolean() })),
+})
+
+export type ChatPanel = z.infer<typeof chatPanelSchema>
+
 export const dashboardStateSchema = z.object({
   mode: modeSchema,
   mirror: mirrorLevelSchema,
@@ -134,6 +142,7 @@ export const dashboardStateSchema = z.object({
   toolkit: toolkitPanelSchema.optional(),
   connections: z.array(connectionPanelSchema).optional(),
   guard: guardPanelSchema.optional(),
+  chat: chatPanelSchema.optional(),
   plugins: z.array(pluginButtonSchema).refine(withinPerPluginCap, { error: 'too many buttons for one plugin' }).default([]),
 })
 

@@ -1,3 +1,4 @@
+import { isFinishedChatAnswer, isUnfinishedChatAnswer } from '@scherff/sdk'
 import type { AdapterContext, CoreEvent, Message, ReadStateEntry } from '@scherff/sdk'
 import { previewOf } from '@scherff/client'
 import type { Folder, Notification, SocketFrame } from '@scherff/client/schemas'
@@ -70,7 +71,7 @@ async function unreadMessages(ctx: AdapterContext, entry: ReadStateEntry): Promi
 
 async function build(deps: NotifierDeps, message: Message): Promise<Notification | undefined> {
   const { ctx, folders, placements, prefs } = deps
-  if (message.author.kind === 'user' || message.deletedAt !== undefined) return undefined
+  if (message.author.kind === 'user' || message.deletedAt !== undefined || isUnfinishedChatAnswer(message)) return undefined
   const conversation = (await ctx.conversations()).find((item) => item.id === message.conversationId)
   if (conversation === undefined) return undefined
   const control = conversation.kind === 'control'
@@ -140,7 +141,7 @@ export function createNotifier(deps: NotifierDeps): Notifier {
   }
 
   async function handle(event: CoreEvent): Promise<void> {
-    if (event.type === 'message.created') await created(event.message)
+    if (event.type === 'message.created' || (event.type === 'message.updated' && isFinishedChatAnswer(event.message))) await created(event.message)
     if (event.type !== 'resync') await ctx.kv.put(CURSOR_KEY, { seq: event.seq })
   }
 

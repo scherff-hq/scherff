@@ -1,3 +1,4 @@
+import { CHAT_PLUGIN } from '@scherff/sdk'
 import type { AdapterContext, IntentResult } from '@scherff/sdk'
 import { intentRequestSchema } from '@scherff/client/schemas'
 import type { IntentRequest } from '@scherff/client/schemas'
@@ -13,17 +14,19 @@ async function startInFolder(
   folderId: string,
 ): Promise<Response> {
   const { action } = intent
-  if (action.type !== 'session.start') return badRequest()
+  const chat = action.type === 'plugin.action' && action.plugin === CHAT_PLUGIN && action.kind === 'start'
+  if (action.type !== 'session.start' && !chat) return badRequest()
   const ref = await state.expectLaunch(folderId)
   if (ref === undefined) return badRequest()
   let result: IntentResult
   try {
-    result = await ctx.send({ type: 'perform', action: { ...action, ref } })
+    result = await ctx.send({ type: 'perform', action: action.type === 'session.start' ? { ...action, ref } : action })
   } catch (error) {
     state.forgetLaunch(ref)
     throw error
   }
   if (!result.ok) state.forgetLaunch(ref)
+  else if (chat) await state.placeLaunch(ref, result.conversationId)
   return answer(result)
 }
 

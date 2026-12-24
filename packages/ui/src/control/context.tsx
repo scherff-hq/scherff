@@ -15,10 +15,12 @@ interface ControlFlows {
   addRepo: () => void
   addMachine: () => void
   addAccount: () => void
+  moveChat: (conversationId: string) => void
 }
 
 type DialogKind = 'new' | 'resume' | 'machine' | 'account'
 export type DialogHost = 'santral' | 'body'
+type Dialog = { host: DialogHost } & ({ kind: DialogKind } | { kind: 'move'; conversationId: string })
 
 interface SessionSheetState {
   id: string | undefined
@@ -31,7 +33,7 @@ interface SessionSheetState {
 export interface Control {
   sessionSheet: SessionSheetState
   open: boolean
-  dialog: { kind: DialogKind; host: DialogHost } | undefined
+  dialog: Dialog | undefined
   closeDialog: () => void
   repoRun: number
   login: LoginRun
@@ -74,6 +76,9 @@ function useFlows(open: boolean): Pick<Control, 'dialog' | 'closeDialog' | 'repo
       },
       addAccount: () => {
         setDialog({ kind: 'account', host: open ? 'santral' : 'body' })
+      },
+      moveChat: (conversationId) => {
+        setDialog({ kind: 'move', conversationId, host: open ? 'santral' : 'body' })
       },
     }),
     [open],

@@ -57,6 +57,7 @@ export const intentResultSchema = z.union([
   z.object({
     ok: z.literal(true),
     messageId: ulidSchema.optional(),
+    conversationId: ulidSchema.optional(),
     consumed: z.boolean().optional(),
     issued: issuedMachineSchema.optional(),
     subagents: subagentSnapshotSchema.optional(),

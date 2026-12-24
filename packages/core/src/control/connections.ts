@@ -26,7 +26,7 @@ export class ConnectionHub {
   private readonly send: typeof fetch
   private readonly base: string
   private queue: Promise<unknown> = Promise.resolve()
-  private changed: () => void = () => undefined
+  private readonly listeners = new Set<() => void>()
 
   constructor(
     private readonly deps: ControlDeps,
@@ -37,8 +37,13 @@ export class ConnectionHub {
     this.base = (options.upstream ?? ANTHROPIC_BASE).replace(/\/$/, '')
   }
 
-  onChange(listener: () => void): void {
-    this.changed = listener
+  onChange(listener: () => void): () => void {
+    this.listeners.add(listener)
+    return () => this.listeners.delete(listener)
+  }
+
+  private changed(): void {
+    for (const listener of this.listeners) listener()
   }
 
   async panel(): Promise<ConnectionPanel[] | undefined> {

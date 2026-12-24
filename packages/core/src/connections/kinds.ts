@@ -119,10 +119,15 @@ export function routeOf(kind: ConnectionKind): KindRoute {
   return ROUTES[kind]
 }
 
-function probeRequest(kind: ConnectionKind, baseUrl: string, key: string | undefined): { url: string; headers: Headers } {
+export function modelListHeaders(kind: ConnectionKind, key: string | undefined): Headers {
   const headers = new Headers()
   if (kind === 'anthropic') headers.set('anthropic-version', '2023-06-01')
   routeOf(kind).authorize(headers, key)
+  return headers
+}
+
+function probeRequest(kind: ConnectionKind, baseUrl: string, key: string | undefined): { url: string; headers: Headers } {
+  const headers = modelListHeaders(kind, key)
   if (kind === 'anthropic') return { url: `${baseUrl}/v1/models?limit=1`, headers }
   if (kind === 'gemini') return { url: `${baseUrl}/v1beta/models?pageSize=1`, headers }
   return { url: `${baseUrl}/models`, headers }
@@ -156,14 +161,18 @@ async function geminiKeyInvalid(response: Response): Promise<boolean> {
   }
 }
 
+export async function keyRejected(kind: ConnectionKind, response: Response): Promise<boolean> {
+  if (kind === 'gemini' && response.status === BAD_REQUEST && (await geminiKeyInvalid(response))) return true
+  await response.body?.cancel().catch(() => undefined)
+  return REJECTED.has(response.status)
+}
+
 export async function probe(kind: ConnectionKind, baseUrl: string, key: string | undefined, send: typeof fetch, needsContext = false): Promise<ProbeResult> {
   try {
     const { url, headers } = probeRequest(kind, baseUrl, key)
     const response = await send(url, { method: 'GET', headers, redirect: 'manual', signal: AbortSignal.timeout(CHECK_TIMEOUT_MS) })
     if (response.status >= MIN_OK && response.status <= MAX_OK) return await listed(response, needsContext)
-    if (kind === 'gemini' && response.status === BAD_REQUEST && (await geminiKeyInvalid(response))) return 'connection_key_rejected'
-    await response.body?.cancel()
-    return REJECTED.has(response.status) ? 'connection_key_rejected' : 'connection_unreachable'
+    return (await keyRejected(kind, response)) ? 'connection_key_rejected' : 'connection_unreachable'
   } catch {
     return 'connection_unreachable'
   }

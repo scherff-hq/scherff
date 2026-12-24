@@ -45,7 +45,10 @@ import { createToolkitSecrets } from './toolkit/secrets'
 import { createMcpProxy } from './toolkit/mcp-proxy'
 import { PermissionGuard, createGuardSecrets } from './interact/guard'
 import { createConnectionSecrets } from './connections/connection-store'
-import { createModelProxy } from './connections/model-proxy'
+import { createModelRelay } from './connections/model-proxy'
+import type { ModelRelay } from './connections/model-proxy'
+import { createChatPlugin } from './chat/plugin'
+import type { ChatPlugin } from './chat/plugin'
 
 export interface AssembleOptions {
   home: string
@@ -256,21 +259,41 @@ function pluginServices(options: AssembleOptions, base: Base, modules: Modules, 
   }
 }
 
-function proxies(options: AssembleOptions, control: Control, log: AssembleOptions['log']): Pick<WsServerOptions, 'mcp' | 'model'> {
+function modelRelay(options: AssembleOptions, control: Control): ModelRelay {
+  return createModelRelay({
+    settings: options.store.settings,
+    tokens: options.store.toolkitTokens,
+    secrets: control.connections.secrets,
+    log: options.log('model'),
+  })
+}
+
+function chatOf(options: AssembleOptions, base: Base, control: Control, relay: ModelRelay): ChatPlugin {
+  const chat = createChatPlugin({
+    store: options.store,
+    records: base.records,
+    ask: relay.ask,
+    secrets: control.connections.secrets,
+    dashboard: control.dashboard,
+    connections: control.connections,
+    clock: options.clock,
+    locale: options.config.locale,
+    log: options.log,
+  })
+  control.dashboard.setChat(chat)
+  return chat
+}
+
+function proxies(options: AssembleOptions, control: Control, relay: ModelRelay): Pick<WsServerOptions, 'mcp' | 'model'> {
   return {
     mcp: createMcpProxy({
       settings: options.store.settings,
       tokens: options.store.toolkitTokens,
       secrets: control.toolkit.secrets,
-      log: log('mcp'),
+      log: options.log('mcp'),
       allowLoopbackHttp: options.allowLoopbackHttp ?? false,
     }),
-    model: createModelProxy({
-      settings: options.store.settings,
-      tokens: options.store.toolkitTokens,
-      secrets: control.connections.secrets,
-      log: log('model'),
-    }),
+    model: relay.proxy,
   }
 }
 
@@ -292,6 +315,8 @@ export async function assemble(options: AssembleOptions): Promise<Assembled> {
     log,
     plugins: services,
   })
+  const relay = modelRelay(options, control)
+  const chat = chatOf(options, base, control, relay)
   let server: WsServer | undefined
   const shutdown = async (): Promise<void> => {
     base.stopLinks()
@@ -307,7 +332,7 @@ export async function assemble(options: AssembleOptions): Promise<Assembled> {
   }
   try {
     await control.chat.conversationId()
-    await host.start(options.adapters, options.plugins)
+    await host.start(options.adapters, [chat, ...options.plugins])
     await control.memory.start()
     server = new WsServer({
       port: config.port,
@@ -318,7 +343,7 @@ export async function assemble(options: AssembleOptions): Promise<Assembled> {
         base.links.connect(conn)
       },
       http: (req, rest, machine) => serveMemoryGit(req, rest, machine.id, hubRepo),
-      ...proxies(options, control, log),
+      ...proxies(options, control, relay),
       onError: failure,
       log: failure,
     })

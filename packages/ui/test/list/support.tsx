@@ -50,6 +50,7 @@ export interface RigOptions {
   extra?: React.ReactNode
   keepStorage?: boolean
   insets?: Insets
+  onMoveChat?: (conversationId: string) => void
 }
 
 export function folder(id: string, name: string, extra: Partial<Folder> = {}): Folder {
@@ -117,6 +118,7 @@ export function rig(options: RigOptions = {}): ListRig {
   })
   fake.on('GET', 'prefs', () => ({ body: stored.prefs }))
   fake.on('POST', 'folders/arrange', () => ({ body: {} }))
+  fake.on('POST', 'intent', () => ({ body: { ok: true } }))
   fake.on('GET', 'folders', () => ({ body: { folders: state.folders, placements: state.placements } }))
   const api = createApiClient({ fetch: fake.fetch, base: '/app/' })
   const toasts: string[] = []
@@ -156,6 +158,7 @@ export function rig(options: RigOptions = {}): ListRig {
         <SessionContext.Provider value={session}>
           <List
             ask={ask}
+            {...(options.onMoveChat === undefined ? {} : { onMoveChat: options.onMoveChat })}
             onOpen={(tag) => {
               opened.tags.push(tag)
             }}

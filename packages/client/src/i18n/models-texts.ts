@@ -1,4 +1,5 @@
 import { GUARD_KEYS, guardEn, guardTr } from './guard-texts'
+import { SERVER_KEYS, serverEn, serverTr } from './server-texts'
 
 export const MODELS_KEYS = [
   'models.empty',
@@ -32,6 +33,7 @@ export const MODELS_KEYS = [
   'models.paid',
   'models.no_models',
   ...GUARD_KEYS,
+  ...SERVER_KEYS,
 ] as const
 
 export type ModelsKey = (typeof MODELS_KEYS)[number]
@@ -68,6 +70,7 @@ export const modelsEn: Record<ModelsKey, string> = {
   'models.paid': 'This connection is paid, the cost is charged to the API account',
   'models.no_models': 'This machine has not reported any models for this connection yet, so a session cannot start with it',
   ...guardEn,
+  ...serverEn,
 }
 
 export const modelsTr: Record<ModelsKey, string> = {
@@ -102,4 +105,5 @@ export const modelsTr: Record<ModelsKey, string> = {
   'models.paid': 'Bu bağlantı ücretlidir, harcama API hesabından düşer',
   'models.no_models': 'Bu makine bu bağlantı için henüz model bildirmedi, bu yüzden bununla oturum başlatılamaz',
   ...guardTr,
+  ...serverTr,
 }

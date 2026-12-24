@@ -229,3 +229,26 @@ describe('keeping notifications', () => {
     ])
   })
 })
+
+describe('answers of the hub chat', () => {
+  const answer = (n: number, text: string, notify: boolean): Message => agent(n, ulid(1), text, { author: { kind: 'plugin', plugin: 'chat' }, notify })
+
+  test('an answer notifies once, when it is finished, with its final text', async () => {
+    const { core, notifier, pushed } = await setup()
+    core.emit({ type: 'message.created', message: answer(10, 'Half', false) })
+    core.emit({ type: 'message.updated', message: answer(10, 'Half an ans', false) })
+    await settled()
+    expect(await notifier.list()).toEqual([])
+    core.emit({ type: 'message.updated', message: answer(10, 'Whole answer', true) })
+    core.emit({ type: 'message.updated', message: answer(10, 'Whole answer', true) })
+    await settled()
+    expect(pushed.map((item) => [item.messageId, item.preview])).toEqual([[ulid(10), 'Whole answer']])
+  })
+
+  test('an update of any other message still notifies nothing', async () => {
+    const { core, notifier } = await setup()
+    core.emit({ type: 'message.updated', message: agent(10, ulid(1), 'edited', { notify: true }) })
+    await settled()
+    expect(await notifier.list()).toEqual([])
+  })
+})

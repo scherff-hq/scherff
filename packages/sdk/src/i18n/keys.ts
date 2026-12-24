@@ -51,6 +51,23 @@ export const HANDOFF_KEYS = [
 export const HANDOFF_STEP_KEYS = ['flush', 'prepare', 'check', 'wip', 'stop', 'transfer', 'resume'] as const
 
 const OWN_CODES = [
+  'chat_new',
+  'chat_stopped',
+  'chat_interrupted',
+  'chat_key_rejected',
+  'chat_limit',
+  'chat_unreachable',
+  'chat_connection_removed',
+  'chat_too_long',
+  'chat_failed',
+  'chat_empty',
+  'chat_cut',
+  'chat_trimmed',
+  'chat_file_unsupported',
+  'chat_file_too_large',
+  'chat_moving',
+  'chat_move_prompt',
+  'button_retry',
   'session_ended',
   'session_busy',
   'awaiting_answer',

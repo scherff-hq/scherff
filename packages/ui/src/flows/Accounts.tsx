@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { StyleSheet } from 'react-native'
 import { accountsOf, pickAccount, ui } from '@scherff/client'
-import type { Account, Machine } from '@scherff/client'
+import type { Account, Machine, Shown } from '@scherff/client'
 import { Choice } from './Choice'
 import type { Option } from './Choice'
 import { tokens } from '../theme/tokens'
@@ -65,10 +65,10 @@ export function ProviderChoice({ prefix, target }: { prefix: string; target: Tar
   )
 }
 
-function PaidNote({ testID }: { testID: string }): React.JSX.Element {
+export function PaidNote({ testID, text }: { testID: string; text: Shown }): React.JSX.Element {
   return (
     <Txt testID={testID} style={styles.note}>
-      {ui('models.paid')}
+      {text}
     </Txt>
   )
 }
@@ -96,7 +96,7 @@ export function AccountChoice({
         onChange={target.pickAccount}
         hidden={target.accounts.length < 2}
       />
-      {paid ? <PaidNote testID={`${prefix}-paid`} /> : null}
+      {paid ? <PaidNote testID={`${prefix}-paid`} text={ui('models.paid')} /> : null}
     </>
   )
 }

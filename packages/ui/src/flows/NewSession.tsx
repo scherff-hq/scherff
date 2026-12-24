@@ -1,19 +1,21 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import type { Dispatch, SetStateAction } from 'react'
-import { StyleSheet } from 'react-native'
-import { data as shown, perform, ui } from '@scherff/client'
-import type { Machine } from '@scherff/client'
+import { data as shown, perform, performFor, select, serverAction, ui } from '@scherff/client'
+import type { Machine, ServerConnection } from '@scherff/client'
 import { useAppState, useSession } from '../session'
-import { connectionError } from '../control/Connections'
-import { AccountChoice, ProviderChoice, useTarget } from './Accounts'
+import { useTarget } from './Accounts'
 import type { Target } from './Accounts'
-import { Choice } from './Choice'
-import { tokens } from '../theme/tokens'
-import { Txt } from '../ui/Txt'
 import { Dialog, Field, FootButton, Label, onButton } from './Dialog'
 import { FolderPicker } from './FolderPicker'
+import { MachineChoice, SessionFields, favoriteOf, launchOf, machineOptions } from './MachineFields'
+import { useAccountModel } from './ModelChoice'
+import { ServerFields, useServerPick } from './ServerFields'
+import type { ServerPick } from './ServerFields'
+import { useSubmit } from './useSubmit'
 
 const NAME_MAX = 80
+const SERVER = 'server:'
+const NO_CONNECTIONS: ServerConnection[] = []
 
 interface StartInput {
   target: Target
@@ -21,89 +23,27 @@ interface StartInput {
   name: string
   group: string | undefined
   model: string | undefined
-  onClose: () => void
+  server: ServerPick | undefined
 }
 
-function useStart({ target, folder, name, group, model, onClose }: StartInput): { busy: boolean; start: () => void } {
+function useStart({ target, folder, name, group, model, server }: StartInput): () => Promise<boolean> {
   const session = useSession()
-  const [busy, setBusy] = useState(false)
-  const alive = useRef(true)
-  useEffect(
-    () => () => {
-      alive.current = false
-    },
-    [],
-  )
-  const start = (): void => {
-    if (folder === '' || busy || (model === undefined && target.accounts.find((entry) => entry.id === target.accountId)?.api !== undefined)) return
-    const trimmed = name.trim().slice(0, NAME_MAX)
-    setBusy(true)
-    void perform(
-      session,
-      {
-        type: 'session.start',
-        machineId: target.machineId,
-        cwd: folder,
-        ...(target.providerId === undefined ? {} : { provider: target.providerId }),
-        ...(target.accountId === undefined ? {} : { accountId: target.accountId }),
-        ...(model === undefined ? {} : { model }),
-        ...(trimmed === '' ? {} : { name: trimmed }),
-      },
-      group,
-    )
-      .then((ok) => {
-        if (ok) onClose()
-      })
-      .finally(() => {
-        if (alive.current) setBusy(false)
-      })
+  const trimmed = name.trim().slice(0, NAME_MAX)
+  const named = trimmed === '' ? {} : { name: trimmed }
+  return async () => {
+    if (server === undefined) {
+      return perform(session, { type: 'session.start', ...launchOf(target, folder, model), ...named }, group)
+    }
+    const payload = { connectionId: server.connection?.id, model: server.model, ...named }
+    const started = await performFor(session, serverAction('start', payload), group)
+    if (started?.conversationId !== undefined) select(session.state, started.conversationId)
+    return started !== undefined
   }
-  return { busy, start }
-}
-
-function useModel(target: Target): {
-  api: NonNullable<Target['accounts'][number]['api']> | undefined
-  model: string | undefined
-  setModel: (id: string) => void
-} {
-  const [picked, setPicked] = useState<string | undefined>(undefined)
-  const api = target.accounts.find((entry) => entry.id === target.accountId)?.api
-  const model = api?.models.some((entry) => entry.id === picked) === true ? picked : api?.models[0]?.id
-  return { api, model, setModel: setPicked }
-}
-
-function ModelChoice({
-  api,
-  model,
-  setModel,
-}: {
-  api: NonNullable<ReturnType<typeof useModel>['api']>
-  model: string | undefined
-  setModel: (id: string) => void
-}): React.JSX.Element {
-  const locale = useAppState((state) => state.locale)
-  return (
-    <>
-      {api.models.length === 0 ? null : (
-        <Choice
-          id="ns-model"
-          label={ui('models.field')}
-          options={api.models.map((entry) => ({ value: entry.id, label: entry.label === '' ? entry.id : entry.label }))}
-          value={model ?? ''}
-          onChange={setModel}
-        />
-      )}
-      {model === undefined ? (
-        <Txt testID="ns-no-models" style={styles.reason}>
-          {shown(api.error === undefined ? ui('models.no_models') : `${ui('models.no_models')} (${connectionError(locale, api.error)})`)}
-        </Txt>
-      ) : null}
-    </>
-  )
 }
 
 interface FieldsProps {
   machines: Machine[]
+  connections: ServerConnection[]
   target: Target
   folder: string
   setFav: Dispatch<SetStateAction<string | undefined>>
@@ -111,35 +51,21 @@ interface FieldsProps {
   setGroup: Dispatch<SetStateAction<string | undefined>>
   name: string
   setName: (name: string) => void
-  choice: ReturnType<typeof useModel>
+  choice: ReturnType<typeof useAccountModel>
+  server: ServerPick | undefined
+  pick: ServerPick
 }
 
-function Fields({ machines, target, folder, setFav, group, setGroup, name, setName, choice }: FieldsProps): React.JSX.Element {
-  const favorites = target.machine?.favorites ?? []
+function Fields({ machines, connections, target, folder, setFav, group, setGroup, name, setName, choice, server }: FieldsProps): React.JSX.Element {
+  const places = [...machineOptions(machines), ...(connections.length === 0 ? [] : [{ value: SERVER, label: ui('server.choice') }])]
   return (
     <>
-      {machines.length > 1 ? (
-        <Choice
-          id="ns-machine"
-          label={ui('new.machine')}
-          options={machines.map((entry) => ({ value: entry.id, label: entry.online ? entry.name : `${entry.name} · ${ui('control.offline')}` }))}
-          value={target.machineId}
-          onChange={(id) => {
-            target.pickMachine(id)
-            setFav(undefined)
-          }}
-        />
-      ) : null}
-      <Choice
-        id="ns-fav"
-        label={ui('new.folder')}
-        options={favorites.map((entry) => ({ value: entry.path, label: entry.label }))}
-        value={folder}
-        onChange={setFav}
-      />
-      <ProviderChoice prefix="ns" target={target} />
-      <AccountChoice prefix="ns" target={target} keepSingle paidNote />
-      {choice.api === undefined ? null : <ModelChoice api={choice.api} model={choice.model} setModel={choice.setModel} />}
+      {places.length > 1 || server !== undefined ? <MachineChoice target={target} options={places} setFav={setFav} /> : null}
+      {server === undefined ? (
+        <SessionFields target={target} folder={folder} setFav={setFav} choice={choice} />
+      ) : (
+        <ServerFields connections={connections} pick={server} />
+      )}
       <FolderPicker id="ns-group" value={group} onChange={setGroup} />
       <Label>{shown(ui('new.name_label'))}</Label>
       <Field
@@ -155,19 +81,27 @@ function Fields({ machines, target, folder, setFav, group, setGroup, name, setNa
   )
 }
 
-export function NewSession({ onClose }: { onClose: () => void }): React.JSX.Element {
-  const session = useSession()
-  const [machines] = useState(() => session.state.dashboard?.machines ?? [])
-  const target = useTarget(machines, (machines.find((entry) => entry.online) ?? machines[0])?.id)
+function useForm(machines: Machine[], connections: ServerConnection[]) {
+  const online = machines.find((entry) => entry.online)
+  const target = useTarget(machines, online === undefined && connections.length > 0 ? SERVER : (online ?? machines[0])?.id)
   const [fav, setFav] = useState<string | undefined>(undefined)
   const [group, setGroup] = useState<string | undefined>(undefined)
   const [name, setName] = useState('')
-  const favorites = target.machine?.favorites ?? []
-  const folder = favorites.some((entry) => entry.path === fav) ? (fav ?? '') : (favorites[0]?.path ?? '')
-  const choice = useModel(target)
+  const folder = favoriteOf(target, fav)
+  const choice = useAccountModel(target)
   const model = choice.api === undefined ? undefined : choice.model
-  const { busy, start } = useStart({ target, folder, name, group, model, onClose })
-  const blocked = choice.api !== undefined && model === undefined
+  const pick = useServerPick(connections)
+  const server = target.machineId === SERVER && connections.length > 0 ? pick : undefined
+  const blocked = server === undefined ? folder === '' || (choice.api !== undefined && model === undefined) : server.model === undefined
+  return { target, folder, setFav, group, setGroup, name, setName, choice, model, pick, server, blocked }
+}
+
+export function NewSession({ onClose }: { onClose: () => void }): React.JSX.Element {
+  const session = useSession()
+  const [machines] = useState(() => session.state.dashboard?.machines ?? [])
+  const connections = useAppState((state) => state.dashboard?.chat?.connections) ?? NO_CONNECTIONS
+  const form = useForm(machines, connections)
+  const { busy, start } = useSubmit(useStart(form), form.blocked, onClose)
   return (
     <Dialog
       testID="newses"
@@ -182,25 +116,11 @@ export function NewSession({ onClose }: { onClose: () => void }): React.JSX.Elem
       foot={
         <>
           <FootButton testID="ns-cancel" label={ui('new.cancel')} onPress={onClose} />
-          <FootButton testID="ns-start" label={ui('new.start')} onPress={start} primary disabled={folder === '' || blocked} busy={busy} />
+          <FootButton testID="ns-start" label={ui('new.start')} onPress={start} primary disabled={form.blocked} busy={busy} />
         </>
       }
     >
-      <Fields
-        machines={machines}
-        target={target}
-        folder={folder}
-        setFav={setFav}
-        group={group}
-        setGroup={setGroup}
-        name={name}
-        setName={setName}
-        choice={choice}
-      />
+      <Fields machines={machines} connections={connections} {...form} />
     </Dialog>
   )
 }
-
-const styles = StyleSheet.create({
-  reason: { color: tokens.color.err, fontSize: 13, lineHeight: 17.0625 },
-})

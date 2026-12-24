@@ -1,7 +1,7 @@
 import { memo } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 import type { GestureResponderEvent } from 'react-native'
-import { data, liveStateText, liveTapHint, ui } from '@scherff/client'
+import { data, liveStateText, liveTapHint, pluginTitle, ui } from '@scherff/client'
 import type { Folder } from '@scherff/client/schemas'
 import type { FolderActions, FolderLiveState } from '@scherff/client'
 import { motion } from '../theme/motion'
@@ -210,18 +210,19 @@ export function PluginRow({
   lines: number
   onToggle: (plugin: string) => void
 }): React.JSX.Element {
+  const title = pluginTitle(plugin)
   return (
     <Grip
       item={{ kind: 'folder', id: `plugin:${plugin}` }}
       testID={`plugin-${plugin}`}
-      title={plugin}
+      title={title}
       onTap={() => {
         onToggle(plugin)
       }}
     >
       {({ hover, mark }) => (
         <View style={[styles.row, { marginLeft: 6 }, rail && styles.rail, hover && styles.hover, markStyle(mark)]}>
-          <FolderHead collapsed={collapsed} turned={turned} rail={rail} lines={lines} name={plugin} />
+          <FolderHead collapsed={collapsed} turned={turned} rail={rail} lines={lines} name={title} />
           {unread > 0 ? <Badge count={unread} mute={false} small selected={false} rail={rail} /> : null}
         </View>
       )}

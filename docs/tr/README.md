@@ -133,6 +133,7 @@ Makine panelde Santral altında görünür. Sonra telefon uygulamasını kurup e
 | İş kartları: uzun işlerin ilerleyişi ve sağlığı       | [jobs.md](jobs.md)                                                                         |
 | Sağlayıcılar arası ortak hafıza (isteğe bağlı pratik) | [shared-memory.md](shared-memory.md)                                                       |
 | Araç takımı: her makine için tek MCP sunucu listesi   | [toolkit.md](toolkit.md)                                                                   |
+| Bilgisayarsız sohbet                                  | [chat.md](chat.md)                                                                         |
 
 Telefon uygulamasının kendi deposu var: [scherff-hq/scherff-mobile](https://github.com/scherff-hq/scherff-mobile).
 

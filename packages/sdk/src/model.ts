@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { actionButtonSchema } from './actions'
 import { blockSchema } from './blocks'
 import { ulidSchema } from './ids'
+import { CHAT_PLUGIN } from './chat-plugin'
 
 export const CONVERSATION_KINDS = ['session', 'control', 'plugin'] as const
 
@@ -57,6 +58,20 @@ export const messageSchema = z.object({
 })
 
 export type Message = z.infer<typeof messageSchema>
+
+export { CHAT_PLUGIN }
+
+function isChatAnswer(message: Pick<Message, 'author'>): boolean {
+  return message.author.kind === 'plugin' && message.author.plugin === CHAT_PLUGIN
+}
+
+export function isUnfinishedChatAnswer(message: Pick<Message, 'author' | 'notify'>): boolean {
+  return isChatAnswer(message) && !message.notify
+}
+
+export function isFinishedChatAnswer(message: Pick<Message, 'author' | 'notify'>): boolean {
+  return isChatAnswer(message) && message.notify
+}
 
 export const fileRefSchema = z.object({
   fileId: ulidSchema,

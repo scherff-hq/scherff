@@ -113,3 +113,32 @@ test('a launch the core refuses forgets its ref and an unknown folder is refused
   expect(wrongAction.status).toBe(400)
   expect(core.sent).toHaveLength(sent)
 })
+
+const startChat = { type: 'plugin.action', plugin: 'chat', kind: 'start', payload: { connectionId: 'c1', model: 'm-1' } } as const
+
+test('a server chat started with a folder lands in it from the answer of the core', async () => {
+  const { core, site, cookie } = await up()
+  const folderId = await createFolder(site, cookie, 'Work')
+  core.reply = () => ({ ok: true, conversationId: ulid(11) })
+  const response = await post(site, '/api/intent', cookie, { type: 'perform', action: startChat, folderId })
+  expect(await response.json()).toEqual({ ok: true, conversationId: ulid(11) })
+  expect(core.sent.at(-1)).toEqual({ type: 'perform', action: startChat })
+  expect(await placed(site, cookie, 1)).toEqual([{ conversationId: ulid(11), folderId, order: 0 }])
+})
+
+test('a folder is refused for other plugin actions and unknown folders, and a refused chat places nothing', async () => {
+  const { core, site, cookie } = await up()
+  const folderId = await createFolder(site, cookie, 'Work')
+  for (const [action, folder] of [
+    [{ ...startChat, plugin: 'alpha' }, folderId],
+    [{ ...startChat, kind: 'close' }, folderId],
+    [startChat, 'nope'],
+  ] as const) {
+    expect((await post(site, '/api/intent', cookie, { type: 'perform', action, folderId: folder })).status).toBe(400)
+  }
+  expect(core.sent).toHaveLength(0)
+  core.reply = () => ({ ok: false, code: 'connection_unknown' })
+  await post(site, '/api/intent', cookie, { type: 'perform', action: startChat, folderId })
+  await Bun.sleep(30)
+  expect((await foldersOf(site, cookie)).placements).toEqual([])
+})

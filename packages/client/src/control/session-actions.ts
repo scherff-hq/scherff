@@ -26,14 +26,30 @@ export interface Failure {
   code: string | undefined
 }
 
-export async function attempt(env: ActionEnv, action: Action, folderId?: string): Promise<Failure | undefined> {
+type Sent = { failure: Failure } | { conversationId: string | undefined }
+
+async function send(env: ActionEnv, action: Action, folderId: string | undefined): Promise<Sent> {
   try {
     const result = await env.api.intent({ type: 'perform', action, ...(folderId === undefined ? {} : { folderId }) })
-    return result.ok ? undefined : { text: notice(env.state.locale, result.code, result.params), code: result.code }
+    return result.ok
+      ? { conversationId: result.conversationId }
+      : { failure: { text: notice(env.state.locale, result.code, result.params), code: result.code } }
   } catch (error) {
     if (!(error instanceof ApiFailure)) throw error
-    return { text: ui('chat.action_failed'), code: undefined }
+    return { failure: { text: ui('chat.action_failed'), code: undefined } }
   }
+}
+
+export async function attempt(env: ActionEnv, action: Action, folderId?: string): Promise<Failure | undefined> {
+  const sent = await send(env, action, folderId)
+  return 'failure' in sent ? sent.failure : undefined
+}
+
+export async function performFor(env: ActionEnv, action: Action, folderId?: string): Promise<{ conversationId: string | undefined } | undefined> {
+  const sent = await send(env, action, folderId)
+  if (!('failure' in sent)) return sent
+  env.toast(sent.failure.text)
+  return undefined
 }
 
 export async function perform(env: ActionEnv, action: Action, folderId?: string): Promise<boolean> {

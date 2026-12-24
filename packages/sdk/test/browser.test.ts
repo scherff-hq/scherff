@@ -16,6 +16,7 @@ test('the browser entry exposes only catalogs, formatters, the provider label an
       'ALARM_LIMIT_KEYS',
       'ALARM_LIST_MAX',
       'ALARM_RUNS_FOREVER',
+      'CHAT_PLUGIN',
       'NOTICE_CODES',
       'SEND_FILES_MAX',
       'en',
