@@ -96,6 +96,9 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: macos-26-intel
     timeout-minutes: 40
+    env:
+      MICROMAMBA_VERSION: 2.10.0-1
+      MICROMAMBA_SHA256: 0d6a447ffb45a422089b10da0ee284a975e3c511e8445d561ce527626c542324
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -103,7 +106,18 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: package.json
-      - run: brew install ffmpeg tmux
+      - name: Install prebuilt ffmpeg and tmux, which Homebrew compiles from source on Intel
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl --fail --silent --show-error --location --output micromamba "https://github.com/mamba-org/micromamba-releases/releases/download/${MICROMAMBA_VERSION}/micromamba-osx-64"
+          echo "${MICROMAMBA_SHA256}  micromamba" | shasum -a 256 --check
+          chmod +x micromamba
+          ./micromamba create --yes --quiet --no-rc --root-prefix "$PWD/mamba" --prefix "$PWD/tools" --platform osx-64 --override-channels --channel conda-forge ffmpeg=9.1.0 tmux=3.8a_
+          mkdir bin
+          ln -s "$PWD/tools/bin/ffmpeg" "$PWD/tools/bin/tmux" bin/
+          echo "$PWD/bin" >> "$GITHUB_PATH"
+          bin/ffmpeg -version
+          bin/tmux -V
       - run: bun install --frozen-lockfile
       - run: bun run check
         env:
