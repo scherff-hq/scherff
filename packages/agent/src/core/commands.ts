@@ -245,6 +245,25 @@ function providerInstallCommands(s: Services): Group<'providerInstall'> {
   }
 }
 
+function ownAgentCommands(s: Services): Group<'acpAdd' | 'acpMode' | 'acpRemove'> {
+  const service = () => {
+    const { ownAgents } = s.ctx.deps
+    if (ownAgents === undefined) throw new AgentFailure('not_implemented')
+    return ownAgents
+  }
+  return {
+    acpAdd: async (args) => ({ provider: await service().add(args) }),
+    acpMode: (args) => {
+      service().setMode(args.provider, args.mode)
+      return undefined
+    },
+    acpRemove: (args) => {
+      service().remove(args.provider)
+      return undefined
+    },
+  }
+}
+
 function memoryCommands(s: Services): Group<'memoryMoveLink' | 'memoryWiden' | 'memoryHandover'> {
   const service = () => {
     const { memory } = s.ctx.deps
@@ -280,6 +299,7 @@ function toolkitCommands(s: Services): Group<'toolkitImport' | 'toolkitReplace' 
 export function commandTable(s: Services): FullHandlers {
   return {
     ...providerInstallCommands(s),
+    ...ownAgentCommands(s),
     ...providerLoginCommands(s),
     ...bridgeCommands(s),
     ...launcherCommands(s),

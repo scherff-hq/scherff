@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { StyleSheet } from 'react-native'
 import { data as shown, ui } from '@scherff/client'
 import { addableProviders, startAddAccount } from '../control/Accounts'
@@ -7,10 +7,13 @@ import { tokens } from '../theme/tokens'
 import { Txt } from '../ui/Txt'
 import { KeyFields, useKeyForm } from './AddConnection'
 import type { KeyForm } from './AddConnection'
+import { OwnAgentFields, ownAgentMachines, useOwnAgentForm } from './AddOwnAgent'
+import type { OwnAgentForm } from './AddOwnAgent'
 import { Choice } from './Choice'
 import { Dialog, FootButton, onButton } from './Dialog'
+import { useAlive } from './useAlive'
 
-type Kind = 'subscription' | 'api'
+type Kind = 'subscription' | 'api' | 'own'
 
 function useSubscription(onClose: () => void) {
   const session = useSession()
@@ -18,13 +21,7 @@ function useSubscription(onClose: () => void) {
   const [picked, setPicked] = useState<string | undefined>(machines.length === 1 ? machines[0]?.id : undefined)
   const [provider, setProvider] = useState<string | undefined>(undefined)
   const [busy, setBusy] = useState(false)
-  const alive = useRef(true)
-  useEffect(
-    () => () => {
-      alive.current = false
-    },
-    [],
-  )
+  const alive = useAlive()
   const machine = machines.find((entry) => entry.id === picked)
   const providers = machine === undefined ? [] : addableProviders(machine)
   const providerId = providers.some((entry) => entry.id === provider) ? provider : providers[0]?.id
@@ -70,11 +67,19 @@ function SubscriptionFields({ subscription }: { subscription: Subscription }): R
   )
 }
 
-function Foot({ api, form, subscription, onClose }: { api: boolean; form: KeyForm; subscription: Subscription; onClose: () => void }): React.JSX.Element {
+function Foot({
+  form,
+  subscription,
+  onClose,
+}: {
+  form: KeyForm | OwnAgentForm | undefined
+  subscription: Subscription
+  onClose: () => void
+}): React.JSX.Element {
   return (
     <>
       <FootButton testID="aa-cancel" label={ui('new.cancel')} onPress={onClose} />
-      {api ? (
+      {form !== undefined ? (
         <FootButton
           testID="ac-save"
           label={ui('models.save')}
@@ -104,10 +109,12 @@ function Foot({ api, form, subscription, onClose }: { api: boolean; form: KeyFor
 export function AddAccount({ onClose }: { onClose: () => void }): React.JSX.Element {
   const session = useSession()
   const [withKeys] = useState(() => session.state.dashboard?.connections !== undefined)
+  const [withOwn] = useState(() => ownAgentMachines(session.state.dashboard).length > 0)
   const [kind, setKind] = useState<Kind>('subscription')
   const subscription = useSubscription(onClose)
   const form = useKeyForm(onClose)
-  const api = kind === 'api'
+  const own = useOwnAgentForm(onClose)
+  const saved = kind === 'api' ? form : kind === 'own' ? own : undefined
   return (
     <Dialog
       testID="addaccount"
@@ -116,22 +123,28 @@ export function AddAccount({ onClose }: { onClose: () => void }): React.JSX.Elem
       focusLayer
       onEnter={(el) => {
         if (onButton(el)) return false
-        void (api ? form.save() : subscription.go())
+        void (saved === undefined ? subscription.go() : saved.save())
         return true
       }}
-      foot={<Foot api={api} form={form} subscription={subscription} onClose={onClose} />}
+      foot={<Foot form={saved} subscription={subscription} onClose={onClose} />}
     >
       <Choice
         id="aa-type"
         label={ui('models.form_account_type')}
-        options={[{ value: 'subscription', label: ui('models.type_subscription') }, ...(withKeys ? [{ value: 'api', label: ui('models.type_api') }] : [])]}
+        options={[
+          { value: 'subscription', label: ui('models.type_subscription') },
+          ...(withKeys ? [{ value: 'api', label: ui('models.type_api') }] : []),
+          ...(withOwn ? [{ value: 'own', label: ui('own.type') }] : []),
+        ]}
         value={kind}
         onChange={(value) => {
           setKind(value as Kind)
         }}
-        hidden={!withKeys}
+        hidden={!withKeys && !withOwn}
       />
-      {api ? <KeyFields form={form} /> : <SubscriptionFields subscription={subscription} />}
+      {kind === 'api' ? <KeyFields form={form} /> : null}
+      {kind === 'own' ? <OwnAgentFields form={own} /> : null}
+      {kind === 'subscription' ? <SubscriptionFields subscription={subscription} /> : null}
     </Dialog>
   )
 }

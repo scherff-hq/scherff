@@ -6,7 +6,6 @@ import {
   type AgentSide,
   type AgentToHub,
   type Hello,
-  type InstallableProvider,
   type AlarmOp,
   type AlarmOutcome,
   type HookEvent,
@@ -33,7 +32,7 @@ import { MAX_BATCH_BYTES, byteSize, chunkItems, fitMirrorEvent, helloFields } fr
 import { CwdGuard } from './guard'
 import { HandoffService } from './handoff'
 import { HookRelay } from './hooks'
-import { CLAUDE_PROVIDER, connectionsHello } from './providers'
+import { CLAUDE_PROVIDER, connectionsHello, offeredFields } from './providers'
 import { RepoAdder } from './repo-add'
 import { Rollover } from './rollover'
 import type { RolloverConfig } from './rollover-text'
@@ -164,7 +163,7 @@ export class AgentCore {
       providers: this.providers(),
       accounts: this.accounts.list(),
       ...this.providerAccountsField(),
-      ...this.installableField(),
+      ...offeredFields(this.deps),
       favorites: this.deps.favorites(),
       permissions: this.hooks.open(),
       ...(this.deps.onMemorySettings ? { memory: true as const } : {}),
@@ -182,11 +181,6 @@ export class AgentCore {
 
   private providers(): ProviderInfo[] {
     return [this.claudeProvider(), ...(this.deps.acp?.providers() ?? [])]
-  }
-
-  private installableField(): { installable?: InstallableProvider[] } {
-    const installable = this.deps.providerInstaller?.installable()
-    return installable === undefined ? {} : { installable }
   }
 
   announce(): boolean {
@@ -235,7 +229,8 @@ export class AgentCore {
       accounts: this.accounts.list(),
       ...this.providerAccountsField(),
       providers: this.providers(),
-      installable: this.deps.providerInstaller?.installable() ?? [],
+      installable: [],
+      ...offeredFields(this.deps),
     })
     try {
       this.deps.onAccountsChanged?.()

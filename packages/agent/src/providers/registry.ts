@@ -36,6 +36,16 @@ export class ProviderRegistry {
     return true
   }
 
+  put(config: ProviderConfig): void {
+    this.drop(config.id)
+    this.active.push(config)
+  }
+
+  drop(id: string): void {
+    const at = this.active.findIndex((p) => p.id === id)
+    if (at !== -1) this.active.splice(at, 1)
+  }
+
   private isActive(known: KnownProvider): boolean {
     if (known.define === undefined) return this.hasClaude()
     return this.active.some((p) => p.id === known.id)

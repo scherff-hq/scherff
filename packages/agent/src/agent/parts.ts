@@ -24,12 +24,14 @@ import { KeepAwake } from '../tmux/keep-awake'
 import { Launcher } from '../tmux/launcher'
 import { ProviderLogins } from '../acp/login'
 import type { AcpSessions } from '../acp/sessions'
-import { ProviderInstaller } from '../providers/install'
+import { buildProviders } from './provider-parts'
+import type { ProviderInstaller } from '../providers/install'
 import { PriceList } from '../cost/price-list'
 import { TranscriptCost } from '../cost/transcript-cost'
 import { ConnectionService } from '../connections/connection-service'
 import { ModelMonitor } from '../connections/model-monitor'
-import { ProviderRegistry } from '../providers/registry'
+import type { OwnAgents } from '../providers/own-agents'
+import type { ProviderRegistry } from '../providers/registry'
 import { realClock, type Clock } from '../util/clock'
 import { logError, runCommand, type Exec } from '../util/exec'
 import { buildAcp } from './acp-wiring'
@@ -55,6 +57,7 @@ export interface AgentParts {
   providerLogins: ProviderLogins
   providers: ProviderRegistry
   installer: ProviderInstaller
+  ownAgents: OwnAgents
   accounts: AccountManager
   connections: ConnectionService
   models: ModelMonitor
@@ -248,29 +251,6 @@ function buildProviderLogins(options: CreateAgentOptions, parts: LoginParts, pro
   })
 }
 
-interface InstallerParts {
-  registry: ProviderRegistry
-  home: string
-  userHome: string
-  exec: Exec
-  lifecycle: AgentParts['lifecycle']
-}
-
-function buildInstaller(options: CreateAgentOptions, parts: InstallerParts, core: () => AgentCore): ProviderInstaller {
-  return new ProviderInstaller({
-    registry: parts.registry,
-    home: parts.home,
-    userHome: parts.userHome,
-    machine: options.config.name,
-    exec: parts.exec,
-    fetch: options.runtime?.fetch ?? fetch,
-    newId: randomUUID,
-    announce: () => {
-      if (!parts.lifecycle.stopped) core().onProvidersChanged()
-    },
-  })
-}
-
 function buildJobs(
   options: CreateAgentOptions,
   home: string,
@@ -333,8 +313,8 @@ export function buildParts(createOptions: CreateAgentOptions, core: () => AgentC
     ...(config.sessionPath === undefined ? {} : { path: config.sessionPath }),
   })
   const lifecycle = { stopped: false }
-  const registry = new ProviderRegistry({ configured: config.providers, userHome, sessionPath: config.sessionPath, home, envPath: runtime.processPath })
-  const providers = registry.active
+  const registered = buildProviders(createOptions, { home, userHome, exec, lifecycle, table, clock, failure }, core)
+  const providers = registered.providers.active
   const providerAccounts = buildProviderAccounts(createOptions, providers, home, userHome, exec, state, lifecycle, failure, core)
   const base = { clock, accounts, providerAccounts, lifecycle, failure }
   const usage = buildUsage(createOptions, base, providers, runtime.acpUsageExec ?? runCommand, core)
@@ -356,8 +336,7 @@ export function buildParts(createOptions: CreateAgentOptions, core: () => AgentC
     interrupted: new InterruptedSessions({ state, table, bootId: runtime.bootId ?? (() => bootId(runtime.platform ?? process.platform, exec)) }),
     acp: buildAcp({ options: createOptions, home, clock, table, state, awake, core, failure, providers, providerAccounts }),
     providerLogins: buildProviderLogins(createOptions, { ...base, home, exec, usage }, providers, core),
-    providers: registry,
-    installer: buildInstaller(createOptions, { registry, home, userHome, exec, lifecycle }, core),
+    ...registered,
     tails: new TranscriptTails((tag, events) => {
       core().onMirror(tag, events)
     }),

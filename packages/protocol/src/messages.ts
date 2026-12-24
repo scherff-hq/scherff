@@ -17,11 +17,13 @@ import {
   MAX_PROVIDER_ACCOUNTS,
   MAX_PROVIDERS,
   MAX_TRANSCRIPT_LINES,
+  OWN_AGENTS_MAX,
   SYNC_NAME_MAX,
 } from './limits'
 import { jobUpdateSchema } from './jobs'
 import { memorySettingsMessageSchema, memoryStatusMessageSchema } from './memory'
 import { toolkitSettingsMessageSchema, toolkitStatusMessageSchema } from './toolkit'
+import { ownAgentSchema } from './own-agents'
 import { pluginMessageSchema } from './plugin'
 import {
   accountSchema,
@@ -49,6 +51,7 @@ export const helloSchema = z.object({
   accounts: z.array(accountSchema),
   providerAccounts: z.array(providerAccountSchema).max(MAX_PROVIDER_ACCOUNTS).optional(),
   installable: z.array(installableProviderSchema).max(MAX_INSTALLABLE_PROVIDERS).optional(),
+  ownAgents: z.array(ownAgentSchema).max(OWN_AGENTS_MAX).optional(),
   favorites: z.array(machineFavoriteSchema),
   permissions: z.array(z.object({ tag, request: permissionRequestSchema })).optional(),
   interrupted: z
@@ -68,6 +71,7 @@ export const accountsMessageSchema = z.object({
   providerAccounts: z.array(providerAccountSchema).max(MAX_PROVIDER_ACCOUNTS).optional(),
   providers: z.array(providerInfoSchema).max(MAX_PROVIDERS).optional(),
   installable: z.array(installableProviderSchema).max(MAX_INSTALLABLE_PROVIDERS).optional(),
+  ownAgents: z.array(ownAgentSchema).max(OWN_AGENTS_MAX).optional(),
 })
 
 export const sessionEventSchema = z.object({

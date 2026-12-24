@@ -52,6 +52,7 @@ interface Up {
   providerAccounts?: ProviderAccount[]
   providers?: Hello['providers']
   installable?: Hello['installable']
+  ownAgents?: Hello['ownAgents']
   favorites?: Hello['favorites']
   handlers?: CommandHandlers
   memory?: true
@@ -156,6 +157,7 @@ export async function controlRig(env: StoreEnv, options: ControlRigOptions = {})
           ...(over.providerAccounts === undefined ? {} : { providerAccounts: over.providerAccounts }),
           ...(over.providers === undefined ? {} : { providers: over.providers }),
           ...(over.installable === undefined ? {} : { installable: over.installable }),
+          ...(over.ownAgents === undefined ? {} : { ownAgents: over.ownAgents }),
           ...(over.memory === undefined ? {} : { memory: over.memory }),
           ...(over.toolkit === undefined ? {} : { toolkit: over.toolkit }),
           ...(over.connections === undefined ? {} : { connections: over.connections }),

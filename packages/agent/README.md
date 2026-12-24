@@ -89,6 +89,15 @@ Each `providers` entry starts one ACP agent as a child process in the session fo
 
 Gemini CLI stopped accepting personal Google accounts on 18 June 2026; Google's Antigravity CLI (`agy`, 1.5.27 here) replaces it and speaks ACP with `agy acp`. It reports `loadSession`, so `resume` is `true` for it. With `resume: true` the agent keeps the id of every session it starts in its state file, lists them as past sessions per folder, continues one with `session/load` (the replayed history is not sent again), and loads the sessions that were open again when the agent restarts. If the agent does not report `loadSession`, or the load fails, the resume ends with `resume_failed`.
 
+#### Adding one from the panel
+
+Control → Accounts → Add account → "My own agent (ACP)" does the same without editing `agent.json`. Give a name, the machine, the command and, if needed, secret values. The command is not run through a shell; pipes and redirects are refused.
+
+- "Try and save" starts the command in an empty temporary folder, asks for a session and closes it. If that fails nothing is stored and the reason is shown.
+- The agent's own permission modes are listed on its row. `default` is chosen when it is offered. Otherwise no session can start until you choose one. `yolo` is never listed, and an agent that reports no modes is refused.
+- The command and the secrets are kept on that machine in `<scherffHome>/own-agents.json` (mode 600). They pass through the hub but are not stored there, and are not shown again.
+- An agent with an open session cannot be removed.
+
 `login` describes an interactive command that logs the agent in on this machine from the control conversation (see [Login from the control conversation](#login-from-the-control-conversation)):
 
 | Field                  | Default  | Meaning                                                                                                                                                                                                           |

@@ -30,6 +30,7 @@ import { ToolkitHub } from '../toolkit/toolkit-hub'
 import type { ToolkitOptions } from '../toolkit/toolkit-hub'
 import { machineAddAction } from './machine-add'
 import { ProviderLogin } from './provider-login'
+import { ownAgentActions } from './own-agents'
 import { ProviderInstalls } from './provider-install'
 import { repoAddAction } from './repo-add'
 import { settingsActions } from './settings'
@@ -126,6 +127,7 @@ function buildActions(deps: ControlDeps, registry: ControlOptions['registry'], p
     'account.remove': removeAction(deps),
     'trust.answer': trust.answer(),
     'provider.install': parts.installs.action(),
+    ...ownAgentActions(deps),
     'repo.add': repoAddAction(deps),
     'machine.add': machineAddAction(deps, registry),
     'provider.login': providerLogin.start(),

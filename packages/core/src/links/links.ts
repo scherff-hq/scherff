@@ -9,6 +9,7 @@ import type {
   MachineFavorite,
   MemorySettings,
   MemoryStatus,
+  OwnAgent,
   ProviderAccount,
   ProviderInfo,
   AlarmReply,
@@ -23,7 +24,7 @@ import { createProviderLookup, DEFAULT_PROVIDER } from '../providers'
 import type { ProviderLookup } from '../providers'
 import { ProviderLabels } from './provider-labels'
 import type { ServerConnection } from '../wire/server-conn'
-import { claudeAccounts, Link } from './link'
+import { Link } from './link'
 import { PluginRouter, pluginEnvelope } from './plugins'
 import type { PluginHandler } from './plugins'
 
@@ -48,6 +49,7 @@ export interface Links extends ProviderLookup {
   connectionKindsOf(machineId: string): string[] | undefined
   providerLabelsOf(machineId: string): Record<string, string>
   installableOf(machineId: string): InstallableProvider[]
+  ownAgentsOf(machineId: string): OwnAgent[] | undefined
   memorySettings(machineId: string, settings: MemorySettings | null): boolean
   supportsMemory(machineId: string): boolean
   memoryOf(machineId: string): MemoryStatus | undefined
@@ -213,6 +215,10 @@ class HubLinks implements Links {
     return this.lookup.providersOf(machineId)
   }
 
+  ownAgentsOf(machineId: string): OwnAgent[] | undefined {
+    return this.links.get(machineId)?.ownAgents
+  }
+
   installableOf(machineId: string): InstallableProvider[] {
     return this.links.get(machineId)?.installable ?? []
   }
@@ -338,8 +344,7 @@ class HubLinks implements Links {
         this.plugins.dispatch(link.machineId, msg.plugin, msg.kind, msg.payload)
         return
       case 'accounts':
-        link.accounts = claudeAccounts(msg.accounts)
-        link.providerAccounts = msg.providerAccounts ?? []
+        link.takeAccounts(msg)
         if (msg.providers !== undefined) this.providersChanged(link, msg.providers, msg.installable ?? [])
         break
       case 'favorites':

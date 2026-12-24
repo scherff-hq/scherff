@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { StyleSheet } from 'react-native'
 import { attempt, data as shown, ui } from '@scherff/client'
 import type { Shown } from '@scherff/client'
@@ -7,6 +7,7 @@ import { tokens } from '../theme/tokens'
 import { Txt } from '../ui/Txt'
 import { Choice } from './Choice'
 import { Field, Label } from './Dialog'
+import { useAlive } from './useAlive'
 
 const NAME_MAX = 60
 const KINDS = ['anthropic', 'gemini', 'openai'] as const
@@ -50,13 +51,7 @@ export function useKeyForm(onClose: () => void): KeyForm {
   const [context, setContextState] = useState('')
   const [error, setError] = useState<Shown | undefined>(undefined)
   const [busy, setBusy] = useState(false)
-  const alive = useRef(true)
-  useEffect(
-    () => () => {
-      alive.current = false
-    },
-    [],
-  )
+  const alive = useAlive()
   const edit =
     <T extends string>(set: (value: T) => void, clean: (value: T) => T = (value) => value) =>
     (next: T): void => {

@@ -129,6 +129,7 @@ export function coreDeps(parts: AgentParts, links: CoreLinks): AgentCoreDeps {
     logins: accounts,
     providerLogins: parts.providerLogins,
     providerInstaller: { install: (id) => parts.installer.install(id), installable: () => parts.providers.installable() },
+    ownAgents: parts.ownAgents,
     typer: new QuestionTyper(parts.exec),
     terminal: new PaneTerminal(parts.exec),
     term: new TermStreams({ exec: parts.exec, send: (msg) => links.core().termMessage(msg), clock: parts.clock }),

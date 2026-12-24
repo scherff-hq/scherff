@@ -2,6 +2,8 @@ import type { SubagentContext } from '../transcript/subagents'
 import type {
   AgentToBridge,
   InstallableProvider,
+  OwnAgent,
+  OwnAgentInput,
   InterruptedSession,
   MemorySettings,
   HandoffReceipt,
@@ -65,6 +67,13 @@ export interface AgentProviderInstaller {
   installable(): InstallableProvider[]
 }
 
+export interface AgentOwnAgents {
+  add(input: OwnAgentInput): Promise<string>
+  setMode(id: string, mode: string): void
+  remove(id: string): void
+  list(): OwnAgent[]
+}
+
 export interface AgentTyper {
   type(pane: string, questions: Question[], picks: AnswerPick[]): Promise<TypeResult>
 }
@@ -120,6 +129,7 @@ export interface AgentCoreDeps {
   logins: AgentLogins
   providerLogins?: AgentProviderLogins
   providerInstaller?: AgentProviderInstaller
+  ownAgents?: AgentOwnAgents
   typer?: AgentTyper
   terminal?: Pick<PaneTerminal, 'run'>
   term?: AgentTerm

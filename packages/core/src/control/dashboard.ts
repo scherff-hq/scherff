@@ -313,6 +313,7 @@ export class Dashboard {
       }
       const memory = links.memoryOf(machine.id)
       const toolkit = links.toolkitOf(machine.id)
+      const ownAgents = links.ownAgentsOf(machine.id)
       const connectionKinds = links.connectionKindsOf(machine.id)
       entries.push({
         id: machine.id,
@@ -324,6 +325,7 @@ export class Dashboard {
         providerLabels: links.providerLabelsOf(machine.id),
         installable: links.installableOf(machine.id),
         installing: this.installs.installing(machine.id),
+        ...(ownAgents === undefined ? {} : { ownAgents }),
         ...(memory === undefined ? {} : { memory }),
         ...(toolkit === undefined ? {} : { toolkit }),
         ...(links.supportsConnections(machine.id) ? { connections: true as const } : {}),

@@ -3,6 +3,7 @@ import { branchNameSchema, objectIdSchema, WIP_PREFIX } from './ids'
 import { gitTargetSchema } from './git'
 import { memoryGitUrlSchema } from './memory'
 import { modelIdSchema } from './connections'
+import { ownAgentInputSchema } from './own-agents'
 import { toolkitTargetSchema } from './toolkit'
 import { isSingleLine } from './terminal-line'
 import {
@@ -10,6 +11,7 @@ import {
   LOGIN_CODE_MAX,
   MEMORY_ENTRY_MAX,
   MAX_TRANSCRIPT_LINES,
+  OWN_AGENT_MODE_ID_MAX,
   SYNC_APPLY_TIMEOUT_MS,
   TERMINAL_KEYS,
   TERMINAL_TEXT_MAX,
@@ -101,6 +103,9 @@ export const commandArgsSchemas = {
   localWork: z.object({ path: z.string().min(1), sessionId: z.string().min(1).max(100).optional() }),
   repoAdd: z.object({ label: z.string().min(1), repo: z.string().min(1).max(500) }),
   providerInstall: z.object({ provider: z.string().min(1).max(64) }),
+  acpAdd: ownAgentInputSchema,
+  acpMode: z.object({ provider: z.string().min(1).max(64), mode: z.string().min(1).max(OWN_AGENT_MODE_ID_MAX) }),
+  acpRemove: z.object({ provider: z.string().min(1).max(64) }),
   terminal: z.object({
     tag,
     type: singleLine.optional(),
@@ -152,6 +157,7 @@ const timeoutOverrides: Partial<Record<CommandName, number>> = {
   syncApply: SYNC_APPLY_TIMEOUT_MS,
   repoAdd: 600_000,
   providerInstall: 600_000,
+  acpAdd: 60_000,
   filePut: 30_000,
   fileGet: 30_000,
   termInput: 5_000,
@@ -183,6 +189,8 @@ export const NON_RETRYABLE: ReadonlySet<CommandName> = new Set<CommandName>([
   'syncApply',
   'repoAdd',
   'providerInstall',
+  'acpAdd',
+  'acpRemove',
   'terminal',
   'filePut',
   'fileDone',

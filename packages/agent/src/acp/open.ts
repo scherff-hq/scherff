@@ -18,14 +18,26 @@ const initializeSchema = z.looseObject({
 
 const newSessionSchema = z.looseObject({
   sessionId: z.string().min(1),
-  modes: z.looseObject({ availableModes: z.array(z.looseObject({ id: z.string() })), currentModeId: z.string() }).nullish(),
+  modes: z
+    .looseObject({
+      availableModes: z.array(z.looseObject({ id: z.string(), name: z.string().optional(), description: z.string().nullish() })),
+      currentModeId: z.string(),
+    })
+    .nullish(),
   models: z.looseObject({ currentModelId: z.string().optional() }).nullish(),
 })
+
+export type SessionModes = NonNullable<z.infer<typeof newSessionSchema>['modes']>
 
 export interface McpLaunch {
   command: string
   args: string[]
   env: { name: string; value: string }[]
+}
+
+export interface ProbedAgent {
+  modes: SessionModes | undefined
+  resume: boolean
 }
 
 export interface OpenContext {
@@ -44,6 +56,7 @@ export interface OpenContext {
   env?: Record<string, string>
   resume?: { sessionId: string }
   mcp?: McpLaunch
+  probe?: (result: ProbedAgent) => void
 }
 
 export interface Opened {
@@ -120,6 +133,32 @@ async function selectMode(conn: AcpConnection, ctx: OpenContext, created: Create
   if (after !== want) throw failure('provider_failed', ctx, `approval mode is ${after}, not ${want}`)
 }
 
+async function initialize(conn: AcpConnection, ctx: OpenContext): Promise<{ resume: boolean; image: boolean }> {
+  const { agentCapabilities } = initializeSchema.parse(
+    await conn.request(
+      'initialize',
+      {
+        protocolVersion: ACP_PROTOCOL_VERSION,
+        clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false },
+        clientInfo: { name: 'scherff', title: 'Scherff', version: ctx.version },
+      },
+      ctx.provider.initTimeoutMs,
+    ),
+  )
+  const resume = agentCapabilities?.loadSession === true
+  if (ctx.resume !== undefined && !resume) throw failure('resume_failed', ctx, 'the agent cannot load sessions')
+  return { resume, image: agentCapabilities?.promptCapabilities?.image === true }
+}
+
+async function configure(conn: AcpConnection, ctx: OpenContext, created: Created, seen: ModeWatch, at: (stage: string) => void): Promise<void> {
+  const { model, initTimeoutMs } = ctx.provider
+  at('session/set_mode')
+  await selectMode(conn, ctx, created, seen)
+  if (model === undefined) return
+  at('session/set_model')
+  await conn.request('session/set_model', { sessionId: created.sessionId, modelId: model }, initTimeoutMs)
+}
+
 const loadSessionSchema = z.looseObject({ modes: newSessionSchema.shape.modes, models: newSessionSchema.shape.models })
 
 async function startSession(conn: AcpConnection, ctx: OpenContext, seen: ModeWatch): Promise<Created> {
@@ -172,32 +211,21 @@ export async function openAcp(ctx: OpenContext): Promise<Opened> {
   let stage = 'initialize'
   try {
     const seen = watchMode(conn)
-    const init = initializeSchema.parse(
-      await conn.request(
-        'initialize',
-        {
-          protocolVersion: ACP_PROTOCOL_VERSION,
-          clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false },
-          clientInfo: { name: 'scherff', title: 'Scherff', version: ctx.version },
-        },
-        provider.initTimeoutMs,
-      ),
-    )
-    if (ctx.resume !== undefined && init.agentCapabilities?.loadSession !== true) throw failure('resume_failed', ctx, 'the agent cannot load sessions')
+    const { resume, image } = await initialize(conn, ctx)
     stage = ctx.resume === undefined ? 'session/new' : 'session/load'
     const created = await startSession(conn, ctx, seen)
-    stage = 'session/set_mode'
-    await selectMode(conn, ctx, created, seen)
-    if (provider.model !== undefined) {
-      stage = 'session/set_model'
-      await conn.request('session/set_model', { sessionId: created.sessionId, modelId: provider.model }, provider.initTimeoutMs)
+    ctx.probe?.({ modes: created.modes ?? undefined, resume })
+    if (ctx.probe === undefined) {
+      await configure(conn, ctx, created, seen, (next) => {
+        stage = next
+      })
     }
     if (stopped()) throw failure('provider_failed', ctx, 'the agent is stopping')
     return {
       conn,
       sessionId: created.sessionId,
       model: provider.model ?? created.models?.currentModelId,
-      image: init.agentCapabilities?.promptCapabilities?.image === true,
+      image,
     }
   } catch (e) {
     await conn.close()

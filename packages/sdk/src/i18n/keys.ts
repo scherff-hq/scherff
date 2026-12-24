@@ -178,6 +178,7 @@ const OWN_CODES = [
   'installing',
   'provider_installed',
   'provider_install_error',
+  'own_agent_failed',
   'trust_ask',
   'trusted',
   'refused',

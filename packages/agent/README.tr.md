@@ -89,6 +89,15 @@ Her `providers` girdisi, oturum klasöründe bir ACP ajanını alt süreç olara
 
 Gemini CLI, 18 Haziran 2026'da kişisel Google hesaplarını kabul etmeyi bıraktı; yerine Google'ın Antigravity CLI aracı (`agy`, burada 1.5.27) geldi ve `agy acp` ile ACP konuşur. `loadSession` bildirdiği için onda `resume` değeri `true` olur. `resume: true` iken ajan başlattığı her oturumun kimliğini durum dosyasında tutar, bunları klasör başına geçmiş oturum olarak listeler, birini `session/load` ile sürdürür (yeniden oynatılan geçmiş tekrar gönderilmez) ve ajan yeniden başlayınca açık olan oturumları yeniden yükler. Ajan `loadSession` bildirmezse ya da yükleme başarısız olursa devam etme `resume_failed` ile biter.
 
+#### Panelden ekleme
+
+Santral → Hesaplar → Hesap ekle → "Kendi ajanım (ACP)" aynı işi `agent.json` dosyasını düzenlemeden yapar. Ad, makine, komut ve gerekiyorsa gizli değerler girilir. Komut kabuktan geçmez; boru ve yönlendirme işaretleri reddedilir.
+
+- "Dene ve kaydet" komutu boş bir geçici klasörde açar, oturum ister ve kapatır. Olmazsa hiçbir şey kaydedilmez ve nedeni gösterilir.
+- Ajanın kendi izin kipleri satırında listelenir. `default` varsa o seçilir. Yoksa siz birini seçene kadar oturum açılamaz. `yolo` hiç listelenmez, kip bildirmeyen ajan reddedilir.
+- Komut ve gizli değerler o makinede `<scherffHome>/own-agents.json` dosyasında durur (izin 600). Hub'dan geçer ama orada saklanmaz ve bir daha gösterilmez.
+- Açık oturumu olan ajan kaldırılamaz.
+
 `login`, ajanı bu makinede kontrol konuşmasından giriş yaptıran etkileşimli bir komutu anlatır (bkz. [Kontrol konuşmasından giriş](#kontrol-konuşmasından-giriş)):
 
 | Alan                   | Varsayılan | Anlamı                                                                                                                                                                                                           |

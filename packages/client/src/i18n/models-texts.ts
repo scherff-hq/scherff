@@ -1,4 +1,5 @@
 import { GUARD_KEYS, guardEn, guardTr } from './guard-texts'
+import { OWN_AGENT_KEYS, ownAgentEn, ownAgentTr } from './own-agent-texts'
 import { SERVER_KEYS, serverEn, serverTr } from './server-texts'
 
 export const MODELS_KEYS = [
@@ -34,6 +35,7 @@ export const MODELS_KEYS = [
   'models.no_models',
   ...GUARD_KEYS,
   ...SERVER_KEYS,
+  ...OWN_AGENT_KEYS,
 ] as const
 
 export type ModelsKey = (typeof MODELS_KEYS)[number]
@@ -71,6 +73,7 @@ export const modelsEn: Record<ModelsKey, string> = {
   'models.no_models': 'This machine has not reported any models for this connection yet, so a session cannot start with it',
   ...guardEn,
   ...serverEn,
+  ...ownAgentEn,
 }
 
 export const modelsTr: Record<ModelsKey, string> = {
@@ -106,4 +109,5 @@ export const modelsTr: Record<ModelsKey, string> = {
   'models.no_models': 'Bu makine bu bağlantı için henüz model bildirmedi, bu yüzden bununla oturum başlatılamaz',
   ...guardTr,
   ...serverTr,
+  ...ownAgentTr,
 }

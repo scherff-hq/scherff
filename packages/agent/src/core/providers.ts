@@ -1,4 +1,5 @@
 import { CONNECTION_KINDS, type Hello, type ProviderInfo } from '@scherff/protocol'
+import type { AgentCoreDeps } from './deps'
 
 export const CLAUDE_PROVIDER: ProviderInfo = {
   id: 'claude',
@@ -23,3 +24,10 @@ export const connectionsHello = (): Pick<Hello, 'connections' | 'hubConnections'
   hubConnections: true,
   connectionKinds: [...CONNECTION_KINDS],
 })
+
+export function offeredFields({ providerInstaller, ownAgents }: AgentCoreDeps): Pick<Hello, 'installable' | 'ownAgents'> {
+  return {
+    ...(providerInstaller === undefined ? {} : { installable: providerInstaller.installable() }),
+    ...(ownAgents === undefined ? {} : { ownAgents: ownAgents.list() }),
+  }
+}

@@ -12,6 +12,7 @@ import { data } from '../ui/data'
 import { tokens } from '../theme/tokens'
 import { MachineList } from './Accounts'
 import { ApiKeys } from './Connections'
+import { OwnAgents } from './OwnAgents'
 import { AddMachineButton } from './AddMachineHint'
 import { Alarms } from './Alarms'
 import { Jobs } from './Jobs'
@@ -72,6 +73,23 @@ function HiddenGroups(): React.JSX.Element | null {
   )
 }
 
+function QuotaView({ dashboard, quota }: { dashboard: DashboardState; quota: QuotaWatch }): React.JSX.Element {
+  const { flows } = useControl()
+  return (
+    <View testID="quota" style={styles.quota}>
+      <View style={styles.top}>
+        <Dbtn testID="accounts-add" label={ui('models.add_account')} onPress={flows.addAccount} />
+      </View>
+      <Section title={ui('models.section_subscriptions')} testID="subscriptions">
+        <MachineList dashboard={dashboard} quota={quota} />
+      </Section>
+      <ApiKeys dashboard={dashboard} />
+      <OwnAgents dashboard={dashboard} />
+      <AddMachineButton />
+    </View>
+  )
+}
+
 function Detail({
   view,
   dashboard,
@@ -85,23 +103,11 @@ function Detail({
   leave: () => void
   devices: ReturnType<typeof useDevicesModel>
 }): React.JSX.Element {
-  const { flows } = useControl()
   switch (view) {
     case 'devices':
       return <DevicesSection model={devices.model} view={devices.view} />
     case 'quota':
-      return (
-        <View testID="quota" style={styles.quota}>
-          <View style={styles.top}>
-            <Dbtn testID="accounts-add" label={ui('models.add_account')} onPress={flows.addAccount} />
-          </View>
-          <Section title={ui('models.section_subscriptions')} testID="subscriptions">
-            <MachineList dashboard={dashboard} quota={quota} />
-          </Section>
-          <ApiKeys dashboard={dashboard} />
-          <AddMachineButton />
-        </View>
-      )
+      return <QuotaView dashboard={dashboard} quota={quota} />
     case 'sessions':
       return (
         <Section testID="sessions">

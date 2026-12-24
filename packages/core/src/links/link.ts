@@ -1,9 +1,20 @@
 import { RpcClient } from '@scherff/protocol'
-import type { Account, InstallableProvider, MachineFavorite, MemoryStatus, ProviderAccount, ProviderInfo, ToolkitStatus, Usage } from '@scherff/protocol'
+import type {
+  Account,
+  AgentToHub,
+  InstallableProvider,
+  MachineFavorite,
+  MemoryStatus,
+  OwnAgent,
+  ProviderAccount,
+  ProviderInfo,
+  ToolkitStatus,
+  Usage,
+} from '@scherff/protocol'
 import { DEFAULT_PROVIDER } from '../providers'
 import type { ServerConnection } from '../wire/server-conn'
 
-export function claudeAccounts(accounts: Account[]): ProviderAccount[] {
+function claudeAccounts(accounts: Account[]): ProviderAccount[] {
   return accounts.map((a) => ({ ...a, provider: DEFAULT_PROVIDER }))
 }
 
@@ -17,6 +28,7 @@ export class Link {
   favorites: MachineFavorite[]
   providers: ProviderInfo[]
   installable: InstallableProvider[]
+  ownAgents: OwnAgent[] | undefined
   memory: MemoryStatus | undefined
   toolkit: ToolkitStatus | undefined
   private unsubscribe: (() => void)[] = []
@@ -31,10 +43,17 @@ export class Link {
     this.favorites = conn.hello.favorites
     this.providers = conn.hello.providers
     this.installable = conn.hello.installable ?? []
+    this.ownAgents = conn.hello.ownAgents
   }
 
   get machineId(): string {
     return this.conn.machine.id
+  }
+
+  takeAccounts(msg: Extract<AgentToHub, { type: 'accounts' }>): void {
+    this.accounts = claudeAccounts(msg.accounts)
+    this.providerAccounts = msg.providerAccounts ?? []
+    this.ownAgents = msg.ownAgents ?? this.ownAgents
   }
 
   track(...unsubscribe: (() => void)[]): void {
