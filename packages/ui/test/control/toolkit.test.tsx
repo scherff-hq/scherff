@@ -211,3 +211,27 @@ test('a machine that has not reported shows no machine row and the screen is in 
   expect(rig.text('toolkit-intro')).toBe(tr['toolkit.intro'])
   expect(rig.text('toolkit-kind')).toBe(tr['toolkit.kind_remote'])
 })
+
+test('the result of the last check is shown with its reason and can be asked for again', async () => {
+  const at = new Date(2026, 0, 5, 14, 30).getTime()
+  const shownFor = async (check: Panel['entries'][number]['check'], locale: 'en' | 'tr' = 'en') => {
+    cleanup()
+    return opened(panel({ entries: [{ entry: DPB, set: ['Authorization'], ...(check === undefined ? {} : { check }) }] }), {}, locale)
+  }
+  const none = await shownFor(undefined)
+  expect([none.all('toolkit-check-line').length, none.all('toolkit-check').length]).toEqual([0, 0])
+  const ok = await shownFor({ state: 'ok', at, tools: 19 })
+  expect(ok.text('toolkit-check-text')).toContain('Works, 19 tools · ')
+  expect(ok.all('toolkit-check-hint').length).toBe(0)
+  ok.press('toolkit-check')
+  await flush()
+  expect(ok.intents()).toEqual([{ type: 'toolkit.check', id: 'dpb' }])
+  const down = await shownFor({ state: 'unreachable', at, status: 502 })
+  expect(down.text('toolkit-check-text')).toContain(`${en['toolkit.check_unreachable']} (502)`)
+  const refused = await shownFor({ state: 'refused', at, hint: 'bearer' }, 'tr')
+  expect(refused.text('toolkit-check-text')).toContain(tr['toolkit.check_refused'])
+  expect(refused.text('toolkit-check-hint')).toBe(tr['toolkit.check_bearer'])
+  const busy = await shownFor({ state: 'checking', at })
+  expect(busy.text('toolkit-check-text')).toBe(en['toolkit.check_checking'])
+  expect(busy.one('toolkit-check').getAttribute('aria-disabled')).toBe('true')
+})

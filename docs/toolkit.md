@@ -23,6 +23,17 @@ Entry names use letters, digits, `_` and `-`, and start with a letter or digit. 
 
 The values of headers and environment variables are stored only on the hub, in `toolkit/secrets.json` in the hub home (mode 600). The screen is write-only: it shows "set" or "not set" and never the value. Values are kept out of the settings, the dashboard, events, messages and logs, and a machine receives only the values of a stdio server that it runs itself.
 
+## Does it work?
+
+"set" only means that a value was entered. The line under each remote server shows whether it really works: the hub connects to the server itself and counts its tools. It does so when you save the server or a value, about a minute after the hub starts, and when you press "Test". The line shows one of these, with the time of the check:
+
+- Works, with the number of tools.
+- The key was not accepted. If the `Authorization` value holds only a key, the screen reminds you of the missing `Bearer`.
+- No MCP server answers at this address.
+- The server cannot be reached.
+
+There is no line until every header has a value. Servers that run on the machine are not tested, because the hub does not start them.
+
 ## How a remote server is reached
 
 Machines are given the address `<hub address>/agent/mcp/<id>` instead of the real URL. The hub checks the machine, adds the real headers and passes the request on, streaming the answer back without buffering. Nothing in the real server's login reaches the machine. If the server answers 401 or redirects, the machine sees a plain error, not a login page.

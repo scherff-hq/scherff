@@ -7,16 +7,19 @@ import { isRefusal, target } from '../control/common'
 import type { ControlDeps } from '../control/common'
 import { OK, failureOf, refuse } from '../input/common'
 import type { ActionHandlers, Refusal } from '../input/common'
+import { ToolkitChecks } from './checks'
 import { hashToken } from '../wire/machine-registry'
 import type { Machine } from '../wire/machine-registry'
 import type { ToolkitSecrets } from './secrets'
 import { loadToolkit, proxyBaseOf, saveToolkit, upstreamAllowed } from './toolkit-store'
 
 const TOKEN_BYTES = 32
+const FIRST_CHECK_MS = 60_000
 
 export interface ToolkitOptions {
   secrets: ToolkitSecrets
   allowLoopbackHttp?: boolean
+  fetch?: typeof fetch
 }
 
 function appliesTo(entry: ToolkitEntry, machineId: string): boolean {
@@ -40,6 +43,7 @@ export class ToolkitHub {
   private readonly allowLoopbackHttp: boolean
   private readonly delivered = new Set<string>()
   private readonly sending = new Map<string, Promise<void>>()
+  private readonly checks: ToolkitChecks
   private connections: ConnectionList | undefined
 
   constructor(
@@ -48,6 +52,14 @@ export class ToolkitHub {
   ) {
     this.secrets = options.secrets
     this.allowLoopbackHttp = options.allowLoopbackHttp ?? false
+    this.checks = new ToolkitChecks({
+      secrets: options.secrets,
+      now: () => deps.clock.now(),
+      changed: deps.refresh,
+      failure: deps.log('toolkit'),
+      allowLoopbackHttp: this.allowLoopbackHttp,
+      ...(options.fetch === undefined ? {} : { fetch: options.fetch }),
+    })
   }
 
   setConnections(source: ConnectionList): void {
@@ -56,7 +68,10 @@ export class ToolkitHub {
 
   attach(): () => void {
     const failure = this.deps.log('toolkit')
-    const { links } = this.deps
+    const { links, clock } = this.deps
+    const first = clock.setTimeout(() => {
+      this.checkAll().catch(failure)
+    }, FIRST_CHECK_MS)
     const stops = [
       links.onMessage('hello', (machineId) => {
         this.delivered.delete(machineId)
@@ -68,6 +83,7 @@ export class ToolkitHub {
       }),
     ]
     return () => {
+      clock.clearTimeout(first)
       for (const stop of stops) stop()
     }
   }
@@ -79,7 +95,12 @@ export class ToolkitHub {
     const issued: string[] = []
     for (const machine of await deps.machines()) if (await deps.store.toolkitTokens.has(machine.id)) issued.push(machine.id)
     return {
-      entries: await Promise.all(entries.map(async (entry) => ({ entry, set: await this.secrets.names(entry.id) }))),
+      entries: await Promise.all(
+        entries.map(async (entry) => {
+          const check = this.checks.of(entry.id)
+          return { entry, set: await this.secrets.names(entry.id), ...(check === undefined ? {} : { check }) }
+        }),
+      ),
       ...(base === '' ? {} : { proxyBase: base }),
       issued,
     }
@@ -93,6 +114,11 @@ export class ToolkitHub {
         for (const machine of machines) if (deps.links.isOnline(machine.id)) await this.send(machine.id)
       })
       .catch(deps.log('toolkit'))
+  }
+
+  private async checkAll(): Promise<void> {
+    for (const entry of await loadToolkit(this.deps.store.settings)) if (this.checks.of(entry.id) === undefined) await this.checks.start(entry)
+    this.deps.refresh()
   }
 
   actions(): ActionHandlers {
@@ -110,6 +136,7 @@ export class ToolkitHub {
         await saveToolkit(deps.store.settings, at === -1 ? [...list, entry] : list.map((other, i) => (i === at ? entry : other)))
         if (entry.kind === 'remote') await this.secrets.keep(entry.id, 'header', entry.headerNames)
         else await this.secrets.keep(entry.id, 'env', entry.envNames)
+        await this.checks.start(entry)
         this.changed()
         return OK
       },
@@ -119,7 +146,15 @@ export class ToolkitHub {
         const names = entry.kind === 'remote' ? (field === 'header' ? entry.headerNames : []) : field === 'env' ? entry.envNames : []
         if (!names.includes(name)) return refuse('toolkit_secret_name')
         await this.secrets.set(id, field, name, value)
+        await this.checks.start(entry)
         this.changed()
+        return OK
+      },
+      'toolkit.check': async ({ id }) => {
+        const entry = (await loadToolkit(deps.store.settings)).find((e) => e.id === id)
+        if (entry === undefined) return refuse('toolkit_unknown')
+        await this.checks.start(entry)
+        deps.refresh()
         return OK
       },
       'toolkit.remove': async ({ id, confirm }) => {
@@ -131,6 +166,7 @@ export class ToolkitHub {
           list.filter((e) => e.id !== id),
         )
         await this.secrets.remove(id)
+        this.checks.forget(id)
         this.changed()
         return OK
       },
@@ -234,6 +270,7 @@ export class ToolkitHub {
     const entry = made.data
     await this.secrets.replace(entry.id, imported.kind === 'remote' ? { headers: imported.headers, env: {} } : { headers: {}, env: imported.env })
     await saveToolkit(deps.store.settings, [...list, entry])
+    await this.checks.start(entry)
     this.changed()
     return undefined
   }

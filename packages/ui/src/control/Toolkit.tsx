@@ -9,6 +9,7 @@ import { useSession } from '../session'
 import { tokens } from '../theme/tokens'
 import { Txt } from '../ui/Txt'
 import { data } from '../ui/data'
+import { ToolkitCheckLine } from './ToolkitCheckLine'
 import { ToolkitMachine } from './ToolkitMachines'
 import { Chip, Dbtn, Section } from './parts'
 
@@ -74,7 +75,17 @@ function EntryRow({ row, edit }: { row: Row; edit: (row: Row) => void }): React.
       {names.map((name) => (
         <SecretLine key={name} row={row} field={entry.kind === 'remote' ? 'header' : 'env'} name={name} />
       ))}
+      {row.check === undefined ? null : <ToolkitCheckLine check={row.check} />}
       <View style={styles.actions}>
+        {row.check === undefined ? null : (
+          <Dbtn
+            small
+            testID="toolkit-check"
+            label={ui('toolkit.check')}
+            pending={row.check.state === 'checking'}
+            onPress={() => perform(session, { type: 'toolkit.check', id: entry.id })}
+          />
+        )}
         {entry.kind === 'remote' ? (
           <Dbtn
             small

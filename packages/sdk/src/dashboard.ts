@@ -94,8 +94,18 @@ export const memoryPanelSchema = z.object({
 
 export type MemoryPanel = z.infer<typeof memoryPanelSchema>
 
+export const toolkitCheckSchema = z.object({
+  state: z.enum(['checking', 'ok', 'refused', 'wrong', 'unreachable']),
+  at: z.number(),
+  tools: z.number().optional(),
+  status: z.number().optional(),
+  hint: z.literal('bearer').optional(),
+})
+
+export type ToolkitCheck = z.infer<typeof toolkitCheckSchema>
+
 export const toolkitPanelSchema = z.object({
-  entries: z.array(z.object({ entry: toolkitEntrySchema, set: z.array(z.string()) })),
+  entries: z.array(z.object({ entry: toolkitEntrySchema, set: z.array(z.string()), check: toolkitCheckSchema.optional() })),
   proxyBase: z.string().optional(),
   issued: z.array(z.string()),
 })

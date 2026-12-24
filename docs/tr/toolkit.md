@@ -23,6 +23,17 @@ Kayıt adı harf, rakam, `_` ve `-` içerir; harf ya da rakamla başlar. Ad, sun
 
 Başlık ve ortam değişkeni değerleri yalnızca hub'da, hub ana klasöründeki `toolkit/secrets.json` dosyasında (kip 600) saklanır. Ekran yalnızca yazma yönündedir: "ayarlı" ya da "ayarlı değil" gösterir, değeri asla göstermez. Değerler ayarlara, panele, olaylara, mesajlara ve günlüklere girmez; bir makine yalnızca kendi çalıştırdığı makine sunucusunun değerlerini alır.
 
+## Çalışıyor mu?
+
+"ayarlı" yalnızca bir değer girildiğini söyler. Gerçekten çalışıp çalışmadığını her uzak sunucunun altındaki satır gösterir: hub sunucuya kendisi bağlanır ve araçlarını sayar. Bunu sunucuyu ya da bir değeri kaydettiğinizde, hub açıldıktan yaklaşık bir dakika sonra ve "Dene"ye bastığınızda yapar. Satır, deneme saatiyle birlikte şunlardan birini gösterir:
+
+- Çalışıyor, araç sayısıyla.
+- Anahtar kabul edilmedi. `Authorization` değerinde yalnız anahtar varsa ekran eksik `Bearer` kelimesini hatırlatır.
+- Bu adreste MCP sunucusu yanıt vermiyor.
+- Sunucuya ulaşılamıyor.
+
+Bütün başlıkların değeri girilene kadar satır görünmez. Makinede çalışan sunucular denenmez, çünkü onları hub başlatmaz.
+
 ## Uzak sunucuya erişim
 
 Makinelere gerçek adres yerine `<hub adresi>/agent/mcp/<id>` verilir. Hub makineyi doğrular, gerçek başlıkları ekler, isteği iletir ve yanıtı tamponlamadan akıtarak geri verir. Gerçek sunucunun girişinden hiçbir şey makineye ulaşmaz. Sunucu 401 dönerse ya da yönlendirirse makine giriş sayfası değil, düz bir hata görür.

@@ -171,6 +171,7 @@ export const actionSchema = z.discriminatedUnion('type', [
     name: z.string().min(1).max(64),
     value: z.string().max(TOOLKIT_VALUE_MAX),
   }),
+  z.object({ type: z.literal('toolkit.check'), id: toolkitIdSchema }),
   z.object({ type: z.literal('toolkit.remove'), id: toolkitIdSchema, confirm: z.boolean() }),
   z.object({ type: z.literal('toolkit.import'), machineId, ...toolkitTargetSchema.shape }),
   z.object({ type: z.literal('toolkit.replace'), machineId, id: toolkitIdSchema, provider, accountId: z.string().min(1).max(64) }),

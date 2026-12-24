@@ -43,6 +43,13 @@ export const TOOLKIT_KEYS = [
   'toolkit.forget',
   'toolkit.forget_hint',
   'toolkit.no_machines',
+  'toolkit.check',
+  'toolkit.check_checking',
+  'toolkit.check_ok',
+  'toolkit.check_refused',
+  'toolkit.check_wrong',
+  'toolkit.check_unreachable',
+  'toolkit.check_bearer',
 ] as const
 
 export type ToolkitKey = (typeof TOOLKIT_KEYS)[number]
@@ -93,6 +100,13 @@ export const toolkitEn: Record<ToolkitKey, string> = {
   'toolkit.forget': 'Let go',
   'toolkit.forget_hint': 'Scherff stops managing this entry and leaves it as it is.',
   'toolkit.no_machines': 'No machine supports the toolkit yet. Update the agent on a machine.',
+  'toolkit.check': 'Test',
+  'toolkit.check_checking': 'Testing the connection…',
+  'toolkit.check_ok': 'Works, {count} tools',
+  'toolkit.check_refused': 'The key was not accepted',
+  'toolkit.check_wrong': 'No MCP server answers at this address',
+  'toolkit.check_unreachable': 'The server cannot be reached',
+  'toolkit.check_bearer': 'The Authorization value usually starts with "Bearer" and a space, then the key. Yours has only the key.',
 }
 
 export const toolkitTr: Record<ToolkitKey, string> = {
@@ -141,4 +155,11 @@ export const toolkitTr: Record<ToolkitKey, string> = {
   'toolkit.forget': 'Bırak',
   'toolkit.forget_hint': 'Scherff bu kaydı yönetmeyi bırakır ve olduğu gibi bırakır.',
   'toolkit.no_machines': 'Henüz araç takımını destekleyen makine yok. Bir makinedeki ajanı güncelleyin.',
+  'toolkit.check': 'Dene',
+  'toolkit.check_checking': 'Bağlantı deneniyor…',
+  'toolkit.check_ok': 'Çalışıyor, {count} araç',
+  'toolkit.check_refused': 'Anahtar kabul edilmedi',
+  'toolkit.check_wrong': 'Bu adreste MCP sunucusu yanıt vermiyor',
+  'toolkit.check_unreachable': 'Sunucuya ulaşılamıyor',
+  'toolkit.check_bearer': 'Authorization değeri genellikle "Bearer" ve bir boşlukla başlar, sonra anahtar gelir. Girilen değerde yalnız anahtar var.',
 }

@@ -16,7 +16,7 @@ interface UpstreamCall {
   body: string
 }
 
-function fakeUpstream(): { url: string; calls: UpstreamCall[]; stop(): void } {
+function fakeUpstream(): { url: string; relayed(): UpstreamCall[]; stop(): void } {
   const calls: UpstreamCall[] = []
   const server = Bun.serve({
     port: 0,
@@ -30,7 +30,7 @@ function fakeUpstream(): { url: string; calls: UpstreamCall[]; stop(): void } {
   })
   return {
     url: `http://127.0.0.1:${String(server.port)}/mcp`,
-    calls,
+    relayed: () => calls.filter((call) => call.body.includes('tools/list')),
     stop: () => {
       void server.stop(true)
     },
@@ -112,9 +112,9 @@ eachStore('a remote entry with a header secret reaches every provider file as a 
       .filter((line) => line.includes('mcp POST dpb'))
     expect(access.length).toBeGreaterThan(0)
     expect(access.every((line) => line.split(' ')[1] === 'mcp')).toBe(true)
-    expect(upstream.calls).toHaveLength(1)
-    expect(upstream.calls[0]?.headers.authorization).toBe(SECRET)
-    expect(JSON.parse(upstream.calls[0]?.body ?? '{}')).toEqual(message)
+    expect(upstream.relayed()).toHaveLength(1)
+    expect(upstream.relayed()[0]?.headers.authorization).toBe(SECRET)
+    expect(JSON.parse(upstream.relayed()[0]?.body ?? '{}')).toEqual(message)
 
     const denied = await fetch(base, {
       method: 'POST',
@@ -122,7 +122,7 @@ eachStore('a remote entry with a header secret reaches every provider file as a 
       body: JSON.stringify(message),
     })
     expect(denied.status).toBe(401)
-    expect(upstream.calls).toHaveLength(1)
+    expect(upstream.relayed()).toHaveLength(1)
 
     expect(socket.messages.some((raw) => (JSON.parse(raw) as { type: string }).type === 'toolkitSettings')).toBe(false)
     socket.ws.close()

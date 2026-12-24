@@ -30,6 +30,7 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "@scherff/protocol": "workspace:*",
     "@scherff/sdk": "workspace:*",
     "croner": "^11",

@@ -14,6 +14,7 @@ export interface ControlRigOptions extends InputRigOptions {
   config?: Partial<ControlConfig>
   hubRepo?: HubRepo
   modelFetch?: typeof fetch
+  toolkitFetch?: typeof fetch
 }
 
 export interface FakeHubRepo extends HubRepo {
@@ -97,13 +98,15 @@ const controlDefaults: CommandHandlers = {
   repoAdd: (a) => ({ favorite: { label: a.label, path: `/repos/${a.label}` } }),
 }
 
+const offline = (() => Promise.reject(new Error('no network in this test'))) as unknown as typeof fetch
+
 export async function controlRig(env: StoreEnv, options: ControlRigOptions = {}): Promise<ControlRig> {
   const r = await interactRig(env, options)
   const transcripts = createTranscripts({ home: env.home, store: r.store, links: r.links, clock: env.clock, log: () => (e) => r.logged.push(e) })
   const control = createControl({
     transcripts,
     hubRepo: options.hubRepo ?? fakeHubRepo(),
-    toolkit: { secrets: createToolkitSecrets(env.home), allowLoopbackHttp: true },
+    toolkit: { secrets: createToolkitSecrets(env.home), allowLoopbackHttp: true, fetch: options.toolkitFetch ?? offline },
     connections: { secrets: createConnectionSecrets(env.home), ...(options.modelFetch === undefined ? {} : { fetch: options.modelFetch }) },
     store: r.store,
     records: r.records,

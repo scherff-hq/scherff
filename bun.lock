@@ -32,7 +32,7 @@
     },
     "apps/desktop": {
       "name": "@scherff/desktop",
-      "version": "0.2.3",
+      "version": "0.2.24",
       "dependencies": {
         "@scherff/client": "workspace:*",
         "@scherff/ui": "workspace:*",
@@ -117,6 +117,7 @@
         "scherff-hub": "./bin/scherff-hub.ts",
       },
       "dependencies": {
+        "@modelcontextprotocol/sdk": "^1.32.2",
         "@scherff/protocol": "workspace:*",
         "@scherff/sdk": "workspace:*",
         "croner": "^11",
