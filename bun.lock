@@ -32,7 +32,7 @@
     },
     "apps/desktop": {
       "name": "@scherff/desktop",
-      "version": "0.2.25",
+      "version": "0.2.26",
       "dependencies": {
         "@scherff/client": "workspace:*",
         "@scherff/ui": "workspace:*",
