@@ -222,7 +222,7 @@ export class Permissions {
     const open = await this.interactions.permissionsOf(s.machineId, s.tag)
     if (open.some((p) => p.data.requestId === request.request_id)) return
     const call = this.calls.get(s.key)
-    for (const p of open) await this.finish(p, 'closed', 'answered_in_terminal')
+    if (request.options === undefined) for (const p of open) await this.finish(p, 'closed', 'answered_in_terminal')
     if (await this.autoAllow(s, conversationId, request)) return
     const entry: PermissionEntry = {
       id: newUlid(this.deps.clock.now()),

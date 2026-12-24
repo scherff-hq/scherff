@@ -420,3 +420,16 @@ eachStore('closing the session while a permission with options is open tells the
   expect(await permissionBlock(r, 't1@mac')).toMatchObject({ state: 'closed', note: 'session_ended' })
   expect((await r.all('t1@mac'))[0]?.actions).toEqual([])
 })
+
+eachStore('an agent that asks for two things at once keeps both cards open, and each answer reaches it', async (env) => {
+  const r = await started(env)
+  const options = [{ optionId: 'allow', name: 'Allow', kind: 'allow_once' as const }]
+  await request(r, 't1@mac', { ...permissionRequest('r1'), options })
+  await request(r, 't1@mac', { ...permissionRequest('r2'), options })
+  expect([await stateOf(r), await stateOf(r, 't1@mac', 1)]).toEqual(['open', 'open'])
+  for (const index of [0, 1]) {
+    const { permissionId } = await permissionBlock(r, 't1@mac', index)
+    expect(await r.interactions.actions['permission.choose']?.({ type: 'permission.choose', permissionId, optionId: 'allow' })).toEqual({ ok: true })
+  }
+  expect(r.commands('mac', 'verdict').map((c) => (c.args as { requestId: string }).requestId)).toEqual(['r1', 'r2'])
+})
