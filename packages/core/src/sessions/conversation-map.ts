@@ -1,5 +1,5 @@
 import type { TitleSource } from '@scherff/protocol'
-import type { Conversation } from '@scherff/sdk'
+import type { Conversation, Ulid } from '@scherff/sdk'
 import type { ConversationPatch } from '../store/conversations'
 import type { Records } from '../bus/records'
 import type { Store } from '../store/store'
@@ -43,6 +43,14 @@ export class ConversationMap {
     if (found === undefined) return conversation
     const patch = this.patchFor(found, target, create, tagged === undefined || tagged.id === found.id)
     return Object.keys(patch).length === 0 ? found : ((await this.records.updateConversation(found.id, patch)) ?? found)
+  }
+
+  async adopt(conversationId: Ulid, target: Pick<ConversationTarget, 'machineId' | 'tag' | 'cwd' | 'provider'>): Promise<void> {
+    const found = await this.store.conversations.get(conversationId)
+    if (found?.kind !== 'plugin') return
+    const { machineId, tag, cwd, provider } = target
+    await this.store.conversations.bindTag(machineId, tag, conversationId)
+    await this.records.updateConversation(conversationId, { kind: 'session', titleSource: 'name', machineId, cwd, provider })
   }
 
   async move(sessionId: string, from: string, to: string, cwd: string): Promise<Conversation | undefined> {

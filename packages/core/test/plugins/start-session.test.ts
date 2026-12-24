@@ -65,8 +65,6 @@ describe('startSession', () => {
     const r = await hostRig(env)
     await r.up('mac', { handlers: launching(r, () => undefined) })
     await r.store.settings.set('lastAccount.mac', 'default')
-    const launch = r.control.actions['session.start']
-    if (launch === undefined) throw new Error('no session.start handler')
     const start = createStarter({
       store: r.store,
       records: r.records,
@@ -74,7 +72,7 @@ describe('startSession', () => {
       bus: r.bus,
       clock: env.clock,
       input: r.input.deps,
-      launch,
+      launch: r.control.launch.begin,
       timeoutMs: 150,
     })
     const result = await start({ ...request(), origin: 'alarm:A1', provider: 'claude', accountId: 'ab12cd34', remember: false })
@@ -89,8 +87,6 @@ describe('startSession', () => {
   eachStore('the starter reports a session that never appeared as session_not_started while a plugin still sees not_ready', async (env) => {
     const r = await hostRig(env)
     await r.up('mac', { handlers: { launch: () => ({ tag: 'n1' }) } })
-    const launch = r.control.actions['session.start']
-    if (launch === undefined) throw new Error('no session.start handler')
     const start = createStarter({
       store: r.store,
       records: r.records,
@@ -98,7 +94,7 @@ describe('startSession', () => {
       bus: r.bus,
       clock: env.clock,
       input: r.input.deps,
-      launch,
+      launch: r.control.launch.begin,
       timeoutMs: 50,
     })
     expect(await start({ ...request(), origin: 'alarm:A1' })).toEqual({ ok: false, code: 'session_not_started' })

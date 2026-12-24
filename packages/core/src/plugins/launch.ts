@@ -1,11 +1,14 @@
-import { fileRefSchema } from '@scherff/sdk'
+import { modelIdSchema } from '@scherff/protocol'
+import { fileRefSchema, ulidSchema } from '@scherff/sdk'
 import type { Block, FileRef, PluginRefusal, PluginSessionRequest, PluginSessionStarted } from '@scherff/sdk'
 import { z } from 'zod'
 import type { EventBus } from '../bus/event-bus'
 import type { Records } from '../bus/records'
 import { inboundFileLine, putFile } from '../input/files-in'
 import { inSerial, OK, refuse, sendInbound } from '../input/common'
-import type { ActionHandler, InputDeps } from '../input/common'
+import type { InputDeps } from '../input/common'
+import type { BeginOptions, LaunchSession } from '../control/launch'
+import { DEFAULT_PROVIDER } from '../providers'
 import type { HubSession, SessionDirectory } from '../sessions/directory'
 import type { Store } from '../store/store'
 import type { Clock } from '../util/clock'
@@ -17,7 +20,7 @@ export interface SessionStarterOptions {
   bus: EventBus
   clock: Clock
   input: InputDeps
-  launch: ActionHandler<'session.start'>
+  launch: LaunchSession
   timeoutMs: number
 }
 
@@ -27,12 +30,14 @@ const requestSchema = z.object({
   name: z.string(),
   prompt: z.string().min(1),
   files: z.array(fileRefSchema),
+  provider: z.string().min(1).optional(),
+  accountId: z.string().min(1).optional(),
+  model: modelIdSchema.optional(),
+  conversationId: ulidSchema.optional(),
 })
 
 export interface StartRequest extends PluginSessionRequest {
   origin: string
-  provider?: string
-  accountId?: string
   remember?: false
 }
 
@@ -62,7 +67,7 @@ interface Waiter {
   cancel(): void
 }
 
-async function waitForSession(options: SessionStarterOptions, machineId: string, cwd: string): Promise<Waiter> {
+async function waitForSession(options: SessionStarterOptions, { machineId, cwd, conversationId }: StartRequest): Promise<Waiter> {
   const { directory, bus, clock, store } = options
   const known = new Set(directory.sessionsOf(machineId).map((s) => s.key))
   const since = await store.events.last()
@@ -72,7 +77,9 @@ async function waitForSession(options: SessionStarterOptions, machineId: string,
   })
   const check = async (): Promise<void> => {
     await directory.settled()
-    const found = directory.sessionsOf(machineId).find((s) => !known.has(s.key) && s.cwd === cwd && s.connected && s.conversationId !== undefined)
+    const wanted = (s: HubSession): boolean =>
+      conversationId === undefined ? s.cwd === cwd && s.conversationId !== undefined : s.conversationId === conversationId
+    const found = directory.sessionsOf(machineId).find((s) => !known.has(s.key) && s.connected && wanted(s))
     if (found !== undefined) finish(found)
   }
   const stop = bus.subscribe(since, async (event) => {
@@ -114,35 +121,64 @@ async function deliver(options: SessionStarterOptions, s: HubSession, request: S
   return result.ok ? { ok: true, conversationId } : result
 }
 
+function startAction({ machineId, cwd, name, provider, accountId, model, remember }: StartRequest): Parameters<LaunchSession>[0] {
+  return {
+    type: 'session.start',
+    machineId,
+    cwd,
+    ...(name === '' ? {} : { name }),
+    ...(provider === undefined ? {} : { provider }),
+    ...(accountId === undefined ? {} : { accountId }),
+    ...(model === undefined ? {} : { model }),
+    ...(remember === undefined ? {} : { remember }),
+  }
+}
+
+async function launchAndDeliver(options: SessionStarterOptions, request: StartRequest, loaded: Loaded[]): Promise<PluginSessionStarted> {
+  const { machineId, cwd, provider, conversationId } = request
+  const adoption =
+    conversationId === undefined ? undefined : options.directory.adoptInto({ machineId, cwd, provider: provider ?? DEFAULT_PROVIDER, conversationId })
+  if (conversationId !== undefined && adoption === undefined) return invalid('conversationId')
+  const waiter = await waitForSession(options, request)
+  try {
+    if (conversationId !== undefined && (await options.store.conversations.get(conversationId))?.kind !== 'plugin') return invalid('conversationId')
+    const watch: BeginOptions = {
+      onTag: (tag) => adoption?.tagged(tag),
+      onFailed: () => {
+        if (adoption !== undefined) waiter.cancel()
+      },
+    }
+    const launched = await options.launch(startAction(request), { anyModel: true, ...watch })
+    if (!launched.ok) return launched
+    const s = await waiter.session
+    return s === undefined ? refuse('session_not_started') : await deliver(options, s, request, loaded)
+  } finally {
+    waiter.cancel()
+    adoption?.cancel()
+  }
+}
+
 export function createStarter(options: SessionStarterOptions): SessionStart {
+  const lanes = new Map<string, Promise<unknown>>()
   return async (request) => {
     const parsed = requestSchema.safeParse(request)
     if (!parsed.success) return invalid(String(parsed.error.issues[0]?.path[0] ?? 'request'))
     const loaded = await load(options.store, request.files)
     if (loaded === undefined) return invalid('files')
-    const { machineId, cwd, name, provider, accountId, remember } = request
-    const waiter = await waitForSession(options, machineId, cwd)
-    const launched = await options.launch({
-      type: 'session.start',
-      machineId,
-      cwd,
-      ...(name === '' ? {} : { name }),
-      ...(provider === undefined ? {} : { provider }),
-      ...(accountId === undefined ? {} : { accountId }),
-      ...(remember === undefined ? {} : { remember }),
+    const lane = JSON.stringify([request.machineId, request.cwd])
+    const started = (lanes.get(lane) ?? Promise.resolve()).then(() => launchAndDeliver(options, request, loaded))
+    const settled = started.catch(() => undefined)
+    lanes.set(lane, settled)
+    void settled.then(() => {
+      if (lanes.get(lane) === settled) lanes.delete(lane)
     })
-    if (!launched.ok) {
-      waiter.cancel()
-      return launched
-    }
-    const s = await waiter.session
-    return s === undefined ? refuse('session_not_started') : deliver(options, s, request, loaded)
+    return started
   }
 }
 
 export function createSessionStarter(start: SessionStart): (plugin: string, request: PluginSessionRequest) => Promise<PluginSessionStarted> {
   return async (plugin, request) => {
-    const started = await start({ ...request, origin: `plugin:${plugin}` })
+    const started = await start({ ...request, origin: `plugin:${plugin}`, remember: false })
     return !started.ok && started.code === 'session_not_started' ? refuse('not_ready') : started
   }
 }

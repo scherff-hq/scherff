@@ -138,7 +138,16 @@ export class HubPluginHandle implements PluginHandle {
   }
 
   startSession(request: PluginSessionRequest): Promise<PluginSessionStarted> {
-    return guarded<{ ok: true; conversationId: Ulid }>(this.options.log, () => this.options.services.startSession(this.options.id, request))
+    return guarded<{ ok: true; conversationId: Ulid }>(this.options.log, async () => {
+      const { services } = this.options
+      if (request.conversationId !== undefined) {
+        const target = await services.store.conversations.get(request.conversationId)
+        if (target === undefined) return invalid('conversationId')
+        if (target.kind !== 'plugin' || target.plugin !== this.options.id) return refuse('not_supported')
+        if (target.status === 'closed') return invalid('conversationId')
+      }
+      return services.startSession(this.options.id, request)
+    })
   }
 
   release(): void {

@@ -180,15 +180,33 @@ function invalidField(request: PluginSessionRequest, files: Set<Ulid>): string |
   return request.files.every((f) => files.has(f.fileId)) ? undefined : 'files'
 }
 
+function handedOver(parts: Parts, id: Ulid): Conversation | PluginRefusal {
+  const known = parts.conversations.get(id)
+  if (known === undefined) return { ok: false, code: 'invalid_command', params: { field: 'conversationId' } }
+  const own = ownConversation(parts, id)
+  if (own === undefined) return refuse('not_supported')
+  return own.status === 'open' ? own : { ok: false, code: 'invalid_command', params: { field: 'conversationId' } }
+}
+
 function startSession(parts: Parts, request: PluginSessionRequest): PluginSessionStarted {
   const field = invalidField(request, parts.files)
   if (field !== undefined) return { ok: false, code: 'invalid_command', params: { field } }
   if (parts.sessions.offlineMachines.has(request.machineId)) return refuse('offline')
   if (!parts.online.has(request.machineId)) return refuse('no_machine')
+  const { conversationId } = request
+  const handed = conversationId === undefined ? undefined : handedOver(parts, conversationId)
+  if (handed !== undefined && 'ok' in handed) return handed
   parts.sessions.requests.push(request)
   if (parts.sessions.outcome === 'times_out') return refuse('not_ready')
   parts.sessions.delivered.push(request.prompt)
-  const opened = conversationOf(parts.fresh(), { kind: 'session', title: request.name })
+  const { machineId, cwd, provider = 'claude' } = request
+  const opened: Conversation = {
+    ...(handed ?? conversationOf(parts.fresh(), { title: request.name })),
+    kind: 'session',
+    machineId,
+    cwd,
+    provider,
+  }
   parts.conversations.set(opened.id, opened)
   return { ok: true, conversationId: opened.id }
 }

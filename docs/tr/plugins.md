@@ -63,7 +63,10 @@ export function createPlugin(options: { title: string }): HubPlugin {
 - `hooks({ onUserMessage, onUserFile, claimControlText })`: sahip bir eklenti konuşmasına yazdığında, oraya dosya gönderdiğinde ya da kontrol konuşmasına yazdığında çağrılır (metni tüketmek için `true` döndürün). Hata fırlatan bir kanca `plugin:<id>` altında günlüğe yazılır ve sahip bir iç ret görür.
 - `onAgent(kind, handler)` ve `sendAgent(machineId, kind, payload)`: agent yarısına giden hat. Zarf `{ type: 'plugin', plugin, kind, payload }` biçimindedir; yük en çok 64 KiB.
 - `dashboardButtons([...])`: panodaki düğmeler, eklenti başına bir satır.
-- `startSession({ machineId, cwd, name, prompt, files })`: bir makinede oturum başlatır ve ilk istemi iletir. Retler: `offline`, `no_machine`, `invalid_command` (hatalı alanla birlikte), `not_ready` (zaman aşımı) ve her türlü başlatma reddi.
+- `startSession({ machineId, cwd, name, prompt, files, provider?, accountId?, model?, conversationId? })`: bir makinede oturum başlatır ve ilk istemi iletir. Retler: `offline`, `no_machine`, `invalid_command` (hatalı alanla birlikte), `not_ready` (zaman aşımı) ve her türlü başlatma reddi.
+  - `provider` verilmezse `claude` kullanılır. `accountId` verilmezse sahibinin alacağı hesap kullanılır; başka bir hesap seçmek sahibinin sonraki oturumunun hesabını değiştirmez. Makinede olmayan hesap `action_stale` ile reddedilir.
+  - `model`, Claude hesaplarında ve API bağlantılarında çalışır. Bağlantı yalnız kendi listesindeki modeli kabul eder (`action_stale`). Claude hesabı, Claude Code'un bildiği her kimliği ya da kısa adı (örneğin `opus`) alır; hub bunu denetlemez. Öteki sağlayıcılar ve eski ajanlar `not_supported` ile reddeder.
+  - `conversationId`, yeni sohbet açmak yerine eklentinin kendi açık sohbetlerinden birini oturuma dönüştürür. Başlık ve mesajlar kalır. Oturum bağlandığı andan itibaren sahibinin oraya yazdıkları oturuma gider, `onUserMessage` artık çağrılmaz; eklenti kendi yazdığı mesajları düzenleyip silebilir ama yeni mesaj yazamaz. Oturum başlamazsa sohbet eklentide kalır.
 - `clock`: testlerin zamanı sürebilmesi için her zamanlayıcıda bunu kullanın.
 
 Kullanıcıya görünen her metin eklentinin kendi `en` ve `tr` kataloglarından gelir. Çekirdek ve agent bir eklenti için asla insan metni üretmez. Pano ve mesaj etiketleri `{ code, params }` ya da `{ text }` olarak gönderilir.

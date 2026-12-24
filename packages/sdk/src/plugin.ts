@@ -32,6 +32,10 @@ export interface PluginSessionRequest {
   name: string
   prompt: string
   files: FileRef[]
+  provider?: string
+  accountId?: string
+  model?: string
+  conversationId?: Ulid
 }
 
 export type PluginSessionStarted = { ok: true; conversationId: Ulid } | PluginRefusal

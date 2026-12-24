@@ -285,6 +285,34 @@ export const pluginContractCases: ContractCase[] = [
     },
   },
   {
+    name: 'turns its own conversation into the session when asked to',
+    async run(target) {
+      target.sessions.arrange('starts')
+      const own = await ownConversation(target)
+      const started = await target.handle.startSession(sessionRequest(target, { conversationId: own.id }))
+      same(started, { ok: true, conversationId: own.id }, 'started')
+      const after = await target.conversationOf(own.id)
+      same([after?.kind, after?.title, after?.machineId, after?.cwd], ['session', 'Topic', target.machineId, target.sessions.cwd], 'session conversation')
+      same(target.sessions.delivered(), ['carry on'], 'first message')
+      const post = { blocks: [{ type: 'markdown' as const, text: 'x' }], notify: false }
+      refused(await target.handle.post(own.id, post), 'not_supported', 'post after the hand over')
+    },
+  },
+  {
+    name: 'refuses to turn a foreign, closed or unknown conversation into a session',
+    async run(target) {
+      target.sessions.arrange('starts')
+      const into = (conversationId: Ulid) => target.handle.startSession(sessionRequest(target, { conversationId }))
+      const closed = await ownConversation(target)
+      await target.handle.conversations.close(closed.id)
+      refused(await into(target.foreign.otherPluginConversationId), 'not_supported', 'other plugin')
+      refused(await into(target.foreign.sessionConversationId), 'not_supported', 'session')
+      refused(await into(closed.id), 'invalid_command', 'closed')
+      refused(await into(MISSING), 'invalid_command', 'unknown')
+      same(target.sessions.launches(), 0, 'launches')
+    },
+  },
+  {
     name: 'refuses a session start for a bad request, an offline machine or an unknown machine without launching',
     async run(target) {
       target.sessions.arrange('starts')

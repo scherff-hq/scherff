@@ -6,6 +6,8 @@ import { DEFAULT_PROVIDER } from '../providers'
 import type { ProviderLookup } from '../providers'
 import type { Store } from '../store/store'
 import type { Clock } from '../util/clock'
+import { Adoptions } from './adoptions'
+import type { Adoption, PendingAdoption } from './adoptions'
 import { ConversationMap } from './conversation-map'
 import { MachineSessions } from './machine-sessions'
 import type { RepoActivity } from './machine-sessions'
@@ -28,6 +30,7 @@ export interface SessionDirectory {
   upsert(machineId: string, info: SessionInfo): Promise<HubSession>
   settled(): Promise<void>
   onAttached(listener: AttachListener): () => void
+  adoptInto(adoption: Adoption): PendingAdoption | undefined
   reconcile(machineId: string, infos: SessionInfo[]): Promise<HubSession[]>
   markGone(machineId: string): HubSession[]
   markBusy(key: string): void
@@ -65,6 +68,7 @@ class HubDirectory implements SessionDirectory {
   private readonly sessions = new Map<string, HubSession>()
   private readonly map: ConversationMap
   private readonly attached = new Set<AttachListener>()
+  private readonly adoptions = new Adoptions()
 
   constructor(
     private readonly options: SessionDirectoryOptions,
@@ -96,7 +100,14 @@ class HubDirectory implements SessionDirectory {
     }
   }
 
-  upsert(machineId: string, info: SessionInfo): Promise<HubSession> {
+  adoptInto(adoption: Adoption): PendingAdoption | undefined {
+    return this.adoptions.expect(adoption)
+  }
+
+  async upsert(machineId: string, info: SessionInfo): Promise<HubSession> {
+    const known = this.sessions.has(hubKey(machineId, info.tag))
+    const undecided = known ? undefined : this.adoptions.undecided(machineId, info.cwd, info.provider)
+    if (undecided !== undefined) await undecided
     return this.exclusive(() => this.upsertNow(machineId, info))
   }
 
@@ -245,6 +256,8 @@ class HubDirectory implements SessionDirectory {
   }
 
   private async attach(s: HubSession): Promise<void> {
+    const adopting = s.connected ? this.adoptions.take(s.machineId, s.tag) : undefined
+    if (adopting !== undefined) await this.map.adopt(adopting, s)
     const conversation = await this.map.resolve(
       {
         machineId: s.machineId,

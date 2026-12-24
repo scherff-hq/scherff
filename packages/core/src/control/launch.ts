@@ -1,7 +1,7 @@
 import { basename } from 'node:path'
 import { RpcError, pastSessionSchema } from '@scherff/protocol'
 import type { PastSession, ProviderAccount } from '@scherff/protocol'
-import type { Action, ActionButton, Block, Ulid } from '@scherff/sdk'
+import type { Action, ActionButton, Block, IntentResult, Ulid } from '@scherff/sdk'
 import { OK, refuse } from '../input/common'
 import type { ActionHandler, Refusal } from '../input/common'
 import { DEFAULT_PROVIDER } from '../providers'
@@ -31,8 +31,16 @@ export interface RunOptions {
   accountId?: string
   gated?: boolean
   report?: Ulid
-  ref?: string
+  onFailed?: () => Promise<void> | void
 }
+
+export interface BeginOptions {
+  anyModel?: true
+  onTag?: (tag: string) => void
+  onFailed?: () => void
+}
+
+export type LaunchSession = (action: Parameters<ActionHandler<'session.start'>>[0], options?: BeginOptions) => Promise<IntentResult>
 
 function notLoggedIn(e: unknown): boolean {
   if (e instanceof RpcError && e.error?.detail?.includes(NOT_LOGGED_IN) === true) return true
@@ -77,7 +85,7 @@ export class Launch {
 
   run(machine: Machine, key: string, cwd: string, start: () => Promise<void>, options: RunOptions = {}): void {
     if (this.launching.has(key)) {
-      if (options.ref !== undefined) this.refs.failed(options.ref).catch(this.failure)
+      this.deps.tracker.track(Promise.resolve(options.onFailed?.()))
       return
     }
     this.launching.add(key)
@@ -89,7 +97,7 @@ export class Launch {
           await (gate === undefined ? start() : gate(request))
         } catch (e) {
           this.failure(e)
-          if (options.ref !== undefined) await this.refs.failed(options.ref)
+          await options.onFailed?.()
           await this.failed(machine, cwd, e, options.report, options.provider, options.accountId)
         } finally {
           this.launching.delete(key)
@@ -99,40 +107,64 @@ export class Launch {
   }
 
   start(): ActionHandler<'session.start'> {
-    return async (action) => {
-      const provider = action.provider ?? DEFAULT_PROVIDER
-      const machine = await target(this.deps, action.machineId)
-      if (isRefusal(machine)) return machine
-      if (!this.deps.links.canLaunch(machine.id, provider)) return unknownProvider(machine, provider)
-      const list = this.deps.links.accounts(machine.id, provider)
-      const { model } = action
-      const unfit = modelRefusal(list, action.accountId, model)
-      if (unfit !== undefined) return unfit
-      const picked = await this.accountFor(machine, provider, list, action.accountId, undefined, action.remember !== false)
-      if (picked === undefined) return refuse('action_stale')
-      const { accountId } = picked
-      const name = action.name?.trim()
-      const args = {
-        cwd: action.cwd,
-        provider,
-        ...(name === undefined || name === '' ? {} : { name }),
-        ...(accountId === undefined ? {} : { accountId }),
-        ...this.modelArg(machine.id, model),
-      }
-      const { ref } = action
-      if (ref !== undefined) this.refs.begin(ref, machine.id)
-      this.run(
-        machine,
-        `new:${machine.id}:${action.cwd}`,
-        action.cwd,
-        async () => {
-          const launched = await this.deps.links.command(machine.id, 'launch', args)
-          if (ref !== undefined) await this.refs.tagged(ref, launched.tag)
-        },
-        { provider, ...(accountId === undefined ? {} : { accountId }), ...(ref === undefined ? {} : { ref }) },
-      )
-      return OK
+    return (action) => this.begin(action)
+  }
+
+  readonly begin: LaunchSession = async (action, options = {}) => {
+    const provider = action.provider ?? DEFAULT_PROVIDER
+    const machine = await target(this.deps, action.machineId)
+    if (isRefusal(machine)) return machine
+    if (!this.deps.links.canLaunch(machine.id, provider)) return unknownProvider(machine, provider)
+    const list = this.deps.links.accounts(machine.id, provider)
+    const { model } = action
+    const unfit =
+      options.anyModel === true ? await this.freeModelRefusal(machine, provider, list, action.accountId, model) : modelRefusal(list, action.accountId, model)
+    if (unfit !== undefined) return unfit
+    const picked = await this.accountFor(machine, provider, list, action.accountId, undefined, action.remember !== false)
+    if (picked === undefined) return refuse('action_stale')
+    const { accountId } = picked
+    const name = action.name?.trim()
+    const args = {
+      cwd: action.cwd,
+      provider,
+      ...(name === undefined || name === '' ? {} : { name }),
+      ...(accountId === undefined ? {} : { accountId }),
+      ...this.modelArg(machine.id, model),
     }
+    const { ref } = action
+    if (ref !== undefined) this.refs.begin(ref, machine.id)
+    this.run(
+      machine,
+      `new:${machine.id}:${action.cwd}`,
+      action.cwd,
+      async () => {
+        const launched = await this.deps.links.command(machine.id, 'launch', args)
+        options.onTag?.(launched.tag)
+        if (ref !== undefined) await this.refs.tagged(ref, launched.tag)
+      },
+      {
+        provider,
+        ...(accountId === undefined ? {} : { accountId }),
+        onFailed: async () => {
+          options.onFailed?.()
+          if (ref !== undefined) await this.refs.failed(ref)
+        },
+      },
+    )
+    return OK
+  }
+
+  private async freeModelRefusal(
+    machine: Machine,
+    provider: string,
+    list: ProviderAccount[],
+    named: string | undefined,
+    model: string | undefined,
+  ): Promise<Refusal | undefined> {
+    const accountId = named ?? (model === undefined ? undefined : (await chosenAccount(this.deps, machine.id, list, provider))?.id)
+    if (model === undefined || list.find((a) => a.id === accountId)?.api !== undefined) return modelRefusal(list, accountId, model)
+    const takesModel = provider === DEFAULT_PROVIDER && this.deps.links.supportsConnections(machine.id)
+    return takesModel ? undefined : refuse('not_supported', { provider: this.deps.links.providerLabel(machine.id, provider) })
   }
 
   private modelArg(machineId: string, model: string | undefined): { model?: string } {

@@ -187,8 +187,6 @@ async function buildModules(options: AssembleOptions, base: Base, pluginActions:
   const hubRepo = createHubRepo(options.home)
   const control = createControl(controlOptions(options, base, input, transcripts, hubRepo))
   showInteractions(interactions, guard, control)
-  const launch = control.actions['session.start']
-  if (launch === undefined) throw new Error('control has no session.start handler')
   const start = createStarter({
     store,
     records,
@@ -196,7 +194,7 @@ async function buildModules(options: AssembleOptions, base: Base, pluginActions:
     bus,
     clock,
     input: input.deps,
-    launch,
+    launch: control.launch.begin,
     timeoutMs: config.pluginSessionStartTimeoutSeconds * 1000,
   })
   const alarms = createAlarms({

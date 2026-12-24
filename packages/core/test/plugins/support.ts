@@ -23,8 +23,6 @@ export async function hostRig(env: StoreEnv, timeoutMs = 50, sessionStartMs = 15
   const actions = createPluginActions(log)
   const hooks: PluginHooksStore = new Map()
   r.input.user.extend(pluginInput(hooks, log))
-  const launch = r.control.actions['session.start']
-  if (launch === undefined) throw new Error('no session.start handler')
   const startSession = createSessionStarter(
     createStarter({
       store: r.store,
@@ -33,7 +31,7 @@ export async function hostRig(env: StoreEnv, timeoutMs = 50, sessionStartMs = 15
       bus: r.bus,
       clock: env.clock,
       input: r.input.deps,
-      launch,
+      launch: r.control.launch.begin,
       timeoutMs: sessionStartMs,
     }),
   )
