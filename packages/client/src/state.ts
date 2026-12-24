@@ -1,5 +1,6 @@
 import type { Conversation, Locale, Message } from '@scherff/sdk/browser'
 import { QUOTA_WAIT_SECONDS_DEFAULT } from './api/limits'
+import { patchedBoard } from './api/dashboard-patch'
 import { liveOnly } from './api/live-only'
 import type { Boot, CoreEvent, DashboardState, DeviceRecord, Folder, Notification, Placement, Prefs, SocketFrame } from './api/schemas'
 import { setUiLocale } from './i18n/ui'
@@ -300,6 +301,9 @@ export function applyFrame(state: State, frame: SocketFrame): void {
   if (frame.kind === 'prefs') {
     state.prefs = frame.prefs
     pickLocale(state)
+  } else if (frame.kind === 'dashboard') {
+    state.seq = Math.max(state.seq, frame.seq)
+    if (state.dashboard !== undefined) state.dashboard = patchedBoard(state.dashboard, frame.patch)
   } else if (frame.kind === 'devices') {
     state.devices = frame.devices
   } else if (frame.kind === 'notification') {

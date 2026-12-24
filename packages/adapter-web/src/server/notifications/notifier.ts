@@ -10,6 +10,9 @@ import type { PrefsStore } from '../prefs/prefs'
 const PREFIX = 'notification:'
 const CURSOR_KEY = 'notification-cursor'
 const WANTED_PAGE = 50
+const READ_KEPT_MS = 24 * 60 * 60 * 1000
+const PRUNE_EVERY_MS = 60 * 60 * 1000
+const PRUNE_BATCH = 50
 
 export interface Notifier {
   list(): Promise<Notification[]>
@@ -53,6 +56,16 @@ async function listAll(ctx: AdapterContext): Promise<Notification[]> {
     if (parsed.success) found.push(parsed.data)
   }
   return found.sort((a, b) => a.id.localeCompare(b.id))
+}
+
+async function prune(ctx: AdapterContext, now: number, retentionMs: number): Promise<void> {
+  const readUpTo = new Map((await ctx.readState()).map((entry) => [entry.conversationId, entry.readUpTo ?? '']))
+  const stale = (await listAll(ctx)).filter((item) => {
+    const read = item.messageId <= (readUpTo.get(item.conversationId) ?? '')
+    return item.createdAt < now - (read ? Math.min(READ_KEPT_MS, retentionMs) : retentionMs)
+  })
+  for (let at = 0; at < stale.length; at += PRUNE_BATCH)
+    await Promise.all(stale.slice(at, at + PRUNE_BATCH).map((item) => ctx.kv.delete(`${PREFIX}${item.id}`)))
 }
 
 async function unreadMessages(ctx: AdapterContext, entry: ReadStateEntry): Promise<Message[]> {
@@ -135,13 +148,13 @@ async function listUnread(deps: NotifierDeps, since: number): Promise<Notificati
 export function createNotifier(deps: NotifierDeps): Notifier {
   const { ctx, retentionMs, push, onCreated } = deps
   const now = deps.now ?? Date.now
-  const run = { stopped: false, unsubscribe: undefined as (() => void) | undefined, queue: Promise.resolve() }
+  const run = { stopped: false, prunedAt: 0, unsubscribe: undefined as (() => void) | undefined, queue: Promise.resolve() }
 
   const halted = (): boolean => run.stopped
 
-  async function prune(): Promise<void> {
-    const limit = now() - retentionMs
-    for (const item of await listAll(ctx)) if (item.createdAt < limit) await ctx.kv.delete(`${PREFIX}${item.id}`)
+  async function tidy(): Promise<void> {
+    run.prunedAt = now()
+    await prune(ctx, run.prunedAt, retentionMs)
   }
 
   async function stillWanted(notification: Notification): Promise<boolean> {
@@ -159,7 +172,7 @@ export function createNotifier(deps: NotifierDeps): Notifier {
     const notification = build(await surroundings(deps), message)
     if (notification === undefined) return
     await ctx.kv.put(`${PREFIX}${notification.id}`, notification)
-    await prune()
+    if (now() - run.prunedAt >= PRUNE_EVERY_MS) await tidy()
     push({ kind: 'notification', notification })
     onCreated?.(notification)
   }
@@ -174,7 +187,7 @@ export function createNotifier(deps: NotifierDeps): Notifier {
     stillWanted,
     async start() {
       run.stopped = false
-      await prune()
+      await tidy()
       const saved = (await ctx.kv.get(CURSOR_KEY)) as { seq?: unknown } | undefined
       const since = typeof saved?.seq === 'number' ? saved.seq : await ctx.lastSeq()
       if (halted()) return

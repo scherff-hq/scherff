@@ -37,7 +37,7 @@ test('a good boot fills the state, renders the shell and connects the socket sin
   })
   await flush()
   expect(session().state.conversations.size).toBe(1)
-  expect(sockets.opened[0]?.url).toBe('wss://panel.test/ws?since=12&api=3')
+  expect(sockets.opened[0]?.url).toBe('wss://panel.test/ws?since=12&api=4')
   expect(view.getByTestId('title').textContent).toBe(en['app.title'])
   expect(view.getByTestId('shell')).not.toBeNull()
   expect(view.getByTestId('list-screen')).not.toBeNull()

@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-export { API_HEADER, API_QUERY, API_VERSION, MISSED_EVENTS_API, READ_TICK_API } from './version'
+export { API_HEADER, API_QUERY, API_VERSION, DASHBOARD_PATCH_API, MISSED_EVENTS_API, READ_TICK_API } from './version'
 
 export const DEVICE_NAME_MAX = 60
 export const APP_VERSION_MAX = 32

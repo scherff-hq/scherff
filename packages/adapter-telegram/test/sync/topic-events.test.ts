@@ -1,4 +1,4 @@
-import { afterEach, expect, test } from 'bun:test'
+import { afterEach, expect, spyOn, test } from 'bun:test'
 import { cleanRigs, conversation } from '@scherff/sdk/testing'
 import { createAdapter } from '../../src/index'
 import { FAKE_TOKEN, fakeBot, waitFor } from '../support/fake-bot'
@@ -105,6 +105,22 @@ test('a dashboard update retitles the sleeping and the waking topics', async () 
   core.emit({ type: 'dashboard.updated', state: { ...core.dashboard, sessions: [] } })
   await waitFor(() => bot.of('editForumTopic').length === 2, 'sleep title')
   expect(bot.of('editForumTopic')[1]?.params.name).toBe('💤 Chat 1 · app')
+})
+
+test('a dashboard update that changes no title looks up no topic', async () => {
+  const core = fakeCore()
+  const bot = fakeBot()
+  await withThread(core, 1)
+  core.conversations.push(conversation(2))
+  await running(core, bot)
+  core.emit({ type: 'dashboard.updated', state: core.dashboard })
+  await waitFor(() => core.rigged.store.get('cursor') === 1, 'first handled')
+  expect(bot.of('editForumTopic')).toHaveLength(1)
+  const lookups = spyOn(core.ctx.refs, 'external')
+  core.emit({ type: 'dashboard.updated', state: core.dashboard })
+  await waitFor(() => core.rigged.store.get('cursor') === 2, 'second handled')
+  expect(lookups.mock.calls.filter(([kind]) => kind === 'conversation')).toEqual([])
+  expect(bot.of('editForumTopic')).toHaveLength(1)
 })
 
 test('resync re-titles from the conversation list and sends no message', async () => {

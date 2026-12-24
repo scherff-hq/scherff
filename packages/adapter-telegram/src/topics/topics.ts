@@ -117,11 +117,11 @@ export function createTopics(config: TopicsConfig): Topics {
   }
 
   async function retitle(conversation: Conversation, dashboard: DashboardState): Promise<void> {
-    const stored = await ctx.refs.external('conversation', conversation.id)
-    if (stored === undefined) return
     const title = topicTitle(conversation, dashboard, locale)
     if (titles.get(conversation.id) === title) return
     titles.set(conversation.id, title)
+    const stored = await ctx.refs.external('conversation', conversation.id)
+    if (stored === undefined) return
     try {
       await api.editForumTopic(chatId, Number(stored), title)
     } catch (error) {

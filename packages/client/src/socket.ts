@@ -1,6 +1,6 @@
 import { SOCKET_CLOSE_UNAUTHORIZED } from './api/limits'
 import type { Boot, SocketFrame } from './api/schemas'
-import { API_QUERY, MISSED_EVENTS_API } from './api/version'
+import { API_QUERY, DASHBOARD_PATCH_API } from './api/version'
 import { ApiFailure } from './api-client'
 import type { ApiClient } from './api-client'
 import { applyBoot, applyFrame, setLink } from './state'
@@ -37,7 +37,7 @@ export interface SocketLink {
 export const BACKOFF_START_MS = 1000
 export const BACKOFF_MAX_MS = 30_000
 
-export const FRAME_KINDS: ReadonlySet<string> = new Set(['event', 'events', 'prefs', 'folders', 'devices', 'notification'])
+export const FRAME_KINDS: ReadonlySet<string> = new Set(['event', 'events', 'dashboard', 'prefs', 'folders', 'devices', 'notification'])
 
 function parseFrame(data: string): SocketFrame | undefined {
   let value: unknown
@@ -53,6 +53,7 @@ function parseFrame(data: string): SocketFrame | undefined {
 
 function newerThan(frame: SocketFrame, seq: number): SocketFrame | undefined {
   if (frame.kind === 'event') return frame.event.seq > seq ? frame : undefined
+  if (frame.kind === 'dashboard') return frame.seq > seq ? frame : undefined
   if (frame.kind === 'events') return { kind: 'events', events: frame.events.filter((event) => event.seq > seq) }
   return frame
 }
@@ -263,7 +264,7 @@ class Connection implements SocketLink {
     }
     const { state, origin, base } = this.deps
     this.handle = this.deps.factory(
-      `${origin}${base}ws?since=${String(state.seq)}&${API_QUERY}=${String(MISSED_EVENTS_API)}`,
+      `${origin}${base}ws?since=${String(state.seq)}&${API_QUERY}=${String(DASHBOARD_PATCH_API)}`,
       guarded(() => mine === this.current, linked(state, events)),
     )
   }

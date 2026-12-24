@@ -37,7 +37,7 @@ const created = (seq: number, n: number, conversationId: string) => ({
 
 test('connects to ws with the last seen sequence', () => {
   const { sockets } = rig(5)
-  expect(sockets.opened[0]?.url).toBe('wss://panel.test/app/ws?since=5&api=3')
+  expect(sockets.opened[0]?.url).toBe('wss://panel.test/app/ws?since=5&api=4')
 })
 
 test('reconnect dedupes: replayed events do not duplicate and unread counts once', async () => {
@@ -49,7 +49,7 @@ test('reconnect dedupes: replayed events do not duplicate and unread counts once
   timers.fire()
   await settle()
   const second = sockets.opened[1]
-  expect(second?.url).toBe('wss://panel.test/app/ws?since=6&api=3')
+  expect(second?.url).toBe('wss://panel.test/app/ws?since=6&api=4')
   second?.open()
   second?.send(created(6, 9, c2.id))
   second?.send(created(7, 10, c2.id))
@@ -284,7 +284,7 @@ test('an event that arrives while a resync reload fails does not move the sequen
   first?.drop()
   timers.fire()
   await settle()
-  expect(sockets.opened[1]?.url).toBe('wss://panel.test/app/ws?since=100&api=3')
+  expect(sockets.opened[1]?.url).toBe('wss://panel.test/app/ws?since=100&api=4')
 })
 
 test('a message that arrives during the reload survives the snapshot and one the snapshot holds is not counted twice', async () => {
@@ -358,4 +358,17 @@ test('the accepted frame kinds are the schema kinds except the dropped heartbeat
   const schemaKinds = socketFrameSchema.options.map((option) => option.shape.kind.value)
   expect(schemaKinds).toContain('beat')
   expect([...FRAME_KINDS].sort()).toEqual(schemaKinds.filter((kind) => kind !== 'beat').sort())
+})
+
+test('a dashboard change held during a resync reload is applied only when it is newer than the reload', async () => {
+  const { state, fake, sockets } = rig(5)
+  const board = bootPayload().dashboard
+  fake.on('GET', 'boot', () => ({ body: bootPayload({ dashboard: { ...board, alarms: [], jobs: [], mode: 'away' }, seq: 20 }) }))
+  sockets.opened[0]?.open()
+  sockets.opened[0]?.send(resync(9))
+  sockets.opened[0]?.send({ kind: 'dashboard', seq: 19, patch: { set: { mode: 'desk' }, unset: [], lists: {} } })
+  sockets.opened[0]?.send({ kind: 'dashboard', seq: 21, patch: { set: { mirror: 'full' }, unset: [], lists: {} } })
+  await settle()
+  expect(state.dashboard).toMatchObject({ mode: 'away', mirror: 'full' })
+  expect(state.seq).toBe(21)
 })

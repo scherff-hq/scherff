@@ -69,6 +69,8 @@ const toolkitFlags = ({ toolkit, toolkitPlugins }: Up): Pick<Hello, 'toolkit' | 
   ...(toolkitPlugins === undefined ? {} : { toolkitPlugins }),
 })
 
+type DashboardEvent = Extract<CoreEvent, { type: 'dashboard.updated' }>
+
 export interface ControlRig extends InteractRig {
   control: Control
   transcripts: Transcripts
@@ -76,7 +78,7 @@ export interface ControlRig extends InteractRig {
   act(action: Action): Promise<IntentResult>
   control_(): Promise<Message[]>
   notices(): Promise<{ code: string; params?: Record<string, string | number> }[]>
-  dashboards(): Promise<Extract<CoreEvent, { type: 'dashboard.updated' }>[]>
+  dashboards(): Promise<DashboardEvent[]>
   down(machineId: string): Promise<void>
 }
 
@@ -128,6 +130,13 @@ export async function controlRig(env: StoreEnv, options: ControlRigOptions = {})
     config: { ...defaultConfig, ...options.config },
     log: () => (e) => r.logged.push(e),
   })
+  const boards: DashboardEvent[] = []
+  const publish = r.bus.publish.bind(r.bus)
+  r.bus.publish = async (event) => {
+    const published = await publish(event)
+    if (published.type === 'dashboard.updated') boards.push(published)
+    return published
+  }
   control.attach()
   const all = { ...r.input.actions, ...r.interactions.actions, ...control.actions } as Record<string, (a: Action) => Promise<IntentResult>>
   const controlMessages = async (): Promise<Message[]> => {
@@ -148,10 +157,7 @@ export async function controlRig(env: StoreEnv, options: ControlRigOptions = {})
       (await controlMessages())
         .flatMap((m) => m.blocks)
         .flatMap((b) => (b.type === 'notice' ? [b.params === undefined ? { code: b.code } : { code: b.code, params: b.params }] : [])),
-    dashboards: async () => {
-      const all = await r.store.events.after(0, 100_000)
-      return all.filter((e): e is Extract<CoreEvent, { type: 'dashboard.updated' }> => e.type === 'dashboard.updated')
-    },
+    dashboards: () => Promise.resolve([...boards]),
     async up(machineId, over = {}) {
       const sessions = over.sessions ?? []
       r.connect(

@@ -1,6 +1,7 @@
 import type { AdapterContext, CoreEvent } from '@scherff/sdk'
 import type { DevicesFrame, SocketFrame } from '@scherff/client/schemas'
 import { SOCKET_CLOSE_UNAUTHORIZED } from '@scherff/client/schemas'
+import { Boards } from './boards'
 import { eventForApi, hasRead, understandsMissed, understandsRead } from './compat'
 import type { StreamOwners } from './terminal'
 
@@ -78,6 +79,8 @@ class Hub implements SocketHub {
   private readonly sockets = new Set<HubSocket>()
   private readonly visible = new Map<string, { sessionId: string; seen: number; inputAt: number }>()
   private ring: CoreEvent[] = []
+  private ringSince = 0
+  private readonly boards = new Boards()
   private head = 0
   private epoch = 0
   private unsubscribe: (() => void) | undefined
@@ -115,6 +118,7 @@ class Hub implements SocketHub {
     if (epoch !== this.epoch) return
     const from = Math.max(0, last - RING_MAX)
     this.head = from
+    this.ringSince = from
     for (const socket of [...this.sockets]) if (socket.data.since !== undefined) this.catchUp(socket, socket.data.since)
     this.unsubscribe = this.deps.ctx.subscribe(from, (event) => {
       this.broadcast(event)
@@ -151,13 +155,19 @@ class Hub implements SocketHub {
     if (!isTransient(event)) this.record(event)
     const text = frame(event)
     if (!isTransient(event)) {
-      const legacy = hasRead(event) ? frame(eventForApi(1, event)) : text
-      for (const socket of [...this.sockets]) if (event.seq > (socket.data.since ?? -1)) this.deliver(socket, understandsRead(socket.data.api) ? text : legacy)
+      const textFor = this.texts(event, text)
+      for (const socket of [...this.sockets]) if (event.seq > (socket.data.since ?? -1)) this.deliver(socket, textFor(socket))
       return
     }
     const owner = 'streamId' in event ? this.deps.streams.ownerOf(event.streamId) : undefined
     if (owner !== undefined) for (const socket of [...this.sockets]) if (socket.data.sessionId === owner) this.deliver(socket, text)
     if (event.type === 'term.end') this.deps.streams.forget(event.streamId)
+  }
+
+  private texts(event: CoreEvent, text: string): (socket: HubSocket) => string {
+    if (event.type === 'dashboard.updated') return this.boards.next(event, text)
+    const legacy = hasRead(event) ? frame(eventForApi(1, event)) : text
+    return (socket) => (understandsRead(socket.data.api) ? text : legacy)
   }
 
   push(pushed: SocketFrame | DevicesFrame): void {
@@ -218,16 +228,19 @@ class Hub implements SocketHub {
     this.head = Math.max(this.head, event.seq)
     if (event.type === 'resync') {
       this.ring = []
+      this.ringSince = this.head
+      this.boards.forget()
       return
     }
+    if (event.type === 'dashboard.updated') this.ring = this.ring.filter((kept) => kept.type !== event.type)
     this.ring.push(event)
-    if (this.ring.length > RING_MAX) this.ring.shift()
+    if (this.ring.length > RING_MAX) this.ringSince = this.ring.shift()?.seq ?? this.ringSince
   }
 
   private catchUp(socket: HubSocket, since: number): void {
+    if (since >= this.ringSince && since <= this.head) this.boards.upToDate(socket)
     if (since >= this.head) return
-    const oldest = this.ring[0]?.seq
-    if (oldest === undefined || oldest > since + 1) {
+    if (since < this.ringSince) {
       this.deliver(socket, frame({ type: 'resync', seq: this.head, at: Date.now() }))
       return
     }

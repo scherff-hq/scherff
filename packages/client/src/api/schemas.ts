@@ -18,8 +18,10 @@ export type { AlarmEntry, AlarmLimits, AlarmLimitsPatch, CoreEvent, DashboardSta
 export type { PastSession } from '@scherff/protocol'
 
 import { CLIENT_KEY_MAX, beatFrameSchema, devicesFrameSchema } from './devices'
+import { dashboardFrameSchema } from './dashboard'
 import { notificationFrameSchema, notificationSchema } from './notifications'
 
+export * from './dashboard'
 export * from './devices'
 export * from './notifications'
 export * from './push'
@@ -185,6 +187,7 @@ export const socketFrameSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('events'), events: z.array(coreEventSchema) }),
   z.object({ kind: z.literal('prefs'), prefs: prefsSchema }),
   z.object({ kind: z.literal('folders'), folders: z.array(folderSchema), placements: z.array(placementSchema) }),
+  dashboardFrameSchema,
   devicesFrameSchema,
   notificationFrameSchema,
   beatFrameSchema,

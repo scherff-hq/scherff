@@ -86,6 +86,28 @@ test('catch up sends only the newest dashboard and the newest edit of a message'
   expect(eventTypes(caught.frames).at(-1)).toBe('dashboard.updated')
 })
 
+test('many dashboards never push the other events out of catch up', async () => {
+  const { core, site, cookie } = await up()
+  core.emit({ type: 'message.created', message: message(11, ulid(1)) })
+  core.emit({ type: 'message.created', message: message(12, ulid(1)) })
+  for (let i = 0; i < 2100; i++) core.emit({ type: 'dashboard.updated', state: core.dashboard })
+  await settle(core)
+  await Bun.sleep(50)
+  const caught = await openSocket(site, cookie, '?since=1&api=2')
+  await caught.waitFor(2)
+  expect(caught.frames.map((f) => (f as { event: { seq: number } }).event.seq)).toEqual([2, 2102])
+})
+
+test('a gap left by dropped dashboards is caught up without a resync', async () => {
+  const { site, cookie } = await up((c) => {
+    for (let i = 1; i <= 6; i++) c.emit({ type: 'message.created', message: message(10 + i, ulid(1)) })
+    c.log = c.log.filter((event) => event.seq > 4)
+  })
+  const caught = await openSocket(site, cookie, '?since=2&api=2')
+  await caught.waitFor(2)
+  expect(caught.frames.map((f) => (f as { event: { seq: number } }).event.seq)).toEqual([5, 6])
+})
+
 test('a client that understands it gets everything it missed in one frame', async () => {
   const { core, site, cookie } = await up((c) => {
     for (let i = 1; i <= 5; i++) c.emit({ type: 'message.created', message: message(10 + i, ulid(1)) })
@@ -289,4 +311,61 @@ test('prefs and folders frames are pushed to every socket', () => {
   hub.push(frame)
   expect(socketFrameSchema.parse(JSON.parse(socket.sent[0] ?? ''))).toEqual(frame)
   hub.stop()
+})
+
+const boardJob = (id: string, done: number) => ({
+  id,
+  machineId: 'm1',
+  name: `Job ${id}`,
+  state: 'running' as const,
+  done,
+  fail: 0,
+  diff: 0,
+  silent: false,
+  startedAt: 1,
+  activityAt: 1,
+  updatedAt: 1,
+})
+
+function kinds(frames: unknown[]): string[] {
+  return frames.map((frame) => {
+    const parsed = socketFrameSchema.parse(frame)
+    return parsed.kind === 'dashboard' ? `patch ${String(parsed.patch.lists.jobs?.put.length ?? 0)}` : parsed.kind
+  })
+}
+
+test('a client that understands it gets only the changed part of a dashboard, an older one the whole', async () => {
+  const { core, site, cookie } = await up()
+  const current = await openSocket(site, cookie, '?api=4')
+  const older = await openSocket(site, cookie, '?api=3')
+  core.emit({ type: 'dashboard.updated', state: { ...core.dashboard, jobs: [boardJob('a', 1), boardJob('b', 1)] } })
+  core.emit({ type: 'dashboard.updated', state: { ...core.dashboard, jobs: [boardJob('a', 2), boardJob('b', 1)] } })
+  await current.waitFor(2)
+  await older.waitFor(2)
+  expect(kinds(current.frames)).toEqual(['event', 'patch 1'])
+  expect(kinds(older.frames)).toEqual(['event', 'event'])
+})
+
+test('a client that already has the newest dashboard gets the next one as a change', async () => {
+  const { core, site, cookie } = await up((c) => {
+    c.emit({ type: 'dashboard.updated', state: { ...c.dashboard, jobs: [boardJob('a', 1)] } })
+  })
+  const upToDate = await openSocket(site, cookie, '?since=1&api=4')
+  const behind = await openSocket(site, cookie, '?since=0&api=4')
+  await behind.waitFor(1)
+  core.emit({ type: 'dashboard.updated', state: { ...core.dashboard, jobs: [boardJob('a', 2)] } })
+  await upToDate.waitFor(1)
+  await behind.waitFor(2)
+  expect(kinds(upToDate.frames)).toEqual(['patch 1'])
+  expect(kinds(behind.frames)).toEqual(['events', 'patch 1'])
+})
+
+test('after a resync the next dashboard is sent whole', async () => {
+  const { core, site, cookie } = await up()
+  const client = await openSocket(site, cookie, '?api=4')
+  core.emit({ type: 'dashboard.updated', state: core.dashboard })
+  core.emit({ type: 'resync' })
+  core.emit({ type: 'dashboard.updated', state: { ...core.dashboard, jobs: [boardJob('a', 1)] } })
+  await client.waitFor(3)
+  expect(kinds(client.frames)).toEqual(['event', 'event', 'event'])
 })

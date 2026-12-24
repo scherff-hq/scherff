@@ -1,5 +1,5 @@
 import type { CoreEvent, Message } from '@scherff/sdk'
-import { API_HEADER, API_QUERY, MISSED_EVENTS_API, READ_TICK_API } from '@scherff/client/schemas'
+import { API_HEADER, API_QUERY, DASHBOARD_PATCH_API, MISSED_EVENTS_API, READ_TICK_API } from '@scherff/client/schemas'
 
 function versionOf(raw: string | null): number {
   return raw !== null && /^\d{1,4}$/.test(raw) ? Number(raw) : 1
@@ -19,6 +19,10 @@ export function understandsRead(api: number): boolean {
 
 export function understandsMissed(api: number): boolean {
   return api >= MISSED_EVENTS_API
+}
+
+export function understandsPatches(api: number): boolean {
+  return api >= DASHBOARD_PATCH_API
 }
 
 export function hasRead(event: CoreEvent): boolean {

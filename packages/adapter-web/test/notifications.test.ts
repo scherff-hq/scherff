@@ -160,6 +160,27 @@ describe('keeping notifications', () => {
     expect((await notifier.list()).map((item) => item.messageId)).toEqual([ulid(11)])
   })
 
+  test('new messages close together do not read every stored notification again', async () => {
+    const { core } = await setup()
+    const lists = spyOn(core.ctx.kv, 'list')
+    for (let n = 10; n < 15; n++) core.emit({ type: 'message.created', message: agent(n, ulid(1), 'reply') })
+    await settled()
+    expect(lists.mock.calls.filter(([prefix]) => prefix === 'notification:')).toEqual([])
+  })
+
+  test('a read notification is dropped after a day and an unread one stays', async () => {
+    const clock = { now: 1_000 }
+    const { core } = await setup(() => undefined, 30 * DAY, clock)
+    core.emit({ type: 'message.created', message: agent(10, ulid(1), 'read', { createdAt: 1_000 }) })
+    core.emit({ type: 'message.created', message: agent(11, ulid(1), 'unread', { createdAt: 1_000 }) })
+    await settled()
+    core.readState = [{ conversationId: ulid(1), readUpTo: ulid(10), unread: 1 }]
+    clock.now = 1_000 + 2 * DAY
+    core.emit({ type: 'message.created', message: agent(12, ulid(1), 'new', { createdAt: clock.now }) })
+    await settled()
+    expect((await core.ctx.kv.list('notification:')).map((entry) => entry.key).sort()).toEqual([`notification:${ulid(11)}`, `notification:${ulid(12)}`])
+  })
+
   test('starting again resumes after the last handled event and does not recreate or push old ones', async () => {
     const first = await setup()
     first.core.emit({ type: 'message.created', message: agent(10, ulid(1), 'before') })
