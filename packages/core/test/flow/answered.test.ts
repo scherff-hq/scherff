@@ -36,6 +36,7 @@ eachStore('the first turn start after a delivered message turns it read and publ
   await r.hook('mac', 't1', 'UserPromptSubmit', { prompt: 'hello' })
   await r.flow.settled()
   expect(await deliveries(r, 't1@mac')).toEqual([['hello', 'read']])
+  await until(() => seen.length > 0)
   expect(seen).toEqual(['read'])
 })
 
@@ -166,6 +167,7 @@ eachStore('a turn start publishes one update per message it marks and none for d
   await r.hook('mac', 't1', 'UserPromptSubmit')
   await r.flow.settled()
   const ids = (await r.all('t1@mac')).filter((m) => m.id !== gone.id).map((m) => m.id)
+  await until(() => seen.length >= ids.length)
   expect(seen).toEqual(ids.map((id) => `${id}:read`))
   expect((await r.all('t1@mac')).find((m) => m.id === gone.id)?.delivery).toBe('delivered')
 })

@@ -169,5 +169,6 @@ export async function withModel(env: StoreEnv, setup: Setup, fn: (rig: Rig) => P
     )
   } finally {
     upstream.stop()
+    await store.close()
   }
 }

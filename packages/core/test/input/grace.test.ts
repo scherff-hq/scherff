@@ -37,7 +37,7 @@ eachStore('a message sent to an idle session during the grace is held and delive
   await until(() => r.commands('mac', 'inbound').length === 1)
   expect(r.commands('mac', 'inbound')[0]?.args).toMatchObject({ tag: 't1', text: 'while away' })
   await until(async () => (await deliveryOf(r, 't1@mac', 'while away')) === 'delivered')
-  expect(await noticeCodes(r, 't1@mac')).toContain('held_sent')
+  await until(async () => (await noticeCodes(r, 't1@mac')).includes('held_sent'))
 })
 
 eachStore('a held message is not sent on return while the session is busy and goes out after its turn', async (env) => {

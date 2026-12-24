@@ -75,8 +75,9 @@ export interface Hub {
   authCalls: string[]
 }
 
-async function startHub(env: StoreEnv, options: Partial<WsServerOptions> = {}): Promise<{ hub: Hub; stop: () => void }> {
-  const registry = createMachineRegistry({ store: await env.open(), clock: env.clock })
+async function startHub(env: StoreEnv, options: Partial<WsServerOptions> = {}): Promise<{ hub: Hub; stop: () => Promise<void> }> {
+  const store = await env.open()
+  const registry = createMachineRegistry({ store, clock: env.clock })
   const conns: ServerConnection[] = []
   const received: Hub['received'] = []
   const errors: unknown[] = []
@@ -117,9 +118,10 @@ async function startHub(env: StoreEnv, options: Partial<WsServerOptions> = {}): 
   }
   return {
     hub,
-    stop: () => {
+    stop: async () => {
       for (const s of sockets) s.ws.close()
       server.stop()
+      await store.close()
     },
   }
 }
@@ -129,6 +131,6 @@ export async function withHub(env: StoreEnv, options: Partial<WsServerOptions>, 
   try {
     await fn(hub)
   } finally {
-    stop()
+    await stop()
   }
 }
