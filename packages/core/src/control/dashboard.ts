@@ -328,6 +328,7 @@ export class Dashboard {
         ...(ownAgents === undefined ? {} : { ownAgents }),
         ...(memory === undefined ? {} : { memory }),
         ...(toolkit === undefined ? {} : { toolkit }),
+        ...(links.supportsToolkitPlugins(machine.id) ? { toolkitPlugins: true as const } : {}),
         ...(links.supportsConnections(machine.id) ? { connections: true as const } : {}),
         ...(links.supportsHubConnections(machine.id) ? { hubConnections: true as const } : {}),
         ...(connectionKinds === undefined ? {} : { connectionKinds }),

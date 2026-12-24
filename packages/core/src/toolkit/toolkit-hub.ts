@@ -10,6 +10,8 @@ import type { ActionHandlers, Refusal } from '../input/common'
 import { ToolkitChecks } from './checks'
 import { hashToken } from '../wire/machine-registry'
 import type { Machine } from '../wire/machine-registry'
+import { ToolkitPlugins, pluginEntry } from './plugins'
+import type { PluginServer } from './plugins'
 import type { ToolkitSecrets } from './secrets'
 import { loadToolkit, proxyBaseOf, saveToolkit, upstreamAllowed } from './toolkit-store'
 
@@ -44,6 +46,7 @@ export class ToolkitHub {
   private readonly delivered = new Set<string>()
   private readonly sending = new Map<string, Promise<void>>()
   private readonly checks: ToolkitChecks
+  private readonly plugins: ToolkitPlugins
   private connections: ConnectionList | undefined
 
   constructor(
@@ -60,6 +63,7 @@ export class ToolkitHub {
       allowLoopbackHttp: this.allowLoopbackHttp,
       ...(options.fetch === undefined ? {} : { fetch: options.fetch }),
     })
+    this.plugins = new ToolkitPlugins(deps, { add: (servers) => this.addAll(servers), drop: (ids) => this.drop(ids) }, this.allowLoopbackHttp)
   }
 
   setConnections(source: ConnectionList): void {
@@ -103,6 +107,7 @@ export class ToolkitHub {
       ),
       ...(base === '' ? {} : { proxyBase: base }),
       issued,
+      plugins: await this.plugins.panel(),
     }
   }
 
@@ -122,7 +127,7 @@ export class ToolkitHub {
   }
 
   actions(): ActionHandlers {
-    return { ...this.listActions(), ...this.machineActions() }
+    return { ...this.listActions(), ...this.machineActions(), ...this.plugins.actions() }
   }
 
   private listActions(): ActionHandlers {
@@ -159,15 +164,8 @@ export class ToolkitHub {
       },
       'toolkit.remove': async ({ id, confirm }) => {
         if (!confirm) return refuse('remove_confirm')
-        const list = await loadToolkit(deps.store.settings)
-        if (!list.some((e) => e.id === id)) return refuse('toolkit_unknown')
-        await saveToolkit(
-          deps.store.settings,
-          list.filter((e) => e.id !== id),
-        )
-        await this.secrets.remove(id)
-        this.checks.forget(id)
-        this.changed()
+        if (!(await loadToolkit(deps.store.settings)).some((e) => e.id === id)) return refuse('toolkit_unknown')
+        await this.drop([id])
         return OK
       },
     }
@@ -228,6 +226,39 @@ export class ToolkitHub {
         return OK
       },
     }
+  }
+
+  private async addAll(servers: PluginServer[]): Promise<string[]> {
+    const { settings } = this.deps.store
+    const list = await loadToolkit(settings)
+    const added: ToolkitEntry[] = []
+    for (const server of servers) {
+      const entry = pluginEntry(toolkitIdFor(server.name, new Set([...list, ...added].map((e) => e.id))), server)
+      const { entry: imported } = server
+      await this.secrets.replace(entry.id, imported.kind === 'remote' ? { headers: imported.headers, env: {} } : { headers: {}, env: imported.env })
+      added.push(entry)
+    }
+    if (added.length === 0) return []
+    await saveToolkit(settings, [...list, ...added])
+    for (const entry of added) await this.checks.start(entry)
+    this.changed()
+    return added.map((entry) => entry.id)
+  }
+
+  private async drop(ids: readonly string[]): Promise<void> {
+    const { settings } = this.deps.store
+    const list = await loadToolkit(settings)
+    const gone = list.filter((e) => ids.includes(e.id))
+    if (gone.length === 0) return
+    await saveToolkit(
+      settings,
+      list.filter((e) => !ids.includes(e.id)),
+    )
+    for (const { id } of gone) {
+      await this.secrets.remove(id)
+      this.checks.forget(id)
+    }
+    this.changed()
   }
 
   private changed(): void {

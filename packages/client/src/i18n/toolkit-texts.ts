@@ -1,4 +1,7 @@
+import { TOOLKIT_PLUGIN_KEYS, toolkitPluginEn, toolkitPluginTr } from './toolkit-plugin-texts'
+
 export const TOOLKIT_KEYS = [
+  ...TOOLKIT_PLUGIN_KEYS,
   'toolkit.title',
   'toolkit.summary_none',
   'toolkit.summary_count',
@@ -55,6 +58,7 @@ export const TOOLKIT_KEYS = [
 export type ToolkitKey = (typeof TOOLKIT_KEYS)[number]
 
 export const toolkitEn: Record<ToolkitKey, string> = {
+  ...toolkitPluginEn,
   'toolkit.title': 'Toolkit',
   'toolkit.summary_none': 'No servers yet',
   'toolkit.summary_count': '{count} servers',
@@ -110,6 +114,7 @@ export const toolkitEn: Record<ToolkitKey, string> = {
 }
 
 export const toolkitTr: Record<ToolkitKey, string> = {
+  ...toolkitPluginTr,
   'toolkit.title': 'Araç takımı',
   'toolkit.summary_none': 'Henüz sunucu yok',
   'toolkit.summary_count': '{count} sunucu',

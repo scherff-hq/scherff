@@ -63,6 +63,28 @@ The agent only touches entries it owns: it records what it wrote and a fingerpri
 - Use Scherff's copy: you confirm again, and the original on that machine is replaced with the Scherff entry. The original is saved first as `<file>-<time>.json` in `~/.scherff/toolkit/backup/` (mode 600), and the notice names the file.
 - Let go: only for an entry you edited by hand on that machine. Scherff stops managing it and leaves it exactly as it is. An entry Scherff wrote and nobody edited cannot be let go while it is in the list, because the next sync would write it again; remove it from the list instead.
 
+## Plugins
+
+A Claude Code plugin is a folder with skills, commands, agents and MCP servers. "Add plugin" splits it into those parts and puts each where every machine and provider can use it. You give `owner/repo` or an https git address and choose the machine that reads it. A repository with a marketplace shows its plugins first; you search and open one.
+
+| Part                 | Where it goes                                                       | Who sees it                           |
+| -------------------- | ------------------------------------------------------------------- | ------------------------------------- |
+| Skill                | `~/.claude/skills/<name>` through [shared memory](shared-memory.md) | Claude, Codex, Gemini and Antigravity |
+| Command, agent       | `~/.claude/commands`, `~/.claude/agents` through shared memory      | Claude                                |
+| MCP server           | The list above                                                      | Every provider on every machine       |
+| Hooks, LSP, settings | Not carried over; the screen names what is left out                 |                                       |
+
+Before anything is written you see every part and untick what you do not want. A part that cannot be carried says why: it needs the plugin's own folder (`CLAUDE_PLUGIN_ROOT`), contains a link, is larger than 5 MB or 500 files, or its server needs a variable in its address or command. A header or variable whose value the plugin leaves open (`${TOKEN}`) joins the list as "not set"; enter its value on the server's card. A server that only offers a login in the browser cannot be used yet.
+
+- The copies are made from the commit shown on the screen, not from whatever is newest at that moment.
+- Something else with the same name is never overwritten. If the content is already identical, the plugin takes it over.
+- Skills, commands and agents need shared memory that is in sync on that machine and a repository that shares those folders. MCP servers do not.
+- "Look for an update" reads the same address again. Copies you leave unticked, and parts the plugin no longer has, are removed. Servers already in the list stay as they are.
+- "Remove" deletes the copies from the shared memory, and so from every machine, and takes the plugin's servers off the list together with their values.
+- A copy you edited by hand is neither updated nor deleted; a message in Control names it.
+
+A plugin gives instructions and programs to the AI on all your machines. Scherff does not judge what it says, so add only plugins you trust.
+
 ## When the hub is down
 
 Remote tools go through the hub, so while the hub is down they are not available on any machine. Servers that run on the machine are not affected.

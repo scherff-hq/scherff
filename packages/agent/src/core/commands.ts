@@ -296,6 +296,18 @@ function toolkitCommands(s: Services): Group<'toolkitImport' | 'toolkitReplace' 
   }
 }
 
+function pluginCommands(s: Services): Group<'pluginRead' | 'pluginApply'> {
+  const service = () => {
+    const { toolkitPlugins } = s.ctx.deps
+    if (toolkitPlugins === undefined) throw new AgentFailure('not_implemented')
+    return toolkitPlugins
+  }
+  return {
+    pluginRead: (args) => service().read(args.source, args.owned),
+    pluginApply: (args) => service().apply(args),
+  }
+}
+
 export function commandTable(s: Services): FullHandlers {
   return {
     ...providerInstallCommands(s),
@@ -309,6 +321,7 @@ export function commandTable(s: Services): FullHandlers {
     ...fileCommands(s),
     ...memoryCommands(s),
     ...toolkitCommands(s),
+    ...pluginCommands(s),
   }
 }
 

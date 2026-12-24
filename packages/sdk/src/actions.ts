@@ -19,6 +19,11 @@ import {
   memorySettingsSchema,
   toolkitEntrySchema,
   toolkitIdSchema,
+  toolkitNameSchema,
+  toolkitPluginPartRefSchema,
+  toolkitPluginSourceSchema,
+  PLUGIN_PARTS_MAX,
+  TOOLKIT_LIST_MAX,
   toolkitTargetSchema,
 } from '@scherff/protocol'
 import { z } from 'zod'
@@ -182,6 +187,14 @@ export const actionSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('toolkit.replace'), machineId, id: toolkitIdSchema, provider, accountId: z.string().min(1).max(64) }),
   z.object({ type: z.literal('toolkit.forget'), machineId, ...toolkitTargetSchema.shape }),
   z.object({ type: z.literal('toolkit.rotateCredential'), machineId }),
+  z.object({ type: z.literal('toolkitPlugin.read'), machineId, source: toolkitPluginSourceSchema }),
+  z.object({
+    type: z.literal('toolkitPlugin.apply'),
+    parts: z.array(toolkitPluginPartRefSchema).max(PLUGIN_PARTS_MAX),
+    servers: z.array(toolkitNameSchema).max(TOOLKIT_LIST_MAX),
+  }),
+  z.object({ type: z.literal('toolkitPlugin.cancel') }),
+  z.object({ type: z.literal('toolkitPlugin.remove'), id: toolkitIdSchema, confirm: z.boolean() }),
   z.object({
     type: z.literal('connection.save'),
     kind: z.enum(CONNECTION_KINDS),

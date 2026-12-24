@@ -24,6 +24,8 @@ export { draftOf as memoryDraftOf, settingsOf as memorySettingsOf } from './cont
 export type { MemoryDraft, MemoryField } from './control/memory'
 export { draftOf as toolkitDraftOf, entryOf as toolkitEntryOf } from './control/toolkit'
 export type { ToolkitDraft, ToolkitField } from './control/toolkit'
+export { canTake, firstChoice, partKey, sourceOf } from './control/toolkit-plugin'
+export type { PluginPart } from './control/toolkit-plugin'
 export * from './control/machine-accounts'
 export * from './control/machine-add'
 export * from './control/quota-wait'

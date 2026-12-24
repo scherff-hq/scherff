@@ -7,8 +7,10 @@ import { validSessionId } from '../git/remote'
 import { ActivityStreams } from '../acp/activity-streams'
 import { toolkitContext } from '../toolkit/apply'
 import { ToolkitService } from '../toolkit/toolkit-service'
+import { PluginService } from '../toolkit/plugins/plugin-service'
 import { MemoryService } from '../memory/memory-service'
 import { MEMORY_NET_TIMEOUT_MS } from '../memory/memory-repo'
+import { MEMORY_DIR_NAME } from '../memory/memory-text'
 import { effectiveRollover } from '../memory/settings'
 import { PaneTerminal } from '../tmux/pane-terminal'
 import { QuestionTyper } from '../tmux/question-typer'
@@ -96,6 +98,14 @@ function toolkitService(parts: AgentParts, links: CoreLinks): ToolkitService {
   })
 }
 
+function pluginService(parts: AgentParts, memory: MemoryService): PluginService {
+  return new PluginService({
+    git: parts.git,
+    memoryDir: join(parts.userHome, MEMORY_DIR_NAME),
+    edit: (folders, change) => memory.edit(folders, change),
+  })
+}
+
 export function coreDeps(parts: AgentParts, links: CoreLinks): AgentCoreDeps {
   const { config } = parts.options
   const { table, state, accounts } = parts
@@ -144,6 +154,7 @@ export function coreDeps(parts: AgentParts, links: CoreLinks): AgentCoreDeps {
     },
     memory,
     toolkit: toolkitService(parts, links),
+    toolkitPlugins: pluginService(parts, memory),
     connections: parts.connections,
     alarmReplyTimeoutMs: config.alarmReplyTimeoutSeconds * 1000,
     clock: parts.clock,

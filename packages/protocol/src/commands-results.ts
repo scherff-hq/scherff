@@ -2,6 +2,7 @@ import { z } from 'zod'
 import type { CommandName } from './commands'
 import { checkoutReceiptSchema, handoffReceiptSchema, handoffStateSchema, localWorkSchema, syncPrepareReplySchema } from './git'
 import { toolkitImportedSchema } from './toolkit'
+import { toolkitPluginApplyResultSchema, toolkitPluginReadResultSchema } from './toolkit-plugins'
 import { machineFavoriteSchema, pastSessionSchema, subagentSnapshotSchema, termViewSchema } from './session'
 
 const noPane = z.object({ noPane: z.literal(true) })
@@ -51,6 +52,8 @@ export const commandResultSchemas = {
   toolkitImport: toolkitImportedSchema,
   toolkitReplace: z.object({ backup: z.string() }),
   toolkitForget: z.undefined(),
+  pluginRead: toolkitPluginReadResultSchema,
+  pluginApply: toolkitPluginApplyResultSchema,
 } as const satisfies Record<CommandName, z.ZodType>
 
 export type CommandResult<N extends CommandName> = z.infer<(typeof commandResultSchemas)[N]>

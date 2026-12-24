@@ -20,7 +20,7 @@ import {
 import { hubConnectionSchema } from './connections'
 import { TOOLKIT_ENV_NAME, TOOLKIT_HEADER_NAME, TOOLKIT_ID, TOOLKIT_NAME } from './toolkit-names'
 
-export { TOOLKIT_ENV_NAME, TOOLKIT_HEADER_NAME, TOOLKIT_ID, TOOLKIT_NAME, toolkitIdFor } from './toolkit-names'
+export { PLUGIN_PART_NAME, TOOLKIT_ENV_NAME, TOOLKIT_HEADER_NAME, TOOLKIT_ID, TOOLKIT_NAME, toolkitIdFor } from './toolkit-names'
 
 export const toolkitIdSchema = z.string().min(1).max(TOOLKIT_ID_MAX).regex(TOOLKIT_ID)
 export const toolkitNameSchema = z.string().min(1).max(TOOLKIT_NAME_MAX).regex(TOOLKIT_NAME)

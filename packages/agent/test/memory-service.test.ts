@@ -115,6 +115,34 @@ async function conflicted(): Promise<{ remote: string; a: Box; b: Box }> {
 }
 
 describe('memory service', () => {
+  test('an edit starts from the shared copy, reaches the other machine and is refused when the folder is not shared', async () => {
+    const remote = await bare()
+    const a = box('a')
+    const b = box('b')
+    expect((await failureOf(a.service.edit(['skills/'], () => undefined))).code).toBe('memory_not_configured')
+    await join_(a, remote)
+    await join_(b, remote)
+    write(a, 'skills/one/SKILL.md', 'one')
+    await push(a)
+    const seen = await b.service.edit(['skills/'], (dir) => {
+      write(b, 'skills/two/SKILL.md', 'two')
+      return existsSync(join(dir, 'skills/one/SKILL.md'))
+    })
+    expect(seen).toBe(true)
+    await pull(a)
+    expect(existsSync(join(a.home, '.claude/skills/two/SKILL.md'))).toBe(true)
+    const narrow = await bare()
+    const c = box('c')
+    write(c, '.gitignore', '/*\n!/.gitignore\n!/CLAUDE.md\n')
+    await join_(c, narrow)
+    expect(await failureOf(c.service.edit(['skills/'], () => undefined))).toMatchObject({ code: 'plugin_not_shared', params: { paths: 'skills/' } })
+  })
+
+  test('an edit is refused while the memory is in conflict', async () => {
+    const { b } = await conflicted()
+    expect((await failureOf(b.service.edit(['skills/'], () => undefined))).code).toBe('plugin_memory_not_synced')
+  })
+
   test('switching the jobs setting rewrites the rules file and keeps the memory files as written', async () => {
     const remote = await bare()
     const b = box('m')

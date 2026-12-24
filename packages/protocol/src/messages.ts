@@ -60,6 +60,7 @@ export const helloSchema = z.object({
     .optional(),
   memory: z.literal(true).optional(),
   toolkit: z.literal(true).optional(),
+  toolkitPlugins: z.literal(true).optional(),
   connections: z.literal(true).optional(),
   hubConnections: z.literal(true).optional(),
   connectionKinds: z.array(z.string().max(CONNECTION_KIND_ID_MAX)).max(HELLO_CONNECTION_KINDS_MAX).optional(),

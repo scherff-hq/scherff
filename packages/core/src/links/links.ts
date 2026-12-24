@@ -55,6 +55,7 @@ export interface Links extends ProviderLookup {
   memoryOf(machineId: string): MemoryStatus | undefined
   toolkitSettings(machineId: string, settings: ToolkitSettings): boolean
   supportsToolkit(machineId: string): boolean
+  supportsToolkitPlugins(machineId: string): boolean
   toolkitOf(machineId: string): ToolkitStatus | undefined
   supportsConnections(machineId: string): boolean
   supportsHubConnections(machineId: string): boolean
@@ -245,6 +246,10 @@ class HubLinks implements Links {
 
   supportsToolkit(machineId: string): boolean {
     return this.links.get(machineId)?.conn.hello.toolkit === true
+  }
+
+  supportsToolkitPlugins(machineId: string): boolean {
+    return this.links.get(machineId)?.conn.hello.toolkitPlugins === true
   }
 
   toolkitOf(machineId: string): ToolkitStatus | undefined {

@@ -57,11 +57,17 @@ interface Up {
   handlers?: CommandHandlers
   memory?: true
   toolkit?: true
+  toolkitPlugins?: true
   connections?: true
   hubConnections?: true
   connectionKinds?: string[]
   interrupted?: Hello['interrupted']
 }
+
+const toolkitFlags = ({ toolkit, toolkitPlugins }: Up): Pick<Hello, 'toolkit' | 'toolkitPlugins'> => ({
+  ...(toolkit === undefined ? {} : { toolkit }),
+  ...(toolkitPlugins === undefined ? {} : { toolkitPlugins }),
+})
 
 export interface ControlRig extends InteractRig {
   control: Control
@@ -159,7 +165,7 @@ export async function controlRig(env: StoreEnv, options: ControlRigOptions = {})
           ...(over.installable === undefined ? {} : { installable: over.installable }),
           ...(over.ownAgents === undefined ? {} : { ownAgents: over.ownAgents }),
           ...(over.memory === undefined ? {} : { memory: over.memory }),
-          ...(over.toolkit === undefined ? {} : { toolkit: over.toolkit }),
+          ...toolkitFlags(over),
           ...(over.connections === undefined ? {} : { connections: over.connections }),
           ...(over.hubConnections === undefined ? {} : { hubConnections: over.hubConnections }),
           ...(over.interrupted === undefined ? {} : { interrupted: over.interrupted }),

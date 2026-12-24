@@ -29,6 +29,7 @@ import type { TypeResult } from '../tmux/question-typer'
 import type { ConnectionService } from '../connections/connection-service'
 import type { MemoryService } from '../memory/memory-service'
 import type { ToolkitService } from '../toolkit/toolkit-service'
+import type { PluginService } from '../toolkit/plugins/plugin-service'
 import type { Clock } from '../util/clock'
 import type { RolloverConfig } from './rollover-text'
 
@@ -147,6 +148,7 @@ export interface AgentCoreDeps {
   onMemorySettings?(settings: MemorySettings | null): void
   memory?: MemoryService
   toolkit?: ToolkitService
+  toolkitPlugins?: PluginService
   connections?: Pick<ConnectionService, 'apiOf' | 'sweep'> & Partial<Pick<ConnectionService, 'refreshModels'>>
   handoff?: AgentHandoffDeps
   rollover?: RolloverConfig

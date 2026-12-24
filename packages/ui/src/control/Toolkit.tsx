@@ -11,6 +11,7 @@ import { Txt } from '../ui/Txt'
 import { data } from '../ui/data'
 import { ToolkitCheckLine } from './ToolkitCheckLine'
 import { ToolkitMachine } from './ToolkitMachines'
+import { ToolkitPlugins } from './ToolkitPlugins'
 import { Chip, Dbtn, Section } from './parts'
 
 type Panel = NonNullable<DashboardState['toolkit']>
@@ -200,6 +201,7 @@ export function ToolkitScreen({ dashboard }: { dashboard: DashboardState }): Rea
           }}
         />
       )}
+      {panel.plugins === undefined ? null : <ToolkitPlugins dashboard={dashboard} panel={panel.plugins} />}
       <Txt style={styles.heading}>{ui('toolkit.machines')}</Txt>
       {machines.length === 0 ? <Txt style={styles.note}>{ui('toolkit.no_machines')}</Txt> : null}
       {machines.map((machine) => (

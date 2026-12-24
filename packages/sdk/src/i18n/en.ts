@@ -1,6 +1,8 @@
+import { pluginNoticesEn } from './plugin-notices'
 import type { NoticeCode } from './keys'
 
 export const en: Record<NoticeCode, string> = {
+  ...pluginNoticesEn,
   session_ended: 'This session is closed.',
   session_busy: '⏳ The session is working right now, try again when it is done',
   awaiting_answer: '🔐 Answer the pending question or permission first.',

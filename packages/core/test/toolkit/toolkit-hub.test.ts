@@ -392,7 +392,12 @@ describe('toolkit hub', () => {
     })
     await until(async () => (await r.dashboards()).at(-1)?.state.machines[0]?.toolkit !== undefined)
     const state = (await r.dashboards()).at(-1)?.state
-    expect(state?.toolkit).toEqual({ entries: [{ entry: dpb, set: [] }], proxyBase: 'https://hub.example/agent/mcp', issued: ['mac'] })
+    expect(state?.toolkit).toEqual({
+      entries: [{ entry: dpb, set: [] }],
+      proxyBase: 'https://hub.example/agent/mcp',
+      issued: ['mac'],
+      plugins: { installed: [] },
+    })
     expect(state?.machines[0]?.toolkit).toEqual(status({ found: [found], entries: [{ id: 'dpb', provider: 'claude', accountId: 'default', state: 'clash' }] }))
   })
 

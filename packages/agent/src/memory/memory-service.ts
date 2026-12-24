@@ -177,6 +177,20 @@ export class MemoryService {
     })
   }
 
+  async edit<T>(folders: readonly string[], change: (dir: string) => T): Promise<T> {
+    return this.enqueue(async () => {
+      const { joined } = this
+      if (this.repo === undefined || joined === undefined) throw new AgentFailure('memory_not_configured')
+      await this.syncOnce(this.generation, joined)
+      if (this.current.state !== 'synced') throw new AgentFailure('plugin_memory_not_synced')
+      const missing = folders.filter((folder) => this.current.missingShared.includes(folder))
+      if (missing.length > 0) throw new AgentFailure('plugin_not_shared', { paths: missing.join(', ') })
+      const changed = change(this.dir)
+      await this.syncOnce(this.generation, joined)
+      return changed
+    })
+  }
+
   async handover(url: string): Promise<void> {
     return this.enqueue(async () => {
       const { repo, joined } = this

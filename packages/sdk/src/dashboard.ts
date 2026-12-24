@@ -13,6 +13,7 @@ import {
   usageSchema,
 } from '@scherff/protocol'
 import { z } from 'zod'
+import { toolkitPluginPanelSchema } from './toolkit-plugins'
 import { connectionChecksSchema } from './checks'
 import { alarmEntrySchema, alarmLimitsSchema } from './alarms'
 import { jobEntrySchema } from './jobs'
@@ -62,6 +63,7 @@ const machineEntrySchema = z.object({
   ownAgents: z.array(ownAgentSchema).optional(),
   memory: memoryStatusSchema.optional(),
   toolkit: toolkitStatusSchema.optional(),
+  toolkitPlugins: z.literal(true).optional(),
   connections: z.literal(true).optional(),
   hubConnections: z.literal(true).optional(),
   connectionKinds: z.array(z.string()).optional(),
@@ -111,6 +113,7 @@ export const toolkitPanelSchema = z.object({
   entries: z.array(z.object({ entry: toolkitEntrySchema, set: z.array(z.string()), check: toolkitCheckSchema.optional() })),
   proxyBase: z.string().optional(),
   issued: z.array(z.string()),
+  plugins: toolkitPluginPanelSchema.optional(),
 })
 
 export type ToolkitPanel = z.infer<typeof toolkitPanelSchema>

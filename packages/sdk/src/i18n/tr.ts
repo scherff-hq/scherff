@@ -1,6 +1,8 @@
+import { pluginNoticesTr } from './plugin-notices'
 import type { NoticeCode } from './keys'
 
 export const tr: Record<NoticeCode, string> = {
+  ...pluginNoticesTr,
   session_ended: 'Bu oturum kapalı.',
   session_busy: '⏳ Oturum şu an çalışıyor, bitince tekrar dokun',
   awaiting_answer: '🔐 Önce bekleyen soruyu/izni cevapla.',

@@ -63,6 +63,28 @@ Agent yalnızca kendi yazdığı kayıtlara dokunur: yazdığını ve parmak izi
 - Scherff kopyasını kullan: ikinci kez onaylarsınız, o makinedeki özgün kayıt Scherff kaydıyla değiştirilir. Özgün önce `~/.scherff/toolkit/backup/` klasörüne `<dosya>-<zaman>.json` adıyla yedeklenir (kip 600) ve bildirim dosyanın adını söyler.
 - Bırak: Scherff o makinedeki kaydı yönetmeyi bırakır. Scherff'in yazdığı ve kimsenin düzenlemediği kayıt silinir; düzenlenmiş olan olduğu gibi kalır.
 
+## Plugin’ler
+
+Claude Code plugin’i; içinde skill, komut, ajan tanımı ve MCP sunucusu olan bir klasördür. "Plugin ekle" onu bu parçalara ayırır ve her parçayı bütün makinelerin ve sağlayıcıların kullanabileceği yere koyar. `sahip/depo` ya da https git adresi yazar, okuyacak makineyi seçersin. Depoda pazar yeri varsa önce plugin listesi gelir; arar, birini açarsın.
+
+| Parça              | Nereye gider                                                       | Kim görür                            |
+| ------------------ | ------------------------------------------------------------------ | ------------------------------------ |
+| Skill              | [Ortak hafıza](shared-memory.md) üzerinden `~/.claude/skills/<ad>` | Claude, Codex, Gemini ve Antigravity |
+| Komut, ajan tanımı | Ortak hafıza üzerinden `~/.claude/commands`, `~/.claude/agents`    | Claude                               |
+| MCP sunucusu       | Yukarıdaki liste                                                   | Her makinede her sağlayıcı           |
+| Hook, LSP, ayar    | Taşınmaz; ekran dışarıda kalanları yazar                           |                                      |
+
+Hiçbir şey yazılmadan önce bütün parçaları görür, istemediğinin işaretini kaldırırsın. Taşınamayan parça nedenini söyler: plugin’in kendi klasörünü (`CLAUDE_PLUGIN_ROOT`) istiyordur, kısayol içeriyordur, 5 MB’tan ya da 500 dosyadan büyüktür ya da sunucunun adresi veya komutu değişken istiyordur. Plugin’in değerini boş bıraktığı başlık ya da değişken (`${TOKEN}`) listeye "ayarlanmadı" olarak girer; değerini sunucunun kartından yazarsın. Yalnız tarayıcıda girişle çalışan sunucu henüz kullanılamaz.
+
+- Kopyalar o anda en yeni olandan değil, ekranda görünen commit’ten alınır.
+- Aynı addaki başka bir şeyin üstüne asla yazılmaz. İçerik zaten birebir aynıysa plugin onu üstlenir.
+- Skill, komut ve ajan tanımları için o makinede ortak hafızanın eşit olması ve deponun bu klasörleri paylaşması gerekir. MCP sunucuları için gerekmez.
+- "Güncelleme ara" aynı adresi yeniden okur. İşaretsiz bıraktığın kopyalar ve plugin’de artık olmayan parçalar kaldırılır. Listede olan sunucular olduğu gibi kalır.
+- "Kaldır" kopyaları ortak hafızadan, dolayısıyla bütün makinelerden siler; plugin’in sunucularını değerleriyle birlikte listeden çıkarır.
+- Elle değiştirdiğin kopya ne güncellenir ne silinir; Santral’deki bir mesaj adını söyler.
+
+Plugin, bütün makinelerindeki yapay zekâya talimat ve program verir. Scherff içeriğini değerlendirmez, bu yüzden yalnız güvendiğin plugin’leri ekle.
+
 ## Hub kapalıyken
 
 Uzak araçlar hub üzerinden geçer; hub kapalıyken hiçbir makinede kullanılamaz. Makinede çalışan sunucular etkilenmez.

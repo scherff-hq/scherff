@@ -168,6 +168,7 @@ export class AgentCore {
       permissions: this.hooks.open(),
       ...(this.deps.onMemorySettings ? { memory: true as const } : {}),
       ...(this.deps.toolkit ? { toolkit: true as const } : {}),
+      ...(this.deps.toolkitPlugins ? { toolkitPlugins: true as const } : {}),
       ...(this.deps.connections ? connectionsHello() : {}),
     }
   }

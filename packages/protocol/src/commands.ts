@@ -5,6 +5,7 @@ import { memoryGitUrlSchema } from './memory'
 import { modelIdSchema } from './connections'
 import { ownAgentInputSchema } from './own-agents'
 import { toolkitTargetSchema } from './toolkit'
+import { toolkitPluginApplySchema, toolkitPluginReadSchema } from './toolkit-plugins'
 import { isSingleLine } from './terminal-line'
 import {
   FILE_CHUNK_BYTES,
@@ -12,6 +13,7 @@ import {
   MEMORY_ENTRY_MAX,
   MAX_TRANSCRIPT_LINES,
   OWN_AGENT_MODE_ID_MAX,
+  PLUGIN_NET_TIMEOUT_MS,
   SYNC_APPLY_TIMEOUT_MS,
   TERMINAL_KEYS,
   TERMINAL_TEXT_MAX,
@@ -136,6 +138,8 @@ export const commandArgsSchemas = {
   toolkitImport: toolkitTargetSchema,
   toolkitReplace: toolkitTargetSchema,
   toolkitForget: toolkitTargetSchema,
+  pluginRead: toolkitPluginReadSchema,
+  pluginApply: toolkitPluginApplySchema,
 } as const
 
 export type CommandName = keyof typeof commandArgsSchemas
@@ -167,6 +171,8 @@ const timeoutOverrides: Partial<Record<CommandName, number>> = {
   memoryHandover: 600_000,
   toolkitImport: 30_000,
   toolkitReplace: 30_000,
+  pluginRead: 3 * PLUGIN_NET_TIMEOUT_MS,
+  pluginApply: PLUGIN_NET_TIMEOUT_MS + SYNC_APPLY_TIMEOUT_MS,
 }
 
 export const COMMAND_TIMEOUTS_MS = Object.fromEntries(COMMAND_NAMES.map((name) => [name, timeoutOverrides[name] ?? DEFAULT_TIMEOUT_MS])) as Readonly<
@@ -203,4 +209,5 @@ export const NON_RETRYABLE: ReadonlySet<CommandName> = new Set<CommandName>([
   'toolkitImport',
   'toolkitReplace',
   'toolkitForget',
+  'pluginApply',
 ])
