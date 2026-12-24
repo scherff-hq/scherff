@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from 'bun:test'
+import { afterEach, describe, expect, spyOn, test } from 'bun:test'
 import type { Message } from '@scherff/sdk'
 import type { Notification } from '@scherff/client/schemas'
 import { createFolders } from '../src/server/prefs/folders'
@@ -227,6 +227,28 @@ describe('keeping notifications', () => {
       [ulid(11), 'reply'],
       [ulid(13), 'control_urgent'],
     ])
+  })
+
+  test('a notification whose message has been read is no longer listed', async () => {
+    const { core, notifier } = await setup()
+    core.emit({ type: 'message.created', message: agent(10, ulid(1), 'read') })
+    core.emit({ type: 'message.created', message: agent(11, ulid(1), 'unread') })
+    await settled()
+    core.readState = [{ conversationId: ulid(1), readUpTo: ulid(10), unread: 1 }]
+    expect((await notifier.list()).map((item) => item.messageId)).toEqual([ulid(11)])
+  })
+
+  test('listing reads the store as often for many unread messages as for one', async () => {
+    async function readsFor(count: number): Promise<number> {
+      const { core, notifier } = await setup((rig) => {
+        rig.messages = Array.from({ length: count }, (_, index) => agent(10 + index, ulid(1), 'unread'))
+        rig.readState = [{ conversationId: ulid(1), unread: count }]
+      })
+      const spies = [spyOn(core.ctx, 'conversations'), spyOn(core.ctx.kv, 'list'), spyOn(core.ctx.kv, 'get')]
+      expect(await notifier.list()).toHaveLength(count)
+      return spies.reduce((sum, spy) => sum + spy.mock.calls.length, 0)
+    }
+    expect(await readsFor(40)).toBe(await readsFor(1))
   })
 })
 

@@ -1,7 +1,7 @@
 import { isFinishedChatAnswer, isUnfinishedChatAnswer } from '@scherff/sdk'
-import type { AdapterContext, CoreEvent, Message, ReadStateEntry } from '@scherff/sdk'
+import type { AdapterContext, Conversation, CoreEvent, Message, ReadStateEntry } from '@scherff/sdk'
 import { previewOf } from '@scherff/client'
-import type { Folder, Notification, SocketFrame } from '@scherff/client/schemas'
+import type { Folder, Notification, Placement, SocketFrame } from '@scherff/client/schemas'
 import { notificationSchema } from '@scherff/client/schemas'
 import type { Folders } from '../prefs/folders'
 import type { Placements } from '../prefs/placements'
@@ -69,16 +69,35 @@ async function unreadMessages(ctx: AdapterContext, entry: ReadStateEntry): Promi
   return found.sort((a, b) => a.id.localeCompare(b.id))
 }
 
-async function build(deps: NotifierDeps, message: Message): Promise<Notification | undefined> {
-  const { ctx, folders, placements, prefs } = deps
-  if (message.author.kind === 'user' || message.deletedAt !== undefined || isUnfinishedChatAnswer(message)) return undefined
-  const conversation = (await ctx.conversations()).find((item) => item.id === message.conversationId)
+function answers(message: Message): boolean {
+  return message.author.kind !== 'user' && message.deletedAt === undefined && !isUnfinishedChatAnswer(message)
+}
+
+interface Surroundings {
+  conversations: Map<string, Conversation>
+  placements: Map<string, Placement>
+  folders: Folder[]
+  locale: AdapterContext['locale']
+}
+
+async function surroundings({ ctx, folders, placements, prefs }: NotifierDeps): Promise<Surroundings> {
+  const [conversations, placed, all, { locale }] = await Promise.all([ctx.conversations(), placements.all(), folders.list(), prefs.get()])
+  return {
+    conversations: new Map(conversations.map((item) => [item.id, item])),
+    placements: new Map(placed.map((item) => [item.conversationId, item])),
+    folders: all,
+    locale: locale ?? ctx.locale,
+  }
+}
+
+function build(around: Surroundings, message: Message): Notification | undefined {
+  if (!answers(message)) return undefined
+  const conversation = around.conversations.get(message.conversationId)
   if (conversation === undefined) return undefined
   const control = conversation.kind === 'control'
   if (control && !urgent(message)) return undefined
-  const folderId = control ? null : ((await placements.all()).find((item) => item.conversationId === conversation.id)?.folderId ?? null)
-  if (!control && silencedIn(await folders.list(), folderId)) return undefined
-  const locale = (await prefs.get()).locale ?? ctx.locale
+  const folderId = control ? null : (around.placements.get(conversation.id)?.folderId ?? null)
+  if (!control && silencedIn(around.folders, folderId)) return undefined
   return {
     id: message.id,
     kind: control ? 'control_urgent' : 'reply',
@@ -86,21 +105,31 @@ async function build(deps: NotifierDeps, message: Message): Promise<Notification
     folderId,
     messageId: message.id,
     title: conversation.title,
-    preview: previewOf(message, locale),
+    preview: previewOf(message, around.locale),
     createdAt: message.createdAt,
   }
 }
 
-async function unreadNotifications(deps: NotifierDeps, since: number): Promise<Notification[]> {
+async function unreadNotifications(deps: NotifierDeps, readState: ReadStateEntry[], since: number): Promise<Notification[]> {
   const found: Notification[] = []
-  for (const entry of await deps.ctx.readState()) {
+  const around = await surroundings(deps)
+  for (const entry of readState) {
     if (entry.unread === 0) continue
     for (const message of await unreadMessages(deps.ctx, entry)) {
-      const notification = message.createdAt < since ? undefined : await build(deps, message)
+      const notification = message.createdAt < since ? undefined : build(around, message)
       if (notification !== undefined) found.push(notification)
     }
   }
   return found
+}
+
+async function listUnread(deps: NotifierDeps, since: number): Promise<Notification[]> {
+  const readState = await deps.ctx.readState()
+  const readUpTo = new Map(readState.map((entry) => [entry.conversationId, entry.readUpTo ?? '']))
+  const unread = (await listAll(deps.ctx)).filter((item) => item.messageId > (readUpTo.get(item.conversationId) ?? ''))
+  const merged = new Map(unread.map((item) => [item.id, item]))
+  for (const item of await unreadNotifications(deps, readState, since)) if (!merged.has(item.id)) merged.set(item.id, item)
+  return [...merged.values()].sort((a, b) => a.id.localeCompare(b.id))
 }
 
 export function createNotifier(deps: NotifierDeps): Notifier {
@@ -115,12 +144,6 @@ export function createNotifier(deps: NotifierDeps): Notifier {
     for (const item of await listAll(ctx)) if (item.createdAt < limit) await ctx.kv.delete(`${PREFIX}${item.id}`)
   }
 
-  async function list(): Promise<Notification[]> {
-    const merged = new Map((await listAll(ctx)).map((item) => [item.id, item]))
-    for (const item of await unreadNotifications(deps, now() - retentionMs)) if (!merged.has(item.id)) merged.set(item.id, item)
-    return [...merged.values()].sort((a, b) => a.id.localeCompare(b.id))
-  }
-
   async function stillWanted(notification: Notification): Promise<boolean> {
     const page = await ctx.messages(notification.conversationId, { limit: WANTED_PAGE })
     const message = page.find((item) => item.id === notification.messageId)
@@ -131,8 +154,9 @@ export function createNotifier(deps: NotifierDeps): Notifier {
   }
 
   async function created(message: Message): Promise<void> {
+    if (!answers(message)) return
     if ((await ctx.kv.get(`${PREFIX}${message.id}`)) !== undefined) return
-    const notification = await build(deps, message)
+    const notification = build(await surroundings(deps), message)
     if (notification === undefined) return
     await ctx.kv.put(`${PREFIX}${notification.id}`, notification)
     await prune()
@@ -146,7 +170,7 @@ export function createNotifier(deps: NotifierDeps): Notifier {
   }
 
   return {
-    list,
+    list: () => listUnread(deps, now() - retentionMs),
     stillWanted,
     async start() {
       run.stopped = false
