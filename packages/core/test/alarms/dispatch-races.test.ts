@@ -204,6 +204,7 @@ eachStore('a failing recovery is reported and the scheduler still starts', async
 eachStore('a stored limit that no longer fits hub.json is dropped at start with a notice naming it', async (env) => {
   const r = await alarmRig(env)
   await r.up('mac')
+  await r.control.dashboard.settled()
   await r.store.alarms.setLimitOverrides({ maxActivePerSession: r.config.maxActive + 1, lateAfterSeconds: 99 })
   await attached(r)
   expect(await r.store.alarms.limitOverrides()).toEqual({ lateAfterSeconds: 99 })
