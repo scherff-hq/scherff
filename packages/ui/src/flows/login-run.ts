@@ -125,7 +125,7 @@ class Run implements LoginRun {
   private paintLink(pending: PendingLink | undefined): void {
     if (this.view === undefined) return
     const href = pending === undefined ? undefined : safeHref(pending.url)
-    this.view = { ...this.view, link: pending?.url ?? '', href }
+    this.view = { ...this.view, link: pending?.url ?? '', href, userCode: pending?.userCode }
     this.emit()
   }
 
@@ -137,7 +137,8 @@ class Run implements LoginRun {
 
   private settle(flow: LoginFlow): void {
     const { state } = this.env
-    const outcome = this.view?.sent === true ? loginOutcome(state, flow, this.cardId) : undefined
+    const watched = this.view?.sent === true || this.view?.userCode !== undefined
+    const outcome = watched ? loginOutcome(state, flow, this.cardId) : undefined
     if (this.view?.sent === true && outcome === undefined) return
     if (this.view === undefined || outcome === undefined || outcome.ok) {
       if (outcome?.ok === true) this.env.toast(ui('login.done'))

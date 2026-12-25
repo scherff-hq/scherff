@@ -1,4 +1,4 @@
-import { USAGE_LABEL_MAX, USAGE_LIMITS_MAX, USAGE_WINDOWS } from '@scherff/protocol'
+import { USAGE_ID_MAX, USAGE_LABEL_MAX, USAGE_LIMITS_MAX, USAGE_WINDOWS } from '@scherff/protocol'
 import type { Usage, UsageLimit } from '@scherff/protocol'
 import { withEnv } from '../accounts/accounts'
 import type { ProviderUsage } from '../config/agent-config'
@@ -57,8 +57,51 @@ export function parseAntigravityUsage(out: string, code: number): AcpUsageResult
   return { loggedIn: true, usage: limits.length === 0 ? undefined : { limits } }
 }
 
+const DAY_HOURS = 24
+const WEEK_HOURS = 168
+const MONTH_HOURS = 672
+
+function windowOf(duration: unknown): Window {
+  const match = typeof duration === 'string' ? /^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?)?$/.exec(duration) : null
+  if (match === null) return 'other'
+  const hours = Number(match[1] ?? 0) * DAY_HOURS + Number(match[2] ?? 0)
+  if (hours >= MONTH_HOURS) return 'monthly'
+  if (hours === WEEK_HOURS) return 'weekly'
+  if (hours === DAY_HOURS) return 'daily'
+  return hours > 0 && hours < DAY_HOURS ? 'session' : 'other'
+}
+
+function meterLimits(pool: unknown): UsageLimit[] {
+  const raw = record(pool)
+  if (raw === undefined || typeof raw.poolId !== 'string' || !Array.isArray(raw.meters)) return []
+  const name = typeof raw.label === 'string' && raw.label !== '' ? raw.label : raw.poolId
+  return (raw.meters as unknown[]).flatMap((item) => {
+    const meter = record(item)
+    if (meter === undefined || typeof meter.meterId !== 'string' || typeof meter.usedPercent !== 'number' || !Number.isFinite(meter.usedPercent)) return []
+    const limit: UsageLimit = {
+      id: `${String(raw.poolId)}-${meter.meterId}`.slice(0, USAGE_ID_MAX),
+      label: name.slice(0, USAGE_LABEL_MAX),
+      window: windowOf(meter.window),
+      utilization: Math.min(FULL, Math.max(0, meter.usedPercent)),
+    }
+    if (typeof meter.resetsAt === 'string' && Number.isFinite(Date.parse(meter.resetsAt))) limit.resetsAt = meter.resetsAt
+    return [limit]
+  })
+}
+
+export function parseCodexUsage(out: string, code: number): AcpUsageResult {
+  if (code !== 0) throw new Error(`usage command exited ${String(code)}`)
+  const line = out.split('\n').find((text) => text.startsWith('{'))
+  const data = line === undefined ? undefined : record(JSON.parse(line))
+  if (data?.loggedIn === false) return { loggedIn: false }
+  if (data === undefined || !Array.isArray(data.pools)) throw new Error('usage output has no pools')
+  const limits = (data.pools as unknown[]).flatMap(meterLimits).slice(0, USAGE_LIMITS_MAX)
+  return { loggedIn: true, usage: limits.length === 0 ? undefined : { limits } }
+}
+
 const USAGE_FORMATS: Record<ProviderUsage['format'], (out: string, code: number) => AcpUsageResult> = {
   antigravity: parseAntigravityUsage,
+  codex: parseCodexUsage,
 }
 
 export async function probeAcpUsage(usage: ProviderUsage, env: Record<string, string | undefined>, exec: Exec): Promise<AcpUsageResult> {

@@ -144,7 +144,9 @@ function listen(links: Links, parts: Parts, failure: (e: unknown) => void): () =
       login.onEvent(machineId, msg.event).catch(failure)
     }),
     links.onMessage('loginPrompt', (machineId, msg) => {
-      providerLogin.onEvent(machineId, msg.provider, { kind: 'prompt', url: msg.url }).catch(failure)
+      providerLogin
+        .onEvent(machineId, msg.provider, { kind: 'prompt', url: msg.url, ...(msg.userCode === undefined ? {} : { userCode: msg.userCode }) })
+        .catch(failure)
     }),
     links.onMessage('loginResult', (machineId, msg) => {
       providerLogin

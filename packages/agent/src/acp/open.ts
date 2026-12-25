@@ -179,9 +179,14 @@ function openFailure(ctx: OpenContext, stage: string, e: unknown): AgentFailure 
   if (ctx.resume !== undefined) return resumeFailure(ctx, stage, e)
   if (e instanceof AgentFailure) return e
   if (e instanceof AcpError && e.kind === 'rpc' && e.rpcCode === AUTH_REQUIRED_CODE && stage === 'session/new')
-    return new AgentFailure('provider_auth', { provider: ctx.provider.label, machine: ctx.machine, command: basename(ctx.provider.cmd[0] ?? '') }, e.message, {
-      cause: e,
-    })
+    return new AgentFailure(
+      'provider_auth',
+      { provider: ctx.provider.label, machine: ctx.machine, command: ctx.provider.loginCommand ?? basename(ctx.provider.cmd[0] ?? '') },
+      e.message,
+      {
+        cause: e,
+      },
+    )
   return failure('provider_failed', ctx, `${stage}: ${reasonOf(e)}`, e)
 }
 

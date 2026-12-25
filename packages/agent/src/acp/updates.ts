@@ -2,6 +2,7 @@ import type { MirrorEvent } from '@scherff/protocol'
 import { z } from 'zod'
 import type { Clock } from '../util/clock'
 import type { ActivityWriter, ToolShown } from './activity-writer'
+import type { KnownCall } from './permissions'
 
 const MODE_UPDATE_TEXT = /^\s*\[MODE_UPDATE\]\s*(\S*)\s*$/
 const RETRY_NOTICE = /^\s*\[Retry \d+\/\d+\]/
@@ -75,6 +76,13 @@ function shownOf(tool: z.infer<typeof toolSchema>): ToolShown {
   }
 }
 
+const OUTPUT_MAX = 65_536
+
+const terminalSchema = z.looseObject({
+  toolCallId: z.string(),
+  _meta: z.looseObject({ terminal_output_delta: z.looseObject({ data: z.string() }) }),
+})
+
 const FENCE = /^\s*(```|~~~)/
 
 function settledLength(text: string): number {
@@ -97,6 +105,8 @@ export class UpdateStream {
   private replyText = ''
   private timer: unknown
   private readonly titles = new Map<string, string>()
+  private readonly outputs = new Map<string, string>()
+  private readonly inputs = new Map<string, unknown>()
 
   constructor(
     private readonly sink: UpdateSink,
@@ -111,6 +121,11 @@ export class UpdateStream {
 
   reply(): string {
     return this.replyText
+  }
+
+  known(id: string): KnownCall | undefined {
+    const title = this.titles.get(id)
+    return title === undefined ? undefined : { title, rawInput: this.inputs.get(id) }
   }
 
   handle(update: unknown): void {
@@ -198,6 +213,7 @@ export class UpdateStream {
     const tool = parsed.data
     const title = tool.title ?? tool.kind ?? ''
     this.titles.set(tool.toolCallId, title)
+    if (tool.rawInput != null) this.inputs.set(tool.toolCallId, tool.rawInput)
     this.activity?.toolCall(shownOf(tool))
     this.sink.mirror([{ kind: 'tool_call', id: tool.toolCallId, tool: title, summary: summaryOf(tool) }])
   }
@@ -205,10 +221,13 @@ export class UpdateStream {
   private onToolUpdate(update: unknown): void {
     const parsed = toolSchema.safeParse(update)
     if (!parsed.success) return
-    const tool = parsed.data
+    this.collect(update)
+    const done = parsed.data.status === 'completed' || parsed.data.status === 'failed'
+    const tool = done ? this.withOutput(parsed.data) : parsed.data
     if (tool.title !== undefined) this.titles.set(tool.toolCallId, tool.title)
     this.activity?.toolUpdate(shownOf(tool))
-    if (tool.status !== 'completed' && tool.status !== 'failed') return
+    if (!done) return
+    this.inputs.delete(tool.toolCallId)
     this.flush()
     this.sink.mirror([
       {
@@ -219,6 +238,20 @@ export class UpdateStream {
         isError: tool.status === 'failed',
       },
     ])
+  }
+
+  private collect(update: unknown): void {
+    const parsed = terminalSchema.safeParse(update)
+    if (!parsed.success) return
+    const { toolCallId, _meta } = parsed.data
+    this.outputs.set(toolCallId, ((this.outputs.get(toolCallId) ?? '') + _meta.terminal_output_delta.data).slice(0, OUTPUT_MAX))
+  }
+
+  private withOutput(tool: z.infer<typeof toolSchema>): z.infer<typeof toolSchema> {
+    const text = this.outputs.get(tool.toolCallId)
+    this.outputs.delete(tool.toolCallId)
+    if (text === undefined || text === '') return tool
+    return { ...tool, content: [...(tool.content ?? []), { type: 'content', content: { type: 'text', text } }] }
   }
 
   private onUsage(update: unknown): void {

@@ -37,6 +37,7 @@ function box(name: string, home = shortDir()): Box {
     netTimeoutMs: 20_000,
     claudeAccounts: () => [],
     geminiConfigured: () => false,
+    codexConfigured: () => false,
     send: (status) => sent.push(status),
     onError: (e) => {
       throw e

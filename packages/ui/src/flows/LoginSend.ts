@@ -11,6 +11,7 @@ export interface LoginView {
   link: string
   href: string | undefined
   code: string
+  userCode: string | undefined
   codeHidden: boolean
   sendHidden: boolean
   retryHidden: boolean
@@ -31,6 +32,7 @@ export function fresh(flow: LoginFlow): LoginView {
     link: '',
     href: undefined,
     code: '',
+    userCode: undefined,
     codeHidden: false,
     sendHidden: false,
     retryHidden: true,
@@ -52,7 +54,7 @@ function fail(store: ViewStore, text: string): void {
 
 export function finished(store: ViewStore, text: string): void {
   lock(store, false)
-  store.patch({ code: '', codeHidden: true, sendHidden: true, retryHidden: false, status: { state: 'error', text } })
+  store.patch({ code: '', userCode: undefined, codeHidden: true, sendHidden: true, retryHidden: false, status: { state: 'error', text } })
 }
 
 export function relinking(store: ViewStore): void {

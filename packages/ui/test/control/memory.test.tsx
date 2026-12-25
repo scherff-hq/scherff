@@ -176,6 +176,15 @@ test('a skill blocker names the skill and its size and offers move and link for 
   expect(rig.intents()).toEqual([{ type: 'memory.moveLink', machineId: 'm1', provider: 'agents', accountId: 'default', entry: 'alpha' }])
 })
 
+test('a machine with its own Codex instructions says so and offers move and link', async () => {
+  const blocker = { provider: 'codex' as const, accountId: 'default', entry: 'AGENTS.md', kind: 'file' as const, files: 1, bytes: 2048 }
+  const rig = await opened(panel({ saved: SETTINGS }), { m1: status({ blockers: [blocker] }) })
+  expect(rig.text('memory-blocker')).toBe(en['memory.blocker_codex'].replace('{size}', '2.0 KB') + en['memory.move_link'])
+  rig.press('memory-move-link')
+  await flush()
+  expect(rig.intents()).toEqual([{ type: 'memory.moveLink', machineId: 'm1', provider: 'codex', accountId: 'default', entry: 'AGENTS.md' }])
+})
+
 test('a skill link blocker offers no move button', async () => {
   const blocker = { provider: 'agents' as const, accountId: 'default', entry: 'alpha', kind: 'link' as const, files: 0, bytes: 0, target: '/x/alpha' }
   const rig = await opened(panel({ saved: SETTINGS }), { m1: status({ skillBlockers: [blocker] }) })

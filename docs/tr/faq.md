@@ -40,7 +40,7 @@ Push, Firebase üzerinden gider ve her kendi sunucusunu işleten kişinin, bildi
 
 ## Claude Code dışındaki ajanlarla kullanılabilir mi?
 
-Evet. Claude Code yerleşiktir. Agent Client Protocol konuşan her ajan, `agent.json` içinde bir `providers` kaydıdır; Antigravity üzerinden Gemini (`agy acp`) yerleşiktir. Bazı özellikler yalnızca Claude içindir: canlı terminal, compact, alt ajan listesi ve bir oturumu başka bir makineye devretme. Diğer sağlayıcılar salt okunur bir etkinlik görünümü alır. Bkz. [configuration.md](configuration.md#sağlayıcılar-providers).
+Evet. Claude Code yerleşiktir. Agent Client Protocol konuşan her ajan, `agent.json` içinde bir `providers` kaydıdır; [Codex](codex.md) ve Antigravity üzerinden Gemini (`agy acp`) yerleşiktir. Bazı özellikler yalnızca Claude içindir: canlı terminal, compact, alt ajan listesi ve bir oturumu başka bir makineye devretme. Diğer sağlayıcılar salt okunur bir etkinlik görünümü alır. Bkz. [configuration.md](configuration.md#sağlayıcılar-providers).
 
 ## Birden fazla Claude hesabı kullanabilir miyim?
 

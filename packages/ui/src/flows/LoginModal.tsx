@@ -36,6 +36,34 @@ function OpenLink({ href }: { href: string | undefined }): React.JSX.Element {
   )
 }
 
+function LinkWaiting({ shown }: { shown: boolean }): React.JSX.Element | null {
+  if (!shown) return null
+  return (
+    <Txt testID="login-waiting" style={styles.hint}>
+      {ui('login.waiting')}
+    </Txt>
+  )
+}
+
+function DeviceCode({ code }: { code: string | undefined }): React.JSX.Element | null {
+  if (code === undefined) return null
+  return (
+    <>
+      <Txt testID="login-user-code" selectable style={styles.userCode}>
+        {code}
+      </Txt>
+      <Txt testID="login-device-waiting" style={styles.hint}>
+        {ui('login.device_waiting')}
+      </Txt>
+    </>
+  )
+}
+
+function hintOf(view: LoginView): 'login.device_hint' | 'login.account_hint' | 'login.provider_hint' {
+  if (view.userCode !== undefined) return 'login.device_hint'
+  return view.flow.kind === 'account' ? 'login.account_hint' : 'login.provider_hint'
+}
+
 function Body({ view }: { view: LoginView }): React.JSX.Element {
   const { login } = useControl()
   const narrow = compact(useLayout(), SHEET_MAX)
@@ -43,7 +71,7 @@ function Body({ view }: { view: LoginView }): React.JSX.Element {
   useEffect(() => {
     code.current?.focus()
   }, [view.focus, view.codeHidden])
-  const { flow } = view
+  const { flow, userCode } = view
   return (
     <Dialog
       testID="logindlg"
@@ -54,20 +82,24 @@ function Body({ view }: { view: LoginView }): React.JSX.Element {
         <>
           <FootButton testID="login-cancel" label={ui('login.account_cancel')} onPress={login.close} disabled={view.sent} />
           <FootButton testID="login-retry" label={ui('login.retry')} onPress={login.retry} primary hidden={view.retryHidden} disabled={view.retryDisabled} />
-          <FootButton testID="login-send" label={ui('login.account_send')} onPress={login.send} primary hidden={view.sendHidden} busy={view.sent} />
+          <FootButton
+            testID="login-send"
+            label={ui('login.account_send')}
+            onPress={login.send}
+            primary
+            hidden={view.sendHidden || userCode !== undefined}
+            busy={view.sent}
+          />
         </>
       }
     >
       <Txt testID="login-hint" style={styles.hint}>
-        {ui(flow.kind === 'account' ? 'login.account_hint' : 'login.provider_hint')}
+        {ui(hintOf(view))}
       </Txt>
       <OpenLink href={view.href} />
-      {view.href === undefined && !view.codeHidden ? (
-        <Txt testID="login-waiting" style={styles.hint}>
-          {ui('login.waiting')}
-        </Txt>
-      ) : null}
-      {view.codeHidden ? null : (
+      <LinkWaiting shown={view.href === undefined && !view.codeHidden} />
+      <DeviceCode code={userCode} />
+      {view.codeHidden || userCode !== undefined ? null : (
         <Field
           ref={code}
           testID="login-code"
@@ -103,6 +135,7 @@ const styles = StyleSheet.create({
   open: { paddingVertical: 9, paddingHorizontal: 14, borderRadius: 10, backgroundColor: tokens.color.field, alignItems: 'center' },
   openOff: { opacity: 0.5, pointerEvents: 'none' },
   openText: { color: tokens.color.accentL, fontWeight: '600', fontSize: 14, lineHeight: 18.375 },
+  userCode: { color: tokens.color.text, fontSize: 24, lineHeight: 32, fontWeight: '700', letterSpacing: 2, textAlign: 'center' },
   status: { fontSize: 14, lineHeight: 18.375, color: tokens.color.dim },
   none: { display: 'none' },
   error: { color: tokens.color.err },

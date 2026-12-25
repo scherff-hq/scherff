@@ -84,6 +84,7 @@ export const en: Record<NoticeCode, string> = {
   login_link: '🔑 Login link: {url}',
   login_busy: 'An account login is already in progress',
   paste_code: 'Paste the code into this conversation',
+  enter_code: 'Enter this one-time code on the login page: {code}',
   account_saved: '✅ Account saved: {email}',
   account_duplicate: 'This account is already registered: {email}',
   login_failed: '❌ The login could not be completed',

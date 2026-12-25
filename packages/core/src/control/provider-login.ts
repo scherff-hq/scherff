@@ -12,10 +12,12 @@ interface Flow {
   awaiting: boolean
   add: boolean
   url?: string
+  userCode?: string | undefined
   cards: Ulid[]
 }
 
-export type ProviderLoginEvent = { kind: 'prompt'; url: string } | { kind: 'result'; ok: boolean; reason?: string; code?: LoginFailureCode; email?: string }
+export type ProviderLoginEvent =
+  { kind: 'prompt'; url: string; userCode?: string } | { kind: 'result'; ok: boolean; reason?: string; code?: LoginFailureCode; email?: string }
 
 const FAILURE_NOTICES: Record<LoginFailureCode, NoticeCode> = { link_too_long: 'provider_login_link_too_long', duplicate: 'account_duplicate' }
 
@@ -105,8 +107,9 @@ export class ProviderLogin {
     this.dropped.delete(key)
     if (flow === undefined) return
     if (event.kind === 'prompt') {
-      flow.awaiting = true
+      flow.awaiting = event.userCode === undefined
       flow.url = event.url
+      flow.userCode = event.userCode
       await this.show(flow)
       return
     }
@@ -122,7 +125,8 @@ export class ProviderLogin {
 
   private async show(flow: Flow): Promise<void> {
     if (flow.url === undefined) return
-    const message = await this.deps.chat.say([noticeBlock('login_link', { url: flow.url, provider: flow.provider }), noticeBlock('paste_code')])
+    const step = flow.userCode === undefined ? noticeBlock('paste_code') : noticeBlock('enter_code', { code: flow.userCode })
+    const message = await this.deps.chat.say([noticeBlock('login_link', { url: flow.url, provider: flow.provider }), step])
     flow.cards.push(message.id)
   }
 

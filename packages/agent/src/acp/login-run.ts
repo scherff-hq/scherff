@@ -69,7 +69,7 @@ export class LoginRun {
   private code: string | undefined
   private secret: string | undefined
   private typed = false
-  private url: string | undefined
+  private prompt: Extract<AgentToHub, { type: 'loginPrompt' }> | undefined
   private screen = ''
   private timer: unknown
   private first: unknown
@@ -131,7 +131,8 @@ export class LoginRun {
   }
 
   resend(): void {
-    if (this.phase === 'awaiting_code' && this.url !== undefined) this.options.send({ type: 'loginPrompt', provider: this.provider.id, url: this.url })
+    const shown = this.phase === 'awaiting_code' || (this.phase === 'submitted' && this.prompt?.userCode !== undefined)
+    if (shown && this.prompt !== undefined) this.options.send(this.prompt)
   }
 
   submit(code: string): void {
@@ -281,12 +282,20 @@ export class LoginRun {
   private async findUrl(screen: string): Promise<void> {
     const match = new RegExp(this.login.urlPattern).exec(screen)
     if (match === null) return this.answer(screen)
+    const userCode = this.userCode(screen)
+    if (userCode === undefined && this.login.userCodePattern !== undefined) return
     this.settle()
     const url = match[1] ?? match[0]
     if (url.length > LOGIN_URL_MAX) return this.finish(false, undefined, 'link_too_long')
-    this.phase = 'awaiting_code'
-    this.url = url
-    this.options.send({ type: 'loginPrompt', provider: this.provider.id, url })
+    this.phase = userCode === undefined ? 'awaiting_code' : 'submitted'
+    this.prompt = { type: 'loginPrompt', provider: this.provider.id, url, ...(userCode === undefined ? {} : { userCode }) }
+    this.options.send(this.prompt)
+  }
+
+  private userCode(screen: string): string | undefined {
+    const { userCodePattern } = this.login
+    const match = userCodePattern === undefined ? null : new RegExp(userCodePattern).exec(screen)
+    return match === null ? undefined : (match[1] ?? match[0])
   }
 
   private async answer(screen: string): Promise<void> {
@@ -305,8 +314,9 @@ export class LoginRun {
   }
 
   private async drive(screen: string): Promise<void> {
-    if (!this.typed) {
-      if (this.code !== undefined && new RegExp(this.login.codePrompt).test(screen)) await this.type(this.code)
+    const { codePrompt } = this.login
+    if (codePrompt !== undefined && !this.typed) {
+      if (this.code !== undefined && new RegExp(codePrompt).test(screen)) await this.type(this.code)
       return
     }
     if (new RegExp(this.login.successPattern).test(screen)) return this.finish(true)

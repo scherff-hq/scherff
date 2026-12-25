@@ -73,6 +73,7 @@ Her `providers` girdisi, oturum klasöründe bir ACP ajanını alt süreç olara
 | `label`           | zorunlu    | Kullanıcılara gösterilen ad.                                                                                      |
 | `cmd`             | zorunlu    | Ajanı başlatan komut ve argümanlar, örneğin `["gemini", "--acp"]`.                                                |
 | `env`             | yok        | Süreç için ek ortam değişkenleri.                                                                                 |
+| `loginCommand`    | yok        | "Giriş yapılmamış" iletisinde adı geçen komut. Yoksa `cmd` içindeki programın adı görünür.                        |
 | `model`           | yok        | Her yeni oturumda ayarlanan model kimliği. Boşsa ajanın kendi varsayılanı kalır (Gemini: `auto`).                 |
 | `approvalMode`    | `default`  | Her yeni oturumda ayarlanan mod; ajanın sunduğu modlardan biri olmalı. `yolo` reddedilir: her araç çağrısı sorar. |
 | `resume`          | `false`    | Ajanın kayıtlı bir oturumu yükleyebildiğini (`loadSession`) bildirir; hub devam etmeyi yalnızca o zaman sunar.    |
@@ -105,7 +106,8 @@ Santral → Hesaplar → Hesap ekle → "Kendi ajanım (ACP)" aynı işi `agent.
 | `cmd`                  | zorunlu    | Özel bir terminal bölmesinde çalışan komut, örneğin `["gemini"]`.                                                                                                                                                |
 | `env`                  | zorunlu    | Onun ortamı, örneğin `{ "NO_BROWSER": "true" }`.                                                                                                                                                                 |
 | `urlPattern`           | zorunlu    | Ekrandaki giriş bağlantısını bulan düzenli ifade.                                                                                                                                                                |
-| `codePrompt`           | zorunlu    | Tek kullanımlık kodu isteyen satırın düzenli ifadesi.                                                                                                                                                            |
+| `codePrompt`           | nota bakın | Sahibin giriş sayfasından getirdiği tek kullanımlık kodu isteyen satırın düzenli ifadesi.                                                                                                                        |
+| `userCodePattern`      | nota bakın | Kodu kendisi gösteren girişler için: o kodu bulan düzenli ifade. Panel kodu bağlantının yanında gösterir, pencereye bir şey yazılmaz. `codePrompt` ile `userCodePattern`'dan tam olarak birini verin.            |
 | `successPattern`       | zorunlu    | Girişin başarılı olduğunu gösteren düzenli ifade.                                                                                                                                                                |
 | `emailPattern`         | yok        | Başarılı girişten sonra ekrandan hesabın e-posta adresini okuyan, tek yakalama grubu olan düzenli ifade.                                                                                                         |
 | `failPattern`          | zorunlu    | Girişin başarısız olduğunu gösteren düzenli ifade.                                                                                                                                                               |
@@ -143,7 +145,7 @@ Ekran metinleri koda değil ayara aittir. Gemini'nin girişte gösterdiği ilk k
 | Alan        | Varsayılan | Anlamı                                                                                            |
 | ----------- | ---------- | ------------------------------------------------------------------------------------------------- |
 | `cmd`       | zorunlu    | Kullanımı yazdıran komut, örneğin `["/Users/you/.local/bin/agy", "usage", "--json"]`.             |
-| `format`    | zorunlu    | Çıktıyı okuyan ayrıştırıcının adı. Yalnızca `antigravity` vardır.                                 |
+| `format`    | zorunlu    | Çıktı ayrıştırıcısının adı: `antigravity` ya da `codex`.                                          |
 | `timeoutMs` | `20000`    | Komutun en uzun çalışma süresi (en çok 120000). Zaman aşımı hatadır, "giriş yok" cevabı sayılmaz. |
 
 `format: "antigravity"` ile JSON'daki her grubun her kovası bir limit olur (etiket olarak grup adı, pencere, kullanılan pay, sıfırlanma saati). Çıktısında "sign in" geçen sıfırdan farklı bir çıkış kodu "giriş yapılmamış" demektir; başka her hata hata olarak gösterilir. Komut kota harcamaz. Mutlak yol kullanın: ajanın `PATH` değeri çoğu zaman kabuğunuzunkinden kısadır (ya da `sessionPath` ayarlayın).

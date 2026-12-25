@@ -1,11 +1,56 @@
+import { join } from 'node:path'
 import { providerConfigSchema, type ProviderConfig } from '../config/agent-config'
+
+export interface ProviderPackage {
+  source: string
+  entry: string
+}
 
 export interface KnownProvider {
   id: string
   label: string
   binary: string
-  installUrl: string
+  installUrl?: string
+  package?: ProviderPackage
   define?(binary: string, gh: string | undefined): ProviderConfig
+}
+
+const AGENT_ROOT = join(import.meta.dir, '..', '..')
+const CODEX_HELPER = join(AGENT_ROOT, 'bin', 'scherff-codex.ts')
+const CODEX_MODE = 'read-only'
+const CODEX_CONFIG = JSON.stringify({ mcp_servers: { scherff: { default_tools_approval_mode: 'approve' } } })
+const DEVICE_CODE_MS = 900_000
+
+const CODEX_SHARED = ['.codex/sessions', '.codex/archived_sessions', '.codex/config.toml', '.codex/AGENTS.md', '.codex/skills']
+
+const defineCodex = (entry: string, gh: string | undefined): ProviderConfig => {
+  const bun = [process.execPath, '--no-env-file']
+  return providerConfigSchema.parse({
+    id: 'codex',
+    label: 'Codex',
+    cmd: [...bun, entry],
+    env: { NO_BROWSER: '1', INITIAL_AGENT_MODE: CODEX_MODE, CODEX_CONFIG },
+    loginCommand: 'codex login',
+    approvalMode: CODEX_MODE,
+    resume: true,
+    login: {
+      cmd: [...bun, CODEX_HELPER, 'login', entry],
+      env: {},
+      urlPattern: 'https://auth\\.openai\\.com/codex/device\\S*',
+      userCodePattern: '\\b([A-Z0-9]{4,5}-[A-Z0-9]{4,6})\\b',
+      successPattern: 'Codex login finished',
+      failPattern: 'Error logging in.*|Codex login failed.*',
+      emailPattern: 'Codex login finished for (\\S+)',
+      timeoutMs: DEVICE_CODE_MS,
+    },
+    usage: { cmd: [...bun, CODEX_HELPER, 'usage', entry], format: 'codex' },
+    accounts: {
+      isolation: 'home',
+      private: ['.codex'],
+      shared: CODEX_SHARED,
+      ...(gh === undefined ? {} : { envFromBestEffort: { GH_TOKEN: [gh, 'auth', 'token'] } }),
+    },
+  })
 }
 
 const GEMINI_SHARED = [
@@ -45,5 +90,12 @@ export const KNOWN_PROVIDERS: readonly KnownProvider[] = [
           ...(gh === undefined ? {} : { envFromBestEffort: { GH_TOKEN: [gh, 'auth', 'token'] } }),
         },
       }),
+  },
+  {
+    id: 'codex',
+    label: 'Codex',
+    binary: 'codex-acp',
+    package: { source: join(AGENT_ROOT, 'vendor', 'codex'), entry: 'node_modules/@agentclientprotocol/codex-acp/dist/index.js' },
+    define: defineCodex,
   },
 ]

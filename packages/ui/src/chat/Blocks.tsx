@@ -18,7 +18,7 @@ import { Pre, Table } from './Scrolling'
 import { text } from './text-styles'
 import { RASTER } from '../viewer/items'
 import { measureThumb } from '../viewer/thumb'
-import { containIn, naturalOf, rememberNatural } from '../viewer/thumbs'
+import { containIn, loadedSize, naturalOf, rememberNatural } from '../viewer/thumbs'
 
 type Of<T extends Block['type']> = Extract<Block, { type: T }>
 
@@ -61,8 +61,7 @@ function Thumb({ block, message, tile = false }: { block: Of<'file'>; message: M
   const url = useFileUrl(block.fileId, true)
   const box = useRef<ComponentRef<typeof View>>(null)
   const loaded = (event: ImageLoadEvent): void => {
-    const { width, height } = event.nativeEvent.source
-    rememberNatural(block.fileId, { w: width, h: height })
+    rememberNatural(block.fileId, loadedSize(event))
   }
   return (
     <Pressable

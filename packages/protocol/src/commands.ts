@@ -129,7 +129,7 @@ export const commandArgsSchemas = {
   termInput: z.object({ streamId, data: z.string().min(1).max(TERM_INPUT_MAX) }),
   termClose: z.object({ streamId }),
   memoryMoveLink: z.object({
-    provider: z.enum(['claude', 'gemini', 'agents']),
+    provider: z.enum(['claude', 'gemini', 'codex', 'agents']),
     accountId: z.string().min(1).max(64),
     entry: z.string().min(1).max(MEMORY_ENTRY_MAX),
   }),

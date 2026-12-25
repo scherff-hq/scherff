@@ -78,6 +78,7 @@ describe('an unreachable ssh source explains itself', () => {
       netTimeoutMs: NET_MS,
       claudeAccounts: () => [],
       geminiConfigured: () => false,
+      codexConfigured: () => false,
       send: (status) => sent.push(status),
       onError: (e) => {
         throw e

@@ -77,7 +77,7 @@ const failureOf = async (promise: Promise<unknown>): Promise<AgentFailure> => {
 
 describe('installing a known provider', () => {
   test('every catalog download address is https', () => {
-    for (const known of KNOWN_PROVIDERS) expect(known.installUrl.startsWith('https://')).toBe(true)
+    for (const { installUrl } of KNOWN_PROVIDERS) if (installUrl !== undefined) expect(installUrl.startsWith('https://')).toBe(true)
   })
 
   test('downloads the catalog script to a file inside the agent home, runs it with bash and the user home, then activates and announces', async () => {
@@ -92,7 +92,7 @@ describe('installing a known provider', () => {
     expect(run?.options?.env?.HOME).toBe(s.userHome)
     expect(run?.options?.timeoutMs).toBe(PROVIDER_INSTALL_TIMEOUT_MS)
     expect(s.registry.active.map((p) => p.id)).toEqual(['gemini'])
-    expect(s.registry.installable()).toEqual([])
+    expect(s.registry.installable().map((p) => p.id)).toEqual(['codex'])
     expect(s.announced).toHaveLength(1)
   })
 
@@ -205,10 +205,10 @@ describe('installing a known provider', () => {
       },
     })
     rmSync(join(s.userHome, '.local', 'bin', 'claude'))
-    expect(s.registry.installable().map((p) => p.id)).toEqual(['claude', 'gemini'])
+    expect(s.registry.installable().map((p) => p.id)).toEqual(['claude', 'gemini', 'codex'])
     await s.installer.install('claude')
     expect(s.urls).toEqual(['https://claude.ai/install.sh'])
-    expect(s.registry.installable().map((p) => p.id)).toEqual(['gemini'])
+    expect(s.registry.installable().map((p) => p.id)).toEqual(['gemini', 'codex'])
     expect(s.announced).toHaveLength(1)
   })
 
@@ -218,7 +218,7 @@ describe('installing a known provider', () => {
     const failure = await failureOf(s.installer.install('claude'))
     expect(failure.code).toBe('provider_install_failed')
     expect(failure.detail).toContain('no network')
-    expect(s.registry.installable().map((p) => p.id)).toEqual(['claude', 'gemini'])
+    expect(s.registry.installable().map((p) => p.id)).toEqual(['claude', 'gemini', 'codex'])
     expect(s.announced).toEqual([])
   })
 })

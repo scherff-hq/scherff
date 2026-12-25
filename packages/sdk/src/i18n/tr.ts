@@ -84,6 +84,7 @@ export const tr: Record<NoticeCode, string> = {
   login_link: '🔑 Giriş linki: {url}',
   login_busy: 'Zaten bir hesap ekleme sürüyor',
   paste_code: 'Kodu bu konuşmaya yapıştır',
+  enter_code: 'Giriş sayfasında bu tek kullanımlık kodu gir: {code}',
   account_saved: '✅ Hesap kaydedildi: {email}',
   account_duplicate: 'Bu hesap zaten kayıtlı: {email}',
   login_failed: '❌ Giriş tamamlanamadı',

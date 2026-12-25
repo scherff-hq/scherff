@@ -9,7 +9,7 @@
 
 # Scherff
 
-**Scherff is a self-hosted, open source control center for AI coding agents across all your machines.** It runs Claude Code and Gemini (through Google's Antigravity CLI) in `tmux` sessions on your own computers and servers, with more agents planned (OpenAI Codex next). You watch and answer them remotely from a web panel, a desktop app, an Android phone app (iPhone planned) or Telegram, and you get shared memory, session handoff between accounts, multi-account quota tracking and file transfer on top. You host the hub yourself, so your conversations, files and tokens stay on your own servers.
+**Scherff is a self-hosted, open source control center for AI coding agents across all your machines.** It runs Claude Code, OpenAI Codex and Gemini (through Google's Antigravity CLI) on your own computers and servers. You watch and answer them remotely from a web panel, a desktop app, an Android phone app (iPhone planned) or Telegram, and you get shared memory, session handoff between accounts, multi-account quota tracking and file transfer on top. You host the hub yourself, so your conversations, files and tokens stay on your own servers.
 
 ![Session list and a chat on the desktop](docs/images/desktop-chat.webp)
 
@@ -23,7 +23,7 @@ I built Scherff for myself. I run coding agents on several machines at once, and
 - **Answer from anywhere.** Permission requests and questions from the agent arrive as cards with buttons in the web panel, the phone app and Telegram. Push notifications reach the Android app (an APK built with your own Firebase project).
 - **A live terminal** for every Claude session, with a key bar for phones, and a read-only activity view for other agents.
 - **Files in both directions**, a queue for messages you send while a session is busy, screenshots of the terminal, sub-agent listing and repository sync between machines.
-- **Several accounts and providers.** Claude is built in. Any agent that speaks the Agent Client Protocol (ACP) is one entry in `agent.json`; Gemini through Antigravity is built in. Quota is tracked per account, and a session can continue on another account or provider with a handoff note.
+- **Several accounts and providers.** Claude is built in. Any agent that speaks the Agent Client Protocol (ACP) is one entry in `agent.json`; OpenAI Codex and Gemini through Antigravity are built in. Quota is tracked per account, and a session can continue on another account or provider with a handoff note.
 - **Clients:** web panel (any modern browser), macOS desktop app, Android app (built from source), Telegram. An iPhone app is planned.
 - **Plugins** for the hub and the agent, with a small SDK.
 
@@ -69,7 +69,7 @@ Cells say only what the tools' own pages state at the time of writing (14 Decemb
 | ---------------------------------- | ---------------------------------------------------- | --------------------------------------------------------- | -------------------------------------------------- | -------------------------------------------- | -------------------------------------------------------------- |
 | License                            | MIT                                                  | Proprietary (part of Claude Code)                         | MIT                                                | AGPL-3.0-or-later                            | MIT                                                            |
 | Where your traffic goes            | Your own hub                                         | Anthropic API relay (Pro, Max, Team and Enterprise plans) | Their relay (`happy-server`), end-to-end encrypted | Your own server (npm), or their hosted cloud | Your own machine, reached through Tailscale, ngrok or a tunnel |
-| Agents                             | Claude Code, Gemini (Antigravity), other ACP agents  | Claude Code                                               | Claude, Codex, Grok, Gemini, ACP agents            | Claude Code, Cursor CLI, Codex, OpenCode     | Any terminal program                                           |
+| Agents                             | Claude Code, Codex, Gemini, other ACP agents         | Claude Code                                               | Claude, Codex, Grok, Gemini, ACP agents            | Claude Code, Cursor CLI, Codex, OpenCode     | Any terminal program                                           |
 | API keys and custom model gateways | Whatever your CLI accepts                            | Not supported                                             | Not stated                                         | Not stated                                   | Not applicable                                                 |
 | Phone                              | Android app (built from source), web; iPhone planned | Claude app on iOS and Android                             | iOS and Android apps                               | Mobile browser; native app "in the works"    | Mobile browser; iOS app is work in progress                    |
 | Push notifications                 | Android (needs your own Firebase project)            | Yes                                                       | Yes                                                | Not stated                                   | Web push (see its docs)                                        |
@@ -129,6 +129,7 @@ The machine appears in the panel under Control. Then install the phone app and p
 | Job cards: progress and health of long jobs        | [docs/jobs.md](docs/jobs.md)                                                                                   |
 | Shared memory across providers (optional practice) | [docs/shared-memory.md](docs/shared-memory.md)                                                                 |
 | Toolkit: one MCP server list for every machine     | [docs/toolkit.md](docs/toolkit.md)                                                                             |
+| Codex: install, sign in, permissions               | [docs/codex.md](docs/codex.md)                                                                                 |
 | Chat on the hub, without a computer                | [docs/chat.md](docs/chat.md)                                                                                   |
 
 The phone app has its own repository: [scherff-hq/scherff-mobile](https://github.com/scherff-hq/scherff-mobile).
@@ -150,7 +151,6 @@ Native Windows support and an iPhone app are open for contributors; see the road
 Every item below is open for contribution. Open an issue to agree on the approach, then see [CONTRIBUTING.md](CONTRIBUTING.md). Planned means planned: none of these exist yet.
 
 - **iPhone app.** The Android app is React Native; an iOS build and release path is missing.
-- **OpenAI Codex CLI support**, as another agent next to Claude Code and Gemini.
 - **Direct Claude API and Gemini API agents**, not only command line tools, so a session does not need a CLI installed.
 - **Native Windows support** for the agent and the hub (service installation, a tmux alternative, paths).
 - **More plugins and modules** for the hub and the agent, and a place to list them.

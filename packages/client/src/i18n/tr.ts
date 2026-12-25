@@ -1,3 +1,4 @@
+import { loginTr } from './login-texts'
 import type { WebKey } from './keys'
 import { memoryTr } from './memory-texts'
 import { paneTr } from './pane-texts'
@@ -290,18 +291,6 @@ export const tr: Record<WebKey, string> = {
   'resume.search': 'Oturum ara',
   'resume.none': 'Geçmiş oturum bulunamadı',
   'new.no_machines': 'Bilinen makine yok',
-  'login.account_title': '{provider} hesabı ekle',
-  'login.provider_title': '{provider} girişi',
-  'login.provider_hint': 'Giriş sayfasını aç, giriş yap, sonra aldığın kodu buraya yapıştır.',
-  'login.account_hint': 'Giriş sayfasını aç, giriş yap, sonra aldığın kodu buraya yapıştır.',
-  'login.account_code': 'Kod',
-  'login.account_send': 'Gönder',
-  'login.waiting': 'Giriş bağlantısı hazırlanıyor…',
-  'login.account_open': 'Giriş sayfasını aç',
-  'login.done': 'Giriş yapıldı',
-  'login.verifying': 'Giriş doğrulanıyor…',
-  'login.retry': 'Tekrar dene',
-  'login.account_cancel': 'İptal',
   'head.compact': 'Sıkıştır',
   'head.subagents': 'Alt ajanlar',
   'head.handoff': '{machine} makinesine devret',
@@ -394,6 +383,7 @@ export const tr: Record<WebKey, string> = {
   ...toolsTr,
   ...jobsTr,
   ...tickTr,
+  ...loginTr,
   ...filesTr,
   ...notifyTr,
   ...terminalTr,

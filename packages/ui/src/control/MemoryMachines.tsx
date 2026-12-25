@@ -50,6 +50,7 @@ function blockerText(machine: Machine, blocker: Blocker): string {
     return ui('memory.blocker_skill_link', { ...base, target: blocker.target ?? '' })
   }
   if (blocker.provider === 'gemini') return ui('memory.blocker_gemini', { size })
+  if (blocker.provider === 'codex') return ui('memory.blocker_codex', { size })
   const base = { account: accountLabel(machine, blocker), entry: blocker.entry }
   if (blocker.kind === 'dir') return ui('memory.blocker_dir', { ...base, files: blocker.files, size })
   if (blocker.kind === 'file') return ui('memory.blocker_file', { ...base, size })

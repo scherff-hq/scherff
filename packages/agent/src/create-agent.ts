@@ -157,6 +157,7 @@ export function createAgent(options: CreateAgentOptions): Agent {
       plugins.start()
       ws.start()
       timers.start()
+      parts.installer.refresh().catch(parts.failure('providers'))
     },
     async stop() {
       if (parts.lifecycle.stopped) return

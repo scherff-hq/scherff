@@ -9,7 +9,7 @@
 
 # Scherff
 
-**Scherff, tüm makinelerinizdeki yapay zekâ kodlama ajanları için kendi sunucunuzda çalışan, açık kaynaklı bir kontrol merkezidir.** Claude Code'u ve Gemini'yi (Google'ın Antigravity CLI'ı üzerinden) kendi bilgisayarlarınızda ve sunucularınızda `tmux` oturumları olarak çalıştırır; yeni ajanlar planlanıyor (sırada OpenAI Codex var). Oturumları uzaktan bir web paneli, masaüstü uygulaması, Android telefon uygulaması (iPhone planlanıyor) ya da Telegram üzerinden izler ve yanıtlarsınız; ayrıca ortak hafıza, hesaplar arası oturum devri, çok hesaplı kota takibi ve dosya aktarımı gelir. Hub'ı kendiniz barındırırsınız; konuşmalarınız, dosyalarınız ve token'larınız kendi sunucularınızda kalır.
+**Scherff, tüm makinelerinizdeki yapay zekâ kodlama ajanları için kendi sunucunuzda çalışan, açık kaynaklı bir kontrol merkezidir.** Claude Code'u, OpenAI Codex'i ve Gemini'yi (Google'ın Antigravity CLI'ı üzerinden) kendi bilgisayarlarınızda ve sunucularınızda çalıştırır. Oturumları uzaktan bir web paneli, masaüstü uygulaması, Android telefon uygulaması (iPhone planlanıyor) ya da Telegram üzerinden izler ve yanıtlarsınız; ayrıca ortak hafıza, hesaplar arası oturum devri, çok hesaplı kota takibi ve dosya aktarımı gelir. Hub'ı kendiniz barındırırsınız; konuşmalarınız, dosyalarınız ve token'larınız kendi sunucularınızda kalır.
 
 ![Masaüstünde oturum listesi ve bir sohbet](../images/tr/desktop-chat.webp)
 
@@ -23,7 +23,7 @@ Scherff'i önce kendim için yaptım. Aynı anda birkaç makinede kodlama ajanı
 - **Her yerden yanıt verin.** Ajanın izin istekleri ve soruları, web panelinde, telefon uygulamasında ve Telegram'da düğmeli kartlar olarak gelir. Push bildirimleri Android uygulamasına ulaşır (kendi Firebase projenizle derlenmiş bir APK).
 - **Canlı terminal**: her Claude oturumu için, telefonlara uygun bir tuş çubuğuyla; diğer ajanlar için salt okunur bir etkinlik görünümü.
 - **İki yönlü dosya aktarımı**, oturum meşgulken gönderdiğiniz mesajlar için bir kuyruk, terminalin ekran görüntüleri, alt ajan listesi ve makineler arası depo eşitleme.
-- **Birden çok hesap ve sağlayıcı.** Claude yerleşiktir. Agent Client Protocol (ACP) konuşan her ajan `agent.json` içinde tek bir kayıttır; Antigravity üzerinden Gemini yerleşiktir. Kota hesap başına izlenir ve bir oturum bir devir notuyla başka bir hesapta ya da sağlayıcıda sürebilir.
+- **Birden çok hesap ve sağlayıcı.** Claude yerleşiktir. Agent Client Protocol (ACP) konuşan her ajan `agent.json` içinde tek bir kayıttır; OpenAI Codex ve Antigravity üzerinden Gemini yerleşiktir. Kota hesap başına izlenir ve bir oturum bir devir notuyla başka bir hesapta ya da sağlayıcıda sürebilir.
 - **İstemciler:** web paneli (her modern tarayıcı), macOS masaüstü uygulaması, Android uygulaması (kaynaktan derlenir), Telegram. iPhone uygulaması planlanıyor.
 - Hub ve agent için küçük bir SDK ile **eklentiler**.
 
@@ -69,7 +69,7 @@ Hücreler yalnızca araçların kendi sayfalarının yazım anında (14 Aralık 
 | ------------------------------------------ | ---------------------------------------------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------ | ------------------------------------------------------ | -------------------------------------------------------------------- |
 | Lisans                                     | MIT                                                              | Kapalı kaynak (Claude Code'un parçası)                           | MIT                                                    | AGPL-3.0-or-later                                      | MIT                                                                  |
 | Trafiğiniz nereye gider                    | Kendi hub'ınız                                                   | Anthropic API aktarıcısı (Pro, Max, Team ve Enterprise planları) | Onların aktarıcısı (`happy-server`), uçtan uca şifreli | Kendi sunucunuz (npm) ya da onların barındırdığı bulut | Kendi makineniz; Tailscale, ngrok ya da bir tünel üzerinden erişilir |
-| Ajanlar                                    | Claude Code, Gemini (Antigravity), diğer ACP ajanları            | Claude Code                                                      | Claude, Codex, Grok, Gemini, ACP ajanları              | Claude Code, Cursor CLI, Codex, OpenCode               | Her terminal programı                                                |
+| Ajanlar                                    | Claude Code, Codex, Gemini, diğer ACP ajanları                   | Claude Code                                                      | Claude, Codex, Grok, Gemini, ACP ajanları              | Claude Code, Cursor CLI, Codex, OpenCode               | Her terminal programı                                                |
 | API anahtarları ve özel model ağ geçitleri | CLI'ınızın kabul ettiği her şey                                  | Desteklenmez                                                     | Belirtilmemiş                                          | Belirtilmemiş                                          | Uygulanamaz                                                          |
 | Telefon                                    | Android uygulaması (kaynaktan derlenir), web; iPhone planlanıyor | iOS ve Android'de Claude uygulaması                              | iOS ve Android uygulamaları                            | Mobil tarayıcı; yerel uygulama "yolda"                 | Mobil tarayıcı; iOS uygulaması yapım aşamasında                      |
 | Push bildirimleri                          | Android (kendi Firebase projeniz gerekir)                        | Evet                                                             | Evet                                                   | Belirtilmemiş                                          | Web push (belgelerine bakın)                                         |
@@ -133,6 +133,7 @@ Makine panelde Santral altında görünür. Sonra telefon uygulamasını kurup e
 | İş kartları: uzun işlerin ilerleyişi ve sağlığı       | [jobs.md](jobs.md)                                                                         |
 | Sağlayıcılar arası ortak hafıza (isteğe bağlı pratik) | [shared-memory.md](shared-memory.md)                                                       |
 | Araç takımı: her makine için tek MCP sunucu listesi   | [toolkit.md](toolkit.md)                                                                   |
+| Codex: kurulum, giriş, izinler                        | [codex.md](codex.md)                                                                       |
 | Bilgisayarsız sohbet                                  | [chat.md](chat.md)                                                                         |
 
 Telefon uygulamasının kendi deposu var: [scherff-hq/scherff-mobile](https://github.com/scherff-hq/scherff-mobile).
@@ -154,7 +155,6 @@ Yerel Windows desteği ve iPhone uygulaması katkıda bulunanlara açıktır; a�
 Aşağıdaki her madde katkıya açıktır. Yaklaşımı konuşmak için bir issue açın, sonra [CONTRIBUTING.md](../../CONTRIBUTING.md) (İngilizce) dosyasına bakın. Planlanıyor, planlanıyor demektir: bunların hiçbiri henüz yok.
 
 - **iPhone uygulaması.** Android uygulaması React Native ile yazıldı; iOS derlemesi ve yayın yolu eksik.
-- **OpenAI Codex CLI desteği**, Claude Code ve Gemini'nin yanında bir ajan olarak.
 - **Doğrudan Claude API ve Gemini API ajanları**, yalnızca komut satırı araçları değil; böylece oturum için bir CLI kurulu olmak zorunda kalmaz.
 - **Yerel Windows desteği**: agent ve hub için (servis kurulumu, tmux alternatifi, yollar).
 - **Daha fazla eklenti ve modül**, hub ve agent için, bir de bunları listeleyecek bir yer.

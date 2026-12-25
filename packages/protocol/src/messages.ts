@@ -7,6 +7,7 @@ import {
   CONNECTION_KIND_ID_MAX,
   FILE_OFFER_MAX_BYTES,
   HELLO_CONNECTION_KINDS_MAX,
+  LOGIN_CODE_MAX,
   LOGIN_EMAIL_MAX,
   LOGIN_FAILURE_CODES,
   LOGIN_REASON_MAX,
@@ -122,7 +123,12 @@ export const loginMessageSchema = z.object({
   ]),
 })
 
-export const loginPromptSchema = z.object({ type: z.literal('loginPrompt'), provider: z.string().min(1), url: z.string().min(1).max(LOGIN_URL_MAX) })
+export const loginPromptSchema = z.object({
+  type: z.literal('loginPrompt'),
+  provider: z.string().min(1),
+  url: z.string().min(1).max(LOGIN_URL_MAX),
+  userCode: z.string().min(1).max(LOGIN_CODE_MAX).optional(),
+})
 
 export const providerLoginResultSchema = z.object({
   type: z.literal('loginResult'),

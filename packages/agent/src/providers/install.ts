@@ -1,16 +1,18 @@
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Exec } from '../util/exec'
 import { errorText } from '../util/exec'
 import { AgentFailure } from '../util/failure'
 import { maskSecrets } from '../util/text'
-import { KNOWN_PROVIDERS, type KnownProvider } from './catalog'
+import { KNOWN_PROVIDERS, type KnownProvider, type ProviderPackage } from './catalog'
 import type { ProviderRegistry } from './registry'
 
 export const PROVIDER_DOWNLOAD_TIMEOUT_MS = 60_000
 export const PROVIDER_INSTALL_TIMEOUT_MS = 300_000
 
 const MAX_REASON = 300
+const LOCK = 'bun.lock'
+const PACKAGE_FILES = ['package.json', LOCK]
 
 interface Download {
   ok: boolean
@@ -55,20 +57,58 @@ export class ProviderInstaller {
     return run
   }
 
+  async refresh(): Promise<void> {
+    for (const known of KNOWN_PROVIDERS) {
+      const dir = this.options.registry.packageDir(known.id)
+      if (known.package === undefined || dir === undefined || !existsSync(join(dir, known.package.entry))) continue
+      const [installed, wanted] = [join(dir, LOCK), join(known.package.source, LOCK)].map((file) => (existsSync(file) ? readFileSync(file, 'utf8') : ''))
+      if (installed !== wanted) await this.unpack(known, known.package, dir)
+    }
+  }
+
   private async run(id: string): Promise<void> {
     const { registry, announce, machine } = this.options
     const known = KNOWN_PROVIDERS.find((p) => p.id === id)
     if (known === undefined) throw new AgentFailure('provider_not_installable', { provider: id, machine })
     if (!registry.activate(id)) {
-      await this.script(known)
+      await this.fetch(known)
       if (!registry.activate(id)) throw this.failed(known, `${known.binary} was not found after the install`)
     }
     announce()
   }
 
-  private async script(known: KnownProvider): Promise<void> {
+  private async fetch(known: KnownProvider): Promise<void> {
+    const dir = this.options.registry.packageDir(known.id)
+    if (known.package !== undefined && dir !== undefined) await this.unpack(known, known.package, dir)
+    else if (known.installUrl !== undefined) await this.script(known, known.installUrl)
+    else throw this.failed(known, 'no install source')
+  }
+
+  private async unpack(known: KnownProvider, { source, entry }: ProviderPackage, dir: string): Promise<void> {
+    const { exec, newId } = this.options
+    const fresh = `${dir}.${newId()}`
+    const old = `${fresh}.old`
+    try {
+      mkdirSync(fresh, { recursive: true, mode: 0o700 })
+      for (const name of PACKAGE_FILES) copyFileSync(join(source, name), join(fresh, name))
+      const result = await exec([process.execPath, 'install', '--cwd', fresh, '--frozen-lockfile', '--ignore-scripts'], {
+        timeoutMs: PROVIDER_INSTALL_TIMEOUT_MS,
+      })
+      if (result.code !== 0) throw this.failed(known, reasonOf(result.out) || `exit ${String(result.code)}`)
+      if (!existsSync(join(fresh, entry))) throw this.failed(known, `${known.binary} was not found after the install`)
+      if (existsSync(dir)) renameSync(dir, old)
+      renameSync(fresh, dir)
+    } catch (e) {
+      if (!existsSync(dir) && existsSync(old)) renameSync(old, dir)
+      throw e
+    } finally {
+      for (const left of [fresh, old]) rmSync(left, { recursive: true, force: true })
+    }
+  }
+
+  private async script(known: KnownProvider, url: string): Promise<void> {
     const { home, userHome, exec, newId } = this.options
-    const text = await this.download(known)
+    const text = await this.download(known, url)
     const dir = join(home, 'install')
     mkdirSync(dir, { recursive: true, mode: 0o700 })
     const file = join(dir, `${known.id}-${newId()}.sh`)
@@ -81,9 +121,9 @@ export class ProviderInstaller {
     }
   }
 
-  private async download(known: KnownProvider): Promise<string> {
+  private async download(known: KnownProvider, url: string): Promise<string> {
     try {
-      const response = await this.options.fetch(known.installUrl, { signal: AbortSignal.timeout(PROVIDER_DOWNLOAD_TIMEOUT_MS) })
+      const response = await this.options.fetch(url, { signal: AbortSignal.timeout(PROVIDER_DOWNLOAD_TIMEOUT_MS) })
       if (!response.ok) throw new Error(`download answered ${String(response.status)}`)
       return await response.text()
     } catch (e) {

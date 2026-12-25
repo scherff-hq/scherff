@@ -1,3 +1,4 @@
+import { loginEn } from './login-texts'
 import type { WebKey } from './keys'
 import { memoryEn } from './memory-texts'
 import { paneEn } from './pane-texts'
@@ -290,18 +291,6 @@ export const en: Record<WebKey, string> = {
   'resume.search': 'Search sessions',
   'resume.none': 'No past session found',
   'new.no_machines': 'No machine is known',
-  'login.account_title': 'Add {provider} account',
-  'login.provider_title': 'Log in to {provider}',
-  'login.provider_hint': 'Open the login page, sign in, then paste the code you get here.',
-  'login.account_hint': 'Open the login page, sign in, then paste the code you get here.',
-  'login.account_code': 'Code',
-  'login.account_send': 'Submit',
-  'login.waiting': 'Preparing the sign in link…',
-  'login.account_open': 'Open login page',
-  'login.done': 'Logged in',
-  'login.verifying': 'Verifying the sign in…',
-  'login.retry': 'Try again',
-  'login.account_cancel': 'Cancel',
   'head.compact': 'Compact',
   'head.subagents': 'Subagents',
   'head.handoff': 'Hand off to {machine}',
@@ -394,6 +383,7 @@ export const en: Record<WebKey, string> = {
   ...toolsEn,
   ...jobsEn,
   ...tickEn,
+  ...loginEn,
   ...filesEn,
   ...notifyEn,
   ...terminalEn,

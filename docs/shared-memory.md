@@ -2,7 +2,7 @@
 
 # Shared memory and handoff
 
-Each AI conversation starts from zero unless it is told where the knowledge of earlier conversations lives. Scherff can keep one memory for every session on every machine, for Claude and for Gemini, and hand a long session over to a fresh one. You set it up once for the whole hub, in the Control screen, with no terminal work on the machines.
+Each AI conversation starts from zero unless it is told where the knowledge of earlier conversations lives. Scherff can keep one memory for every session on every machine, for Claude, Gemini and Codex, and hand a long session over to a fresh one. You set it up once for the whole hub, in the Control screen, with no terminal work on the machines.
 
 ## Set it up
 
@@ -37,7 +37,7 @@ If you choose your own repository and it leaves out some shared paths, the Santr
 
 ## Accounts
 
-Every Claude account folder (the default one and the extra accounts) is linked to the machine's `~/.claude`: `settings.json`, `CLAUDE.md`, `skills`, `agents`, `commands`, `plugins` and `projects` become links to the ones there, so every account reads the same shared memory (`settings.json` and `plugins` stay on the machine and are not synced). Gemini's `~/.gemini/GEMINI.md` becomes a link to the shared Gemini instructions. This happens when a machine joins and whenever an account is added. Scherff only links what is missing.
+Every Claude account folder (the default one and the extra accounts) is linked to the machine's `~/.claude`: `settings.json`, `CLAUDE.md`, `skills`, `agents`, `commands`, `plugins` and `projects` become links to the ones there, so every account reads the same shared memory (`settings.json` and `plugins` stay on the machine and are not synced). Gemini's `~/.gemini/GEMINI.md` becomes a link to the shared instructions in `GEMINI.md`, and so does Codex's `~/.codex/AGENTS.md`. This happens when a machine joins and whenever an account is added. Scherff only links what is missing.
 
 If an account already has its own real folder or file under one of those names, Scherff does not touch it. The Santral shows what blocks it, with the number of files and the size, and a "Move and link" button. Moving first checks that nothing would be lost: files that exist on both sides must be identical, otherwise it stops and names them. Then it copies what is missing into the shared folder, renames the old folder to a backup next to it (the name contains `scherff-backup`) and puts the link in its place. Nothing is deleted.
 
@@ -100,6 +100,7 @@ Add this text to the global instruction file of each provider that should share 
 | ------------------------ | ------------------------------------------------------------------------ |
 | Claude Code              | `~/.claude/CLAUDE.md` (memory is built in; only the sync part is needed) |
 | Gemini (Antigravity CLI) | `~/.gemini/GEMINI.md`                                                    |
+| Codex                    | `~/.codex/AGENTS.md`                                                     |
 
 ```markdown
 # Shared memory

@@ -79,6 +79,7 @@ function memoryService(parts: AgentParts, links: CoreLinks): MemoryService {
     netTimeoutMs: MEMORY_NET_TIMEOUT_MS,
     claudeAccounts: () => parts.accounts.list().flatMap((a) => (a.isDefault || a.dir === undefined ? [] : [{ id: a.id, dir: a.dir }])),
     geminiConfigured: () => parts.providers.active.some((p) => p.id === 'gemini'),
+    codexConfigured: () => parts.providers.active.some((p) => p.id === 'codex'),
     send: (status) => {
       if (!parts.lifecycle.stopped) links.core().onMemoryStatus(status)
     },

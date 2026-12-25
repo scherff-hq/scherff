@@ -335,3 +335,21 @@ eachStore('a failed login keeps the login offer and repeated failed launches lea
   await until(async () => (await r.notices()).some((n) => n.code === 'provider_login_failed'))
   expect(await offering(r)).toHaveLength(1)
 })
+
+eachStore('a login with a one-time code shows the code, takes no typed text as the answer and ends with the result', async (env) => {
+  const r = await rig(env)
+  expect(await r.act(login())).toEqual({ ok: true })
+  r.agents.mac?.send({ type: 'loginPrompt', provider: 'gemini', url: URL, userCode: 'ABCD-12345' })
+  await until(async () => (await r.notices()).some((n) => n.code === 'enter_code'))
+  const [message] = await r.control_()
+  expect(message?.blocks).toEqual([
+    { type: 'notice', code: 'login_link', params: { url: URL, provider: 'gemini' } },
+    { type: 'notice', code: 'enter_code', params: { code: 'ABCD-12345' } },
+  ])
+  await type(r, 'hello')
+  expect(await r.act(codeAction('hello'))).toMatchObject({ ok: false, code: 'login_gone' })
+  expect(r.commands('mac', 'providerLoginCode')).toEqual([])
+  result(r, true)
+  await until(async () => (await r.notices()).some((n) => n.code === 'provider_login_ok'))
+  expect(JSON.stringify(await r.control_())).not.toContain('ABCD-12345')
+})

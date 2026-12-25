@@ -10,7 +10,7 @@ import { SKILLS_DIR, agentsSkillsDir, linkSkills } from './skills-link'
 import { type UnreachableCause } from './memory-unreachable'
 import { MemoryRepo, type JoinResult, type RepoSource, type SyncResult } from './memory-repo'
 import { GEMINI_FILE, MEMORY_DIR_NAME, conflictNote } from './memory-text'
-import { GEMINI_ACCOUNT_ID, GEMINI_DIR, moveAndLink, wireClaudeAccount, wireGemini } from './wiring'
+import { CODEX_ACCOUNT_ID, CODEX_DIR, CODEX_FILE, GEMINI_ACCOUNT_ID, GEMINI_DIR, moveAndLink, wireClaudeAccount, wireCodex, wireGemini } from './wiring'
 
 export const MEMORY_PUSH_DEBOUNCE_MS = 10_000
 export const MEMORY_STALL_ROUNDS = 3
@@ -38,6 +38,7 @@ export interface MemoryServiceDeps {
   netTimeoutMs: number
   claudeAccounts(): { id: string; dir: string }[]
   geminiConfigured(): boolean
+  codexConfigured(): boolean
   send(status: MemoryStatus): void
   onError(e: unknown): void
 }
@@ -210,7 +211,8 @@ export class MemoryService {
   }
 
   private moveTarget(args: CommandArgs<'memoryMoveLink'>): string {
-    return args.provider === 'agents' ? join(this.dir, SKILLS_DIR, args.entry) : join(this.dir, args.entry)
+    if (args.provider === 'agents') return join(this.dir, SKILLS_DIR, args.entry)
+    return join(this.dir, args.provider === 'codex' ? GEMINI_FILE : args.entry)
   }
 
   private entryPath(args: CommandArgs<'memoryMoveLink'>): string {
@@ -223,6 +225,10 @@ export class MemoryService {
     if (args.provider === 'gemini') {
       if (args.accountId !== GEMINI_ACCOUNT_ID || args.entry !== GEMINI_FILE) throw new AgentFailure('invalid_command', { entry: args.entry })
       return join(this.deps.userHome, GEMINI_DIR, GEMINI_FILE)
+    }
+    if (args.provider === 'codex') {
+      if (args.accountId !== CODEX_ACCOUNT_ID || args.entry !== CODEX_FILE) throw new AgentFailure('invalid_command', { entry: args.entry })
+      return join(this.deps.userHome, CODEX_DIR, CODEX_FILE)
     }
     const account = this.deps.claudeAccounts().find((a) => a.id === args.accountId)
     if (account === undefined || !SHARED_ENTRIES.includes(args.entry)) throw new AgentFailure('invalid_command', { entry: args.entry })
@@ -344,6 +350,7 @@ export class MemoryService {
     try {
       for (const account of this.deps.claudeAccounts()) blockers.push(...wireClaudeAccount(account.id, account.dir, this.dir))
       if (this.deps.geminiConfigured()) blockers.push(...wireGemini(this.deps.userHome, this.dir))
+      if (this.deps.codexConfigured()) blockers.push(...wireCodex(this.deps.userHome, this.dir))
       const skillBlockers = this.settings?.skills === false ? [] : linkSkills(this.deps.userHome, this.dir)
       return { blockers, skillBlockers }
     } catch (e) {

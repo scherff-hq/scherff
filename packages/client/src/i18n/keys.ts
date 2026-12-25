@@ -1,3 +1,4 @@
+import { LOGIN_KEYS } from './login-texts'
 import { MEMORY_KEYS } from './memory-texts'
 import { PANE_KEYS } from './pane-texts'
 import { MODELS_KEYS } from './models-texts'
@@ -290,18 +291,6 @@ export const WEB_KEYS = [
   'resume.search',
   'resume.none',
   'new.no_machines',
-  'login.account_title',
-  'login.provider_title',
-  'login.provider_hint',
-  'login.account_hint',
-  'login.account_code',
-  'login.account_send',
-  'login.waiting',
-  'login.account_open',
-  'login.done',
-  'login.verifying',
-  'login.retry',
-  'login.account_cancel',
   'head.compact',
   'head.subagents',
   'head.handoff',
@@ -393,6 +382,7 @@ export const WEB_KEYS = [
   ...MODELS_KEYS,
   ...JOB_KEYS,
   ...TICK_KEYS,
+  ...LOGIN_KEYS,
   ...FILE_KEYS,
   ...NOTIFY_KEYS,
   ...TERMINAL_KEYS,

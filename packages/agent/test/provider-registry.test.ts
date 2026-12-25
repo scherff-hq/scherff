@@ -6,6 +6,8 @@ import { cleanupDirs, tempDir } from './support/sessions'
 
 afterEach(cleanupDirs)
 
+const CODEX = { id: 'codex', label: 'Codex' }
+
 const binary = (dir: string, name: string): string => {
   mkdirSync(dir, { recursive: true })
   const path = join(dir, name)
@@ -28,7 +30,7 @@ describe('built-in providers', () => {
     const { registry } = setup()
     const r = registry()
     expect(r.active).toEqual([])
-    expect(r.installable()).toEqual([{ id: 'gemini', label: 'Gemini' }])
+    expect(r.installable()).toEqual([{ id: 'gemini', label: 'Gemini' }, CODEX])
   })
 
   test('finds the binary in the user local bin and defines Gemini with absolute paths', () => {
@@ -43,7 +45,7 @@ describe('built-in providers', () => {
     expect(gemini?.accounts?.isolation).toBe('home')
     expect(gemini?.accounts?.private).toEqual(['.gemini'])
     expect(gemini?.accounts?.shared).toContain('.gemini/antigravity-cli/conversations')
-    expect(r.installable()).toEqual([])
+    expect(r.installable()).toEqual([CODEX])
   })
 
   test('looks in the session path first, then the process path, then the user local bin', () => {
@@ -85,7 +87,7 @@ describe('built-in providers', () => {
     binary(join(userHome, '.local', 'bin'), 'agy')
     const r = registry()
     expect(r.active).toEqual([own])
-    expect(r.installable()).toEqual([])
+    expect(r.installable()).toEqual([CODEX])
     expect(r.activate('gemini')).toBe(true)
     expect(r.active).toEqual([own])
   })
@@ -100,21 +102,18 @@ describe('built-in providers', () => {
     expect(r.activate('gemini')).toBe(true)
     expect(shared).toBe(r.active)
     expect(shared.map((p) => p.id)).toEqual(['gemini'])
-    expect(r.installable()).toEqual([])
+    expect(r.installable()).toEqual([CODEX])
     expect(r.activate('nope')).toBe(false)
   })
 
   test('a machine without Claude lists it as installable and finds it once the binary appears', () => {
     const { userHome, registry } = setup([], {}, false)
     const r = registry()
-    expect(r.installable()).toEqual([
-      { id: 'claude', label: 'Claude' },
-      { id: 'gemini', label: 'Gemini' },
-    ])
+    expect(r.installable()).toEqual([{ id: 'claude', label: 'Claude' }, { id: 'gemini', label: 'Gemini' }, CODEX])
     expect(r.activate('claude')).toBe(false)
     binary(join(userHome, '.local', 'bin'), 'claude')
     expect(r.activate('claude')).toBe(true)
-    expect(r.installable().map((p) => p.id)).toEqual(['gemini'])
+    expect(r.installable().map((p) => p.id)).toEqual(['gemini', 'codex'])
     expect(r.active).toEqual([])
   })
 
@@ -124,6 +123,6 @@ describe('built-in providers', () => {
     const real = binary(join(userHome, 'opt'), 'claude')
     writeFileSync(join(home, 'claude-path'), real)
     const r = new ProviderRegistry({ configured: [], userHome, home, envPath: '' })
-    expect(r.installable().map((p) => p.id)).toEqual(['gemini'])
+    expect(r.installable().map((p) => p.id)).toEqual(['gemini', 'codex'])
   })
 })

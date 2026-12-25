@@ -1,9 +1,19 @@
+import type { ImageLoadEvent } from 'react-native'
 import type { Box, Size } from './zoom'
+
+type Loaded = Partial<ImageLoadEvent['nativeEvent']> & { target?: unknown }
 
 const naturals = new Map<string, Size>()
 
 export function rememberNatural(fileId: string, size: Size): void {
   if (size.w > 0 && size.h > 0) naturals.set(fileId, size)
+}
+
+export function loadedSize(event: ImageLoadEvent): Size {
+  const { source, target } = event.nativeEvent as Loaded
+  if (source !== undefined) return { w: source.width, h: source.height }
+  const { naturalWidth = 0, naturalHeight = 0 } = (target ?? {}) as Partial<HTMLImageElement>
+  return { w: naturalWidth, h: naturalHeight }
 }
 
 export function naturalOf(fileId: string): Size | undefined {

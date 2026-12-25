@@ -57,6 +57,8 @@ async function fresh() {
   return { h, conn, run, userHome, urls, usageCalls }
 }
 
+const CODEX = { id: 'codex', label: 'Codex' }
+
 const send = (conn: { send(msg: object): void }, requestId: string, name: string, args: object) => {
   conn.send({ type: 'command', requestId, name, args })
 }
@@ -69,7 +71,7 @@ describe('installing a provider into a running agent', () => {
     const { conn, run, userHome, urls, usageCalls } = await fresh()
     const hello = conn.of('hello')[0]
     expect(hello?.providers.map((p) => p.id)).toEqual(['claude'])
-    expect(hello?.installable).toEqual([{ id: 'gemini', label: 'Gemini' }])
+    expect(hello?.installable).toEqual([{ id: 'gemini', label: 'Gemini' }, CODEX])
     const live = await bridge(run.home, 'tag-live')
     await waitFor(() => conn.of('sessionEvent').length > 0)
     send(conn, 'p0', 'providerLogin', { provider: 'gemini' })
@@ -86,7 +88,7 @@ describe('installing a provider into a running agent', () => {
 
     const update = conn.of('accounts').find((m) => m.providers !== undefined)
     expect(update?.providers?.map((p) => p.id)).toEqual(['claude', 'gemini'])
-    expect(update?.installable).toEqual([])
+    expect(update?.installable).toEqual([CODEX])
     expect(update?.providerAccounts).toMatchObject([{ provider: 'gemini', id: 'default', isDefault: true }])
 
     await waitFor(() => usageCalls.length > 0)

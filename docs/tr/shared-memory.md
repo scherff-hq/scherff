@@ -2,7 +2,7 @@
 
 # Ortak hafıza ve devir
 
-Her yapay zekâ konuşması, önceki konuşmalardan kalan bilginin nerede olduğu söylenmedikçe sıfırdan başlar. Scherff her makinedeki her oturum için, Claude ve Gemini'de, tek bir hafıza tutabilir ve uzun bir oturumu yeni bir oturuma devredebilir. Bunu bir kez, tüm hub için, Santral'de kurarsınız; makinelerde terminal işi gerekmez.
+Her yapay zekâ konuşması, önceki konuşmalardan kalan bilginin nerede olduğu söylenmedikçe sıfırdan başlar. Scherff her makinedeki her oturum için, Claude, Gemini ve Codex'te, tek bir hafıza tutabilir ve uzun bir oturumu yeni bir oturuma devredebilir. Bunu bir kez, tüm hub için, Santral'de kurarsınız; makinelerde terminal işi gerekmez.
 
 ## Kurulum
 
@@ -37,7 +37,7 @@ Kendi deponuz bazı paylaşılan yolları dışarıda bırakıyorsa Santral bunl
 
 ## Hesaplar
 
-Her Claude hesap klasörü (varsayılan ve ek hesaplar) makinenin `~/.claude` klasörüne bağlanır: `settings.json`, `CLAUDE.md`, `skills`, `agents`, `commands`, `plugins` ve `projects` oradakilere bağlantı olur; böylece her hesap aynı ortak hafızayı okur (`settings.json` ve `plugins` makinede kalır, eşitlenmez). Gemini'nin `~/.gemini/GEMINI.md` dosyası ortak Gemini talimatlarına bağlantı olur. Bu, makine katılırken ve her hesap eklenişinde olur. Scherff yalnız eksik olanı bağlar.
+Her Claude hesap klasörü (varsayılan ve ek hesaplar) makinenin `~/.claude` klasörüne bağlanır: `settings.json`, `CLAUDE.md`, `skills`, `agents`, `commands`, `plugins` ve `projects` oradakilere bağlantı olur; böylece her hesap aynı ortak hafızayı okur (`settings.json` ve `plugins` makinede kalır, eşitlenmez). Gemini'nin `~/.gemini/GEMINI.md` dosyası `GEMINI.md` içindeki ortak talimatlara bağlantı olur; Codex'in `~/.codex/AGENTS.md` dosyası da öyle. Bu, makine katılırken ve her hesap eklenişinde olur. Scherff yalnız eksik olanı bağlar.
 
 Bir hesabın bu adlardan birinde kendi gerçek klasörü ya da dosyası varsa Scherff ona dokunmaz. Santral engelleyeni dosya sayısı ve boyutuyla gösterir ve bir "Taşı ve bağla" düğmesi sunar. Taşıma önce hiçbir şeyin kaybolmayacağını denetler: iki tarafta da bulunan dosyalar aynı olmalı, değilse durur ve onları adıyla söyler. Sonra eksikleri ortak klasöre kopyalar, eski klasörün adını yanında bir yedeğe çevirir (adında `scherff-backup` geçer) ve yerine bağlantıyı koyar. Hiçbir şey silinmez.
 
@@ -100,6 +100,7 @@ Hafızayı paylaşacak her sağlayıcının genel talimat dosyasına aşağıdak
 | ------------------------ | --------------------------------------------------------------------- |
 | Claude Code              | `~/.claude/CLAUDE.md` (hafıza yerleşik; yalnız senkron kısmı gerekir) |
 | Gemini (Antigravity CLI) | `~/.gemini/GEMINI.md`                                                 |
+| Codex                    | `~/.codex/AGENTS.md`                                                  |
 
 Metnin kendisi için İngilizce sayfadaki [The instruction](../shared-memory.md#the-instruction) bölümüne bakın.
 

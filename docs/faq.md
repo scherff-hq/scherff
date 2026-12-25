@@ -4,7 +4,7 @@
 
 ## What is Scherff, in one sentence?
 
-A self-hosted, open source control center for AI coding agents: a hub you run yourself plus a small agent per machine, so you can run and answer your Claude Code and Gemini sessions on all your machines from a web panel, a desktop app, an Android phone app or Telegram.
+A self-hosted, open source control center for AI coding agents: a hub you run yourself plus a small agent per machine, so you can run and answer your Claude Code, Codex and Gemini sessions on all your machines from a web panel, a desktop app, an Android phone app or Telegram.
 
 ## Does Scherff run the model?
 
@@ -40,7 +40,7 @@ Push goes through Firebase, and each self-hoster needs their own Firebase projec
 
 ## Can it use other agents than Claude Code?
 
-Yes. Claude Code is built in. Any agent that speaks the Agent Client Protocol is one `providers` entry in `agent.json`, and Gemini through Antigravity (`agy acp`) is built in. Some features are Claude only: the live terminal, compact, sub-agent list, and handing a session over to another machine. Other providers get a read-only activity view. See [configuration.md](configuration.md#providers).
+Yes. Claude Code is built in. Any agent that speaks the Agent Client Protocol is one `providers` entry in `agent.json`, and [Codex](codex.md) and Gemini through Antigravity (`agy acp`) are built in. Some features are Claude only: the live terminal, compact, sub-agent list, and handing a session over to another machine. Other providers get a read-only activity view. See [configuration.md](configuration.md#providers).
 
 ## Can I use more than one Claude account?
 

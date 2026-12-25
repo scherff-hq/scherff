@@ -1,6 +1,6 @@
 # Scherff
 
-> Scherff is a self-hosted, open source (MIT) control center for AI coding agents across all your machines. It runs Claude Code and Gemini (through Google's Antigravity CLI) in tmux sessions on your own computers and servers, and lets you watch and answer them from a web panel, a macOS desktop app, an Android app or Telegram. It adds shared memory across machines, a `scherff-ls` command to list and attach to a session from your own terminal, session handoff between sessions and accounts, multi-account quota tracking, file transfer in both directions and alarms. You run the hub yourself, so data stays on your servers. OpenAI Codex, an iPhone app and direct API agents are planned.
+> Scherff is a self-hosted, open source (MIT) control center for AI coding agents across all your machines. It runs Claude Code, OpenAI Codex and Gemini (through Google's Antigravity CLI) on your own computers and servers, and lets you watch and answer them from a web panel, a macOS desktop app, an Android app or Telegram. It adds shared memory across machines, a `scherff-ls` command to list and attach to a session from your own terminal, session handoff between sessions and accounts, multi-account quota tracking, file transfer in both directions and alarms. You run the hub yourself, so data stays on your servers. An iPhone app and direct API agents are planned.
 
 Scherff is for one owner. Hub and agent run on Linux and macOS; Windows works only through WSL2. The Android app lives in a separate repository, scherff-hq/scherff-mobile.
 

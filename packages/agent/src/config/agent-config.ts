@@ -54,22 +54,28 @@ export const loginAnswerSchema = z.object({
   keys: z.array(z.string().min(1)).min(1).max(8),
 })
 
-export const providerLoginSchema = z.object({
-  cmd: z.array(z.string().min(1)).min(1),
-  env: z.record(z.string(), z.string()),
-  urlPattern: patternString,
-  codePrompt: patternString,
-  successPattern: patternString,
-  failPattern: patternString,
-  emailPattern: emailPatternString.optional(),
-  answers: z.array(loginAnswerSchema).max(8).default([]),
-  firstScreenTimeoutMs: z.number().int().positive().max(600_000).default(30_000),
-  timeoutMs: z.number().int().positive().default(300_000),
-})
+export const providerLoginSchema = z
+  .object({
+    cmd: z.array(z.string().min(1)).min(1),
+    env: z.record(z.string(), z.string()),
+    urlPattern: patternString,
+    codePrompt: patternString.optional(),
+    userCodePattern: patternString.optional(),
+    successPattern: patternString,
+    failPattern: patternString,
+    emailPattern: emailPatternString.optional(),
+    answers: z.array(loginAnswerSchema).max(8).default([]),
+    firstScreenTimeoutMs: z.number().int().positive().max(600_000).default(30_000),
+    timeoutMs: z.number().int().positive().default(300_000),
+  })
+  .refine((login) => (login.codePrompt === undefined) !== (login.userCodePattern === undefined), {
+    path: ['codePrompt'],
+    error: 'exactly one of codePrompt and userCodePattern is required',
+  })
 
 export const providerUsageSchema = z.object({
   cmd: z.array(z.string().min(1)).min(1),
-  format: z.enum(['antigravity']),
+  format: z.enum(['antigravity', 'codex']),
   timeoutMs: z.number().int().positive().max(120_000).default(20_000),
 })
 
@@ -102,6 +108,7 @@ export const providerConfigSchema = z.object({
   label: z.string().min(1),
   cmd: z.array(z.string().min(1)).min(1),
   env: z.record(z.string(), z.string()).optional(),
+  loginCommand: z.string().min(1).optional(),
   model: z.string().min(1).optional(),
   approvalMode: z
     .string()

@@ -71,7 +71,7 @@ export const memoryUnreachableSchema = z.object({
 export type MemoryUnreachable = z.infer<typeof memoryUnreachableSchema>
 
 export const memoryBlockerSchema = z.object({
-  provider: z.enum(['claude', 'gemini']),
+  provider: z.enum(['claude', 'gemini', 'codex']),
   accountId: z.string().min(1).max(64),
   entry: z.string().min(1).max(MEMORY_ENTRY_MAX),
   kind: z.enum(['file', 'dir', 'link']),

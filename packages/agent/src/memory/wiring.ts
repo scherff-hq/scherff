@@ -19,6 +19,9 @@ import { GEMINI_FILE } from './memory-text'
 
 export const GEMINI_DIR = '.gemini'
 export const GEMINI_ACCOUNT_ID = 'default'
+export const CODEX_DIR = '.codex'
+export const CODEX_FILE = 'AGENTS.md'
+export const CODEX_ACCOUNT_ID = 'default'
 export const BACKUP_MARK = 'scherff-backup'
 
 function lstatOrNull(path: string): Stats | null {
@@ -79,6 +82,11 @@ export function wireClaudeAccount(accountId: string, accountDir: string, memoryD
 
 export function wireGemini(userHome: string, memoryDir: string): MemoryBlocker[] {
   const blocker = wireEntry('gemini', GEMINI_ACCOUNT_ID, GEMINI_FILE, join(userHome, GEMINI_DIR, GEMINI_FILE), join(memoryDir, GEMINI_FILE))
+  return blocker ? [blocker] : []
+}
+
+export function wireCodex(userHome: string, memoryDir: string): MemoryBlocker[] {
+  const blocker = wireEntry('codex', CODEX_ACCOUNT_ID, CODEX_FILE, join(userHome, CODEX_DIR, CODEX_FILE), join(memoryDir, GEMINI_FILE))
   return blocker ? [blocker] : []
 }
 

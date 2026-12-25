@@ -59,7 +59,7 @@ Tests live next to the package they cover, in `packages/<package>/test`. Reposit
 
 ## Where to help
 
-The roadmap in the [README](README.md#roadmap--contributions-welcome) lists what is open: an iPhone app, OpenAI Codex CLI support, direct Claude API and Gemini API agents, native Windows support, more plugins and a Linux or Windows desktop app. Open an issue before you start so the approach can be agreed first.
+The roadmap in the [README](README.md#roadmap--contributions-welcome) lists what is open: an iPhone app, direct Claude API and Gemini API agents, native Windows support, more plugins and a Linux or Windows desktop app. Open an issue before you start so the approach can be agreed first.
 
 ## Windows
 

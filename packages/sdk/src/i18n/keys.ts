@@ -149,6 +149,7 @@ const OWN_CODES = [
   'login_link',
   'login_busy',
   'paste_code',
+  'enter_code',
   'account_saved',
   'account_duplicate',
   'login_failed',

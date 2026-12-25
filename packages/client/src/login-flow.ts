@@ -5,6 +5,7 @@ import { setLogin } from './state'
 export interface PendingLink {
   message: Message
   url: string
+  userCode: string | undefined
   cancel: ActionButton | undefined
 }
 
@@ -17,6 +18,13 @@ function linkOf(message: Message, provider: string): Link | undefined {
     if (block.type !== 'notice' || block.code !== 'login_link') continue
     const url = block.params?.url
     if (typeof url === 'string' && block.params?.provider === provider) return { url }
+  }
+  return undefined
+}
+
+function userCodeOf(message: Message): string | undefined {
+  for (const block of message.blocks) {
+    if (block.type === 'notice' && block.code === 'enter_code' && typeof block.params?.code === 'string') return block.params.code
   }
   return undefined
 }
@@ -39,7 +47,7 @@ export function pendingLink(state: State): PendingLink | undefined {
     if (link === undefined) continue
     const cancel = cancelOf(message)
     if (login.kind === 'account' && cancel === undefined) return undefined
-    return { message, url: link.url, cancel }
+    return { message, url: link.url, userCode: userCodeOf(message), cancel }
   }
   return undefined
 }

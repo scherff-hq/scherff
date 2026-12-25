@@ -167,7 +167,7 @@ export const actionSchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('memory.moveLink'),
     machineId,
-    provider: z.enum(['claude', 'gemini', 'agents']),
+    provider: z.enum(['claude', 'gemini', 'codex', 'agents']),
     accountId: z.string().min(1).max(64),
     entry: z.string().min(1).max(64),
   }),

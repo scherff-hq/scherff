@@ -38,7 +38,7 @@ function settingsFor(url: string): MemorySettings {
   return { ...MEMORY_DEFAULTS, source: { kind: 'git', url }, rules: false }
 }
 
-function box(name: string, home = shortDir(), gitRunner: RunGit = runGit): Box {
+function box(name: string, home = shortDir(), gitRunner: RunGit = runGit, codex = false): Box {
   const clock = new ManualClock()
   const sent: MemoryStatus[] = []
   const accounts: { id: string; dir: string }[] = []
@@ -57,6 +57,7 @@ function box(name: string, home = shortDir(), gitRunner: RunGit = runGit): Box {
     netTimeoutMs: NET_MS,
     claudeAccounts: () => accounts,
     geminiConfigured: () => false,
+    codexConfigured: () => codex,
     send: (status) => sent.push(status),
     onError: (e) => {
       throw e
@@ -357,6 +358,22 @@ describe('memory service', () => {
       expect((await failureOf(b.service.moveLink({ provider: 'agents', accountId: 'default', entry }))).code).toBe('invalid_command')
     }
     expect((await failureOf(b.service.moveLink({ provider: 'agents', accountId: 'other', entry: 'x' }))).code).toBe('invalid_command')
+  })
+
+  test('Codex reads the shared instructions once it is installed, and a differing file of its own stays until it is merged', async () => {
+    const remote = await bare()
+    const b = box('m', shortDir(), runGit, true)
+    const own = join(b.home, '.codex', 'AGENTS.md')
+    mkdirSync(join(b.home, '.codex'), { recursive: true })
+    writeFileSync(own, 'own\n')
+    await join_(b, remote)
+    expect(b.service.status().blockers).toEqual([{ provider: 'codex', accountId: 'default', entry: 'AGENTS.md', kind: 'file', files: 1, bytes: 4 }])
+    expect((await failureOf(b.service.moveLink({ provider: 'codex', accountId: 'default', entry: 'AGENTS.md' }))).code).toBe('memory_move_conflict')
+    expect((await failureOf(b.service.moveLink({ provider: 'codex', accountId: 'default', entry: 'auth.json' }))).code).toBe('invalid_command')
+    writeFileSync(own, readFileSync(join(b.home, '.claude', 'GEMINI.md')))
+    await b.service.moveLink({ provider: 'codex', accountId: 'default', entry: 'AGENTS.md' })
+    expect(readlinkSync(own)).toBe(join(b.home, '.claude', 'GEMINI.md'))
+    expect(b.service.status().blockers).toEqual([])
   })
 
   test('move and link for a gemini file is refused before the memory is joined', async () => {

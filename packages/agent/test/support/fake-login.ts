@@ -13,6 +13,7 @@ interface Script {
   placeholder?: boolean
   exitAfterResult?: boolean
   email?: string
+  device?: boolean
 }
 
 const script = JSON.parse(process.env.FAKE_LOGIN ?? '{}') as Script
@@ -39,6 +40,15 @@ const nextLine = (): Promise<string> => {
 }
 
 const URL_LINE = 'https://accounts.google.com/o/oauth2/v2/auth?client_id=fake&redirect_uri=https%3A%2F%2Fcodeassist.google.com%2Fauthcode&state=s1'
+
+if (script.device) {
+  say('1. Open this link\n   https://auth.example.com/device\n\n')
+  await Bun.sleep(100)
+  say('2. Enter this one-time code\n   ABCD-12345\n')
+  await Bun.sleep(300)
+  say(`Codex login finished for ${script.email ?? 'nobody'}\n`)
+  await forever()
+}
 
 if (script.methodDialog) {
   say('How would you like to authenticate for this project?\n\n')

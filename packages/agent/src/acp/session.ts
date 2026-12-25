@@ -194,7 +194,7 @@ export class AcpSession {
 
   private onAgentRequest(method: string, params: unknown): Promise<unknown> {
     if (method !== 'session/request_permission') return Promise.reject(methodNotFound(method))
-    const asked = parsePermission(params)
+    const asked = parsePermission(params, (id) => this.stream.known(id))
     if (asked === undefined || this.finished) return Promise.resolve(CANCELLED)
     const requestId = this.host.newId()
     this.stream.flush()

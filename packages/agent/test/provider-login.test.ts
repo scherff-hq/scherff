@@ -87,6 +87,21 @@ const geminiLogin = {
 }
 
 describe.skipIf(!tmuxAvailable)('provider login', () => {
+  test('a login that shows a one-time code sends link and code together and finishes by itself', async () => {
+    const device = {
+      urlPattern: 'https://auth\\.example\\.com/device',
+      codePrompt: undefined,
+      userCodePattern: '\\b([A-Z0-9]{4}-[A-Z0-9]{5})\\b',
+      successPattern: 'Codex login finished',
+      emailPattern: 'Codex login finished for (\\S+)',
+    }
+    await withAcp({}, { ...options({ device: true, email: 'me@example.com' }, device), rawConfig: true }, async (rig) => {
+      await begin(rig)
+      expect(prompts(rig)[0]).toEqual({ type: 'loginPrompt', provider: 'gemini', url: 'https://auth.example.com/device', userCode: 'ABCD-12345' })
+      expect(await finished(rig)).toMatchObject({ ok: true, email: 'me@example.com' })
+    })
+  })
+
   test('a method dialog is answered once and the link after it is found, not the terms link', async () => {
     await withAcp({}, options({ methodDialog: true, placeholder: true }, geminiLogin), async (rig) => {
       await begin(rig)

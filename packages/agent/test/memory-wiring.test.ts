@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, test } from 'bun:test'
 import { lstatSync, mkdirSync, readFileSync, readdirSync, readlinkSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { AgentFailure, SHARED_ENTRIES, moveAndLink, wireClaudeAccount, wireGemini } from '../src/index'
+import { AgentFailure, SHARED_ENTRIES, moveAndLink, wireClaudeAccount, wireCodex, wireGemini } from '../src/index'
 import { cleanupDirs, shortDir } from './support/sessions'
 
 afterAll(cleanupDirs)
@@ -92,6 +92,17 @@ describe('account wiring', () => {
     writeFileSync(join(other.home, '.gemini', 'GEMINI.md'), 'own text')
     expect(wireGemini(other.home, other.memory)).toEqual([{ provider: 'gemini', accountId: 'default', entry: 'GEMINI.md', kind: 'file', files: 1, bytes: 8 }])
     expect(readFileSync(join(other.home, '.gemini', 'GEMINI.md'), 'utf8')).toBe('own text')
+  })
+
+  test('the Codex instructions become a link to the shared ones; an existing file is reported and left alone', () => {
+    const l = layout()
+    expect(wireCodex(l.home, l.memory)).toEqual([])
+    expect(readlinkSync(join(l.home, '.codex', 'AGENTS.md'))).toBe(join(l.memory, 'GEMINI.md'))
+    const other = layout()
+    mkdirSync(join(other.home, '.codex'))
+    writeFileSync(join(other.home, '.codex', 'AGENTS.md'), 'own text')
+    expect(wireCodex(other.home, other.memory)).toEqual([{ provider: 'codex', accountId: 'default', entry: 'AGENTS.md', kind: 'file', files: 1, bytes: 8 }])
+    expect(readFileSync(join(other.home, '.codex', 'AGENTS.md'), 'utf8')).toBe('own text')
   })
 })
 

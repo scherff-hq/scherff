@@ -73,6 +73,7 @@ Each `providers` entry starts one ACP agent as a child process in the session fo
 | `label`           | required  | Name shown to users.                                                                                     |
 | `cmd`             | required  | Command and arguments that start the agent, for example `["gemini", "--acp"]`.                           |
 | `env`             | unset     | Extra environment variables for the process.                                                             |
+| `loginCommand`    | unset     | Command named in the "not logged in" message. Unset shows the name of the program in `cmd`.              |
 | `model`           | unset     | Model id set on every new session. Unset keeps the agent's own default (Gemini: `auto`).                 |
 | `approvalMode`    | `default` | Mode set on every new session; it must be offered by the agent. `yolo` is refused: every tool call asks. |
 | `resume`          | `false`   | Declare that the agent can load a stored session (`loadSession`); the hub offers resume only then.       |
@@ -105,7 +106,8 @@ Control → Accounts → Add account → "My own agent (ACP)" does the same with
 | `cmd`                  | required | Command run in a private terminal pane, for example `["gemini"]`.                                                                                                                                                 |
 | `env`                  | required | Environment for it, for example `{ "NO_BROWSER": "true" }`.                                                                                                                                                       |
 | `urlPattern`           | required | Regular expression that finds the login link on screen.                                                                                                                                                           |
-| `codePrompt`           | required | Regular expression of the line that asks for the one-time code.                                                                                                                                                   |
+| `codePrompt`           | see note | Regular expression of the line that asks for the one-time code the owner brings from the login page.                                                                                                              |
+| `userCodePattern`      | see note | For logins that show a code themselves: regular expression that finds that code. The panel shows it next to the link and nothing is typed into the pane. Give exactly one of `codePrompt` and `userCodePattern`.  |
 | `successPattern`       | required | Regular expression that means the login worked.                                                                                                                                                                   |
 | `emailPattern`         | unset    | Regular expression with one capturing group that reads the account's e-mail address from the screen after a successful login.                                                                                     |
 | `failPattern`          | required | Regular expression that means it failed.                                                                                                                                                                          |
@@ -143,7 +145,7 @@ The screen texts are configuration, not code. A first-run consent or any other e
 | Field       | Default  | Meaning                                                                                         |
 | ----------- | -------- | ----------------------------------------------------------------------------------------------- |
 | `cmd`       | required | Command that prints the usage, for example `["/Users/you/.local/bin/agy", "usage", "--json"]`.  |
-| `format`    | required | Name of the output parser. Only `antigravity` exists.                                           |
+| `format`    | required | Name of the output parser: `antigravity` or `codex`.                                            |
 | `timeoutMs` | `20000`  | Longest the command may run (at most 120000). A timeout is an error, not a "logged out" answer. |
 
 With `format: "antigravity"` every bucket of every group in the JSON becomes one limit (group name as label, window, used share, reset time). A non-zero exit whose output says "sign in" means "not logged in"; any other failure is shown as an error. The command spends no quota. Use an absolute path: the agent's `PATH` is often shorter than your shell's (or set `sessionPath`).

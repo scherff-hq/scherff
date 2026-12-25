@@ -74,6 +74,7 @@ export const MEMORY_KEYS = [
   'memory.blocker_file',
   'memory.blocker_link',
   'memory.blocker_gemini',
+  'memory.blocker_codex',
   'memory.blocker_skill_dir',
   'memory.blocker_skill_file',
   'memory.blocker_skill_link',
@@ -167,6 +168,7 @@ export const memoryEn: Record<MemoryKey, string> = {
   'memory.blocker_file': '{account}: this account has its own {entry} file ({size}), so it cannot share the common one.',
   'memory.blocker_link': '{account}: {entry} points somewhere else ({target}).',
   'memory.blocker_gemini': 'This machine already has its own Gemini instructions file ({size}), so it cannot share the common one.',
+  'memory.blocker_codex': 'This machine already has its own Codex instructions file ({size}), so it cannot share the common one.',
   'memory.blocker_skill_dir':
     'Skill {entry}: ~/.agents/skills has its own {entry} folder ({files} files, {size}), so it cannot share the one in ~/.claude/skills.',
   'memory.blocker_skill_file': 'Skill {entry}: ~/.agents/skills has its own {entry} file ({size}), so it cannot share the one in ~/.claude/skills.',
@@ -261,6 +263,7 @@ export const memoryTr: Record<MemoryKey, string> = {
   'memory.blocker_file': '{account}: bu hesabın kendi {entry} dosyası var ({size}), bu yüzden ortak olanı paylaşamıyor.',
   'memory.blocker_link': '{account}: {entry} başka bir yeri gösteriyor ({target}).',
   'memory.blocker_gemini': 'Bu makinede zaten kendi Gemini talimat dosyası var ({size}), bu yüzden ortak olanı paylaşamıyor.',
+  'memory.blocker_codex': 'Bu makinede zaten kendi Codex talimat dosyası var ({size}), bu yüzden ortak olanı paylaşamıyor.',
   'memory.blocker_skill_dir':
     'Beceri {entry}: ~/.agents/skills altında kendi {entry} klasörü var ({files} dosya, {size}), bu yüzden ~/.claude/skills içindekini paylaşamıyor.',
   'memory.blocker_skill_file':
