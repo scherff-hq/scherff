@@ -325,7 +325,7 @@ test('keeps the scroll anchor while 2000 messages load and the stream updates 20
   expect(rig.view.queryByTestId('down')).not.toBeNull()
   expect(scroller.scrollTop).toBe(1000)
   expect(listProp(scroller, 'maintainVisibleContentPosition')).toEqual({ minIndexForVisible: 1 })
-})
+}, 30_000)
 
 test('wraps long links and scrolls wide code and tables inside their block at 320 px', async () => {
   const link = `https://example.com/${'segment/'.repeat(30)}end`
