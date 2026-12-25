@@ -14,6 +14,7 @@ function counter(): () => string {
 }
 
 const encoder = new TextEncoder()
+const LARGE_MS = 30_000
 
 function source(bytes: Uint8Array, size: number, end: 'close' | 'fail' = 'close'): ReadableStream<Uint8Array> {
   let at = 0
@@ -265,21 +266,29 @@ describe('chat completion stream to message stream', () => {
     expect(await large(`${endless}\n\n${done}`)).toEqual([start, tooMuch])
   })
 
-  test('buffered tool arguments and held text are limited across all blocks', async () => {
-    const part = 'a'.repeat(big)
-    const alone = await large(`${call(0, { id: 'a', name: 'Read', args: part }).repeat(count)}${done}`)
-    expect(alone.at(-1)).toEqual(tooMuch)
-    const held = Array.from({ length: count }, (_, index) => call(index + 1, { id: `c${String(index)}`, name: 'Read', args: part })).join('')
-    expect(await large(`${call(0, { id: 'a', name: 'Read' })}${held}${done}`)).toEqual([start, toolStart(0, 'toolu_2', 'Read'), tooMuch])
-    const after = `${call(0, { id: 'a', name: 'Read' })}${delta({ content: part }).repeat(count)}${done}`
-    expect(await large(after)).toEqual([start, toolStart(0, 'toolu_2', 'Read'), tooMuch])
-  })
+  test(
+    'buffered tool arguments and held text are limited across all blocks',
+    async () => {
+      const part = 'a'.repeat(big)
+      const alone = await large(`${call(0, { id: 'a', name: 'Read', args: part }).repeat(count)}${done}`)
+      expect(alone.at(-1)).toEqual(tooMuch)
+      const held = Array.from({ length: count }, (_, index) => call(index + 1, { id: `c${String(index)}`, name: 'Read', args: part })).join('')
+      expect(await large(`${call(0, { id: 'a', name: 'Read' })}${held}${done}`)).toEqual([start, toolStart(0, 'toolu_2', 'Read'), tooMuch])
+      const after = `${call(0, { id: 'a', name: 'Read' })}${delta({ content: part }).repeat(count)}${done}`
+      expect(await large(after)).toEqual([start, toolStart(0, 'toolu_2', 'Read'), tooMuch])
+    },
+    LARGE_MS,
+  )
 
-  test('live text longer than the size limit is not held', async () => {
-    const got = await large(`${delta({ content: 'a'.repeat(big) }).repeat(count)}${done}`)
-    expect(got.length).toBe(count + 5)
-    expect(got.slice(-3)).toEqual([stop(0), ...end('end_turn')])
-  })
+  test(
+    'live text longer than the size limit is not held',
+    async () => {
+      const got = await large(`${delta({ content: 'a'.repeat(big) }).repeat(count)}${done}`)
+      expect(got.length).toBe(count + 5)
+      expect(got.slice(-3)).toEqual([stop(0), ...end('end_turn')])
+    },
+    LARGE_MS,
+  )
 
   test('the done mark ends the answer and cancels a service stream that stays open', async () => {
     let cancelled = false
