@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import type { ProviderConfig } from '../config/agent-config'
 import type { ProviderAccounts } from '../accounts/provider-accounts'
+import type { AcpModels } from '../acp/models'
 import { AcpSessions } from '../acp/sessions'
 import { spawnChild } from '../acp/spawn'
 import { AcpStore } from '../acp/store'
@@ -23,6 +24,7 @@ export interface AcpWiring {
   state: AgentState
   providers: readonly ProviderConfig[]
   providerAccounts: ProviderAccounts
+  acpModels: AcpModels
   awake: KeepAwake | undefined
   core(): AgentCore
   failure(scope: string): (e: unknown) => void
@@ -51,6 +53,9 @@ export function buildAcp(w: AcpWiring): AcpSessions {
       ],
     }),
     accountEnv: (provider, accountId) => w.providerAccounts.env(provider, accountId),
+    models: (provider, accountId, models) => {
+      w.acpModels.learn(provider, accountId, models)
+    },
     newId: randomUUID,
     log: (line) => {
       fail(new Error(line))

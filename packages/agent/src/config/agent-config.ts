@@ -79,6 +79,11 @@ export const providerUsageSchema = z.object({
   timeoutMs: z.number().int().positive().max(120_000).default(20_000),
 })
 
+export const providerModelsSchema = z.object({
+  cmd: z.array(z.string().min(1)).min(1),
+  timeoutMs: z.number().int().positive().max(120_000).default(30_000),
+})
+
 const relPath = z
   .string()
   .min(1)
@@ -121,6 +126,7 @@ export const providerConfigSchema = z.object({
   promptTimeoutMs: z.number().int().positive().nullable().optional(),
   login: providerLoginSchema.optional(),
   usage: providerUsageSchema.optional(),
+  models: providerModelsSchema.optional(),
   accounts: providerAccountsConfigSchema.optional(),
 })
 

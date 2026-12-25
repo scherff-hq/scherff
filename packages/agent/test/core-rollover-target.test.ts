@@ -71,6 +71,19 @@ describe('rollover start and targets', () => {
     expect(ofType(s.received, 'rollover')).toEqual([{ type: 'rollover', tag: 'old', toTitle: 'demo 2', toTag: 'gnew', toProvider: 'gemini', keep: false }])
   })
 
+  test('a handoff on the same account keeps the chosen model, another account starts on its default', async () => {
+    const same = withAcp([gold({ model: 'luna[low]' })], ['gold'])
+    done(await command(same, 'rolloverStart', { tag: 'gold', provider: 'gemini', accountId: 'ae1', keep: false }))
+    void same.core.onHandoff('gold', writeNoteFor(same.home, 'gold', 'note'))
+    await tick()
+    expect(acpCalls(same, 'acp.start')).toEqual([['acp.start', 'gemini', '/x/demo', 'demo 2', 'ae1', 'luna[low]']])
+    const other = withAcp([gold({ model: 'luna[low]' })], ['gold'])
+    done(await command(other, 'rolloverStart', { tag: 'gold', provider: 'gemini', accountId: 'ae2', keep: false }))
+    void other.core.onHandoff('gold', writeNoteFor(other.home, 'gold', 'note'))
+    await tick()
+    expect(acpCalls(other, 'acp.start')).toEqual([['acp.start', 'gemini', '/x/demo', 'demo 2', 'ae2']])
+  })
+
   test('handoff from gemini to claude ends the ACP session', async () => {
     const s = withAcp([gold()], ['gold'])
     done(await command(s, 'rolloverStart', { tag: 'gold', provider: 'claude', accountId: 'h2', keep: false }))

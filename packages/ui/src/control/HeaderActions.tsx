@@ -1,8 +1,8 @@
 import { useRef } from 'react'
 import type { ComponentRef } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
-import { choicesOf, isServerChat, linksChip, serverChatOf, sessionLinks, ui } from '@scherff/client'
-import type { SessionChoice } from '@scherff/client'
+import { choicesOf, data as shown, isServerChat, levelName, modelGroups, modelTitle, perform, linksChip, serverChatOf, sessionLinks, ui } from '@scherff/client'
+import type { ActionEnv, Entry, ModelGroup, SessionChoice, Shown } from '@scherff/client'
 import { serverChatItems } from '../chat/serverMenu'
 import { useConfirm } from '../list/Ask'
 import { useMenu } from '../list/Menu'
@@ -83,6 +83,35 @@ function sessionItems(rest: SessionChoice[]): MenuItem[] {
   }))
 }
 
+type OpenMenu = (title: Shown, items: MenuItem[], back: () => void) => void
+
+function modelItems(env: ActionEnv, entry: Entry, open: OpenMenu, back: () => void): MenuItem[] {
+  const { models, model, conversationId } = entry
+  if (models === undefined) return []
+  const item = (id: string, label: Shown): MenuItem => ({
+    label,
+    current: id === model,
+    run: () => void perform(env, { type: 'session.setModel', conversationId, model: id }),
+  })
+  const groupItem = ({ name, levels }: ModelGroup): MenuItem => {
+    const [only, ...more] = levels
+    if (only !== undefined && more.length === 0) return item(only.id, modelTitle(models, only.id))
+    const pickLevel = (): void => {
+      open(
+        shown(`${name} · ${ui('models.level')}`),
+        levels.map(({ id, level }) => item(id, level === undefined ? modelTitle(models, id) : levelName(level))),
+        run,
+      )
+    }
+    return { label: shown(name), current: levels.some(({ id }) => id === model), keep: true, run: pickLevel }
+  }
+  const run = (): void => {
+    open(ui('server.change_model'), modelGroups(models).map(groupItem), back)
+  }
+  const label = model === undefined ? ui('server.change_model') : ui('models.current', { model: modelTitle(models, model) })
+  return [{ label, keep: true, disabled: entry.status !== 'idle', run }]
+}
+
 function ServerActions({ id }: { id: string }): React.JSX.Element | null {
   const { state, api, toast } = useSession()
   const menu = useMenu()
@@ -100,11 +129,22 @@ function ServerActions({ id }: { id: string }): React.JSX.Element | null {
 function SessionActions({ id }: { id: string }): React.JSX.Element {
   const session = useSession()
   const entry = session.state.dashboard?.sessions.find((item) => item.conversationId === id)
-  const rest = entry === undefined ? [] : choicesOf(session, entry)
+  const menu = useMenu()
+  const itemsAt = (at: Point): MenuItem[] => {
+    if (entry === undefined) return []
+    const back = (): void => {
+      menu.show(at, undefined, itemsAt(at), { owner: MORE_OWNER })
+    }
+    const open: OpenMenu = (title, items, previous) => {
+      menu.show(at, title, items, { back: previous, owner: MORE_OWNER })
+    }
+    const models = modelItems(session, entry, open, back)
+    return [...models, ...sessionItems(choicesOf(session, entry))]
+  }
   return (
     <>
       <LinksChip id={id} />
-      {rest.length === 0 ? null : <More itemsAt={() => sessionItems(rest)} />}
+      {itemsAt({ x: 0, y: 0 }).length === 0 ? null : <More itemsAt={itemsAt} />}
     </>
   )
 }

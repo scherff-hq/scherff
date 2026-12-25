@@ -9,6 +9,7 @@ import { Dialog, Field, FootButton, Label, onButton } from './Dialog'
 import { FolderPicker } from './FolderPicker'
 import { MachineChoice, SessionFields, favoriteOf, launchOf, machineOptions } from './MachineFields'
 import { useAccountModel } from './ModelChoice'
+import type { AccountModelPick } from './ModelChoice'
 import { ServerFields, useServerPick } from './ServerFields'
 import type { ServerPick } from './ServerFields'
 import { useSubmit } from './useSubmit'
@@ -51,7 +52,7 @@ interface FieldsProps {
   setGroup: Dispatch<SetStateAction<string | undefined>>
   name: string
   setName: (name: string) => void
-  choice: ReturnType<typeof useAccountModel>
+  choice: AccountModelPick
   server: ServerPick | undefined
   pick: ServerPick
 }
@@ -89,7 +90,7 @@ function useForm(machines: Machine[], connections: ServerConnection[]) {
   const [name, setName] = useState('')
   const folder = favoriteOf(target, fav)
   const choice = useAccountModel(target)
-  const model = choice.api === undefined ? undefined : choice.model
+  const { model } = choice
   const pick = useServerPick(connections)
   const server = target.machineId === SERVER && connections.length > 0 ? pick : undefined
   const blocked = server === undefined ? folder === '' || (choice.api !== undefined && model === undefined) : server.model === undefined

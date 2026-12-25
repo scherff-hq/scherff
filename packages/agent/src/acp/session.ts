@@ -3,7 +3,7 @@ import type { ProviderConfig } from '../config/agent-config'
 import { AgentFailure } from '../util/failure'
 import { deliveredAt } from '../util/delivered-at'
 import type { SessionHost } from './host'
-import type { Opened } from './open'
+import { setModel, type Opened } from './open'
 import { CANCELLED, chosenOutcome, parsePermission, type Outcome } from './permissions'
 import { ActivityLog } from './activity-log'
 import { ActivityWriter } from './activity-writer'
@@ -102,6 +102,12 @@ export class AcpSession {
     if (this.finished || this.closing !== undefined) throw new AgentFailure('session_not_connected', { tag: this.tag })
     if (this.turn !== undefined) throw new AgentFailure('session_not_connected', { tag: this.tag }, 'a turn is running')
     this.turn = this.runTurn(text)
+  }
+
+  async setModel(model: string): Promise<void> {
+    if (this.finished || this.closing !== undefined) throw new AgentFailure('session_not_connected', { tag: this.tag })
+    if (this.turn !== undefined) throw new AgentFailure('session_not_connected', { tag: this.tag }, 'a turn is running')
+    await setModel(this.conn, this.sessionId, model, this.start.provider.initTimeoutMs)
   }
 
   verdict(requestId: string, behavior: 'allow' | 'deny', optionId: string | undefined): void {

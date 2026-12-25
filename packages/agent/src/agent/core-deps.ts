@@ -12,6 +12,7 @@ import { MemoryService } from '../memory/memory-service'
 import { MEMORY_NET_TIMEOUT_MS } from '../memory/memory-repo'
 import { MEMORY_DIR_NAME } from '../memory/memory-text'
 import { effectiveRollover } from '../memory/settings'
+import { CLAUDE_MODELS } from '../claude/models'
 import { PaneTerminal } from '../tmux/pane-terminal'
 import { QuestionTyper } from '../tmux/question-typer'
 import { TermStreams } from '../tmux/term-stream'
@@ -62,7 +63,9 @@ function persistence(parts: AgentParts): Pick<AgentCoreDeps, 'addFavorite' | 'ha
       configDir: (accountId) => parts.accounts.list().find((a) => a.id === accountId && !a.isDefault)?.dir ?? join(parts.userHome, '.claude'),
     },
     onAccountsChanged: () => {
-      if (!parts.lifecycle.stopped) parts.usage.refresh()
+      if (parts.lifecycle.stopped) return
+      parts.usage.refresh()
+      parts.acpModels.refresh().catch(parts.failure('models'))
     },
   }
 }
@@ -107,6 +110,22 @@ function pluginService(parts: AgentParts, memory: MemoryService): PluginService 
   })
 }
 
+function claudeModelDeps({ table, modelMenu }: AgentParts, links: CoreLinks): Pick<AgentCoreDeps, 'modelMenu' | 'claudeModels'> {
+  return {
+    modelMenu,
+    claudeModels: {
+      offered: CLAUDE_MODELS,
+      of: (sessionId) => table.models.of(sessionId),
+      pick: (tag, model) => {
+        const s = table.get(tag)
+        if (s === undefined) return
+        table.models.pick(s, model)
+        links.core().onBridgeChange(s)
+      },
+    },
+  }
+}
+
 export function coreDeps(parts: AgentParts, links: CoreLinks): AgentCoreDeps {
   const { config } = parts.options
   const { table, state, accounts } = parts
@@ -118,7 +137,7 @@ export function coreDeps(parts: AgentParts, links: CoreLinks): AgentCoreDeps {
     favorites: () => parts.favorites,
     sessions: () => table.list(),
     accounts: () => accounts.list(),
-    providerAccounts: () => parts.providerAccounts.list(),
+    providerAccounts: () => parts.acpModels.attach(parts.providerAccounts.list()),
     ownsAccount: (accountId) => parts.providerAccounts.find(accountId) !== undefined,
     removeProviderAccount: (accountId) => parts.providerAccounts.remove(accountId),
     storedCwd: (sessionId) => table.storedSession(sessionId)?.cwd,
@@ -142,6 +161,7 @@ export function coreDeps(parts: AgentParts, links: CoreLinks): AgentCoreDeps {
     providerInstaller: { install: (id) => parts.installer.install(id), installable: () => parts.providers.installable() },
     ownAgents: parts.ownAgents,
     typer: new QuestionTyper(parts.exec),
+    ...claudeModelDeps(parts, links),
     terminal: new PaneTerminal(parts.exec),
     term: new TermStreams({ exec: parts.exec, send: (msg) => links.core().termMessage(msg), clock: parts.clock }),
     activity: new ActivityStreams({ source: parts.acp, send: (msg) => links.core().termMessage(msg), clock: parts.clock }),

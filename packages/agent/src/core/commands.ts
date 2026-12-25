@@ -11,6 +11,7 @@ import { accountModel, transcriptModel } from '../connections/session-model'
 import type { TerminalOp } from '../tmux/pane-terminal'
 import { agentErrorOf, AgentFailure } from '../util/failure'
 import type { AccountService } from './accounts'
+import { keptModel, launchModel, setClaudeModel } from './claude-model'
 import type { AgentAcp, AgentProviderLogins } from './deps'
 import { CLAUDE_PROVIDER } from './providers'
 import type { CoreContext } from './context'
@@ -95,7 +96,9 @@ function acpOf(s: Services, provider: string): AgentAcp | undefined {
   return acp
 }
 
-function launcherCommands(s: Services): Group<'launch' | 'resume' | 'stop' | 'stopIfDetached' | 'isDetached' | 'close' | 'isHosted' | 'rolloverStart'> {
+function launcherCommands(
+  s: Services,
+): Group<'launch' | 'resume' | 'setModel' | 'stop' | 'stopIfDetached' | 'isDetached' | 'close' | 'isHosted' | 'rolloverStart'> {
   const { launcher, acp } = s.ctx.deps
   const owned = (tag: string): AgentAcp | undefined => (acp?.owns(tag) === true ? acp : undefined)
   return {
@@ -103,9 +106,8 @@ function launcherCommands(s: Services): Group<'launch' | 'resume' | 'stop' | 'st
       const backend = acpOf(s, args.provider)
       s.guard.allowCwd(args.cwd)
       await s.sync.settled(args.cwd)
-      if (backend) return { tag: await backend.start(args.provider, args.cwd, args.name, args.accountId) }
-      const chosen = args.model === undefined ? undefined : { id: args.model }
-      const model = (await accountModel(s.ctx.deps, args.accountId, () => args.model)) ?? chosen
+      if (backend) return { tag: await backend.start(args.provider, args.cwd, args.name, args.accountId, args.model) }
+      const model = (await accountModel(s.ctx.deps, args.accountId, () => args.model)) ?? launchModel(args.model)
       return { tag: await launcher.startNew(args.cwd, args.name, args.accountId, model) }
     },
     resume: async (args) => {
@@ -118,8 +120,15 @@ function launcherCommands(s: Services): Group<'launch' | 'resume' | 'stop' | 'st
       s.guard.allowCwd(args.cwd, args.sessionId)
       s.guard.refuseOpen(args.sessionId)
       await s.sync.settled(args.cwd)
-      const model = await accountModel(s.ctx.deps, args.accountId, () => transcriptModel(s.ctx.deps, args.sessionId, args.cwd))
+      const translated = await accountModel(s.ctx.deps, args.accountId, () => transcriptModel(s.ctx.deps, args.sessionId, args.cwd))
+      const model = translated ?? keptModel(s.ctx.deps, args.sessionId)
       await launcher.resume(args.cwd, args.sessionId, args.accountId, args.name, model)
+      return undefined
+    },
+    setModel: async (args) => {
+      const backend = owned(args.tag)
+      if (backend === undefined) return setClaudeModel(s.ctx, args)
+      await backend.setModel(args.tag, args.model)
       return undefined
     },
     stop: async (args) => {

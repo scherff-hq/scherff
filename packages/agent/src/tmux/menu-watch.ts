@@ -7,6 +7,7 @@ import type { SelectMenu } from './select-menu'
 export interface MenuWatchDeps {
   exec: Exec
   sessions: () => SessionInfo[]
+  isOurs?: (pane: string) => boolean
   isHosted: (tag: string, pid: number | undefined) => Promise<boolean>
   hook: (event: HookEvent) => Promise<unknown>
   onError: (e: unknown) => void
@@ -48,7 +49,7 @@ export class MenuWatch {
 
   private async watch(s: SessionInfo): Promise<void> {
     const { pane, sessionId } = s
-    if (pane === undefined || sessionId === undefined) return
+    if (pane === undefined || sessionId === undefined || this.deps.isOurs?.(pane) === true) return
     const r = await this.capture(pane)
     const step = r.code === 0 ? accountScreenStep(r.out) : undefined
     if (step !== undefined) return this.leaveAccountScreen(s, pane, step.screen)

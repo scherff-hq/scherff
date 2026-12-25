@@ -12,6 +12,7 @@ export const commandResultSchemas = {
   verdict: z.undefined(),
   launch: z.object({ tag: z.string().min(1) }),
   resume: z.undefined(),
+  setModel: z.undefined(),
   stop: z.undefined(),
   stopIfDetached: z.object({ stopped: z.boolean() }),
   isDetached: z.object({ detached: z.boolean() }),

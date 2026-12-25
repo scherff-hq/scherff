@@ -10,6 +10,7 @@ import type { HubSession } from '../sessions/directory'
 import type { Machine } from '../wire/machine-registry'
 import { noticeBlock } from './chat'
 import { accountLabel, forgetAccount, inConversation, isRefusal, rememberAccount, target } from './common'
+import { forgetModel } from './models'
 import type { ControlDeps } from './common'
 import type { GoneWaiters } from './gone'
 import type { Launch } from './launch'
@@ -170,6 +171,7 @@ export function removeAction(deps: ControlDeps): ActionHandler<'account.remove'>
     if (reply.result === 'logout_failed') return refuse('logout_failed')
     if (reply.result === 'missing') return refuse('action_stale')
     await forgetAccount(deps, machine.id, account.id, action.provider)
+    await forgetModel(deps, machine.id, action.provider, account.id)
     deps.refresh()
     return OK
   }

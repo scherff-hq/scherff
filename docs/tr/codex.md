@@ -4,7 +4,7 @@ OpenAI Codex, Claude Code ve Gemini'nin yanında agent'ın içine yerleşiktir. 
 
 ## Kurulum
 
-1. Santral'i, sonra Hesaplar'ı ve Hesap ekle'yi açın, makineyi ve Codex'i seçin. O makinede henüz yoksa Scherff kurmayı önerir.
+1. Santral'i, sonra Hesaplar'ı ve Hesap ekle'yi açın, makineyi ve Codex'i seçin. O makinede henüz yoksa Devam önce kurar, sonra girişi açar.
 2. "Giriş sayfasını aç"a basın, ChatGPT'ye giriş yapın ve pencerede görünen tek kullanımlık kodu girin. Giriş bitince pencere kapanır. Kod 15 dakika geçerlidir.
 3. Bir oturum başlatın ve Codex'i seçin.
 
@@ -15,6 +15,14 @@ O makinede agent'ı çalıştıran kullanıcıyla daha önce `codex login` yapt�
 ## Ne kurulur
 
 Agent, bağdaştırıcıyı ve Codex programını npm'den `~/.scherff/providers/codex` klasörüne indirir (yaklaşık 400 MB). Sürümler ve sağlama toplamları `packages/agent/vendor/codex` içindeki kilit dosyasıyla sabittir ve paket betikleri çalışmaz. Kendi kurduğunuz Codex kullanılmaz ve değiştirilmez. Bir Scherff güncellemesi daha yeni bir kilit dosyası getirirse agent bir sonraki açılışta kendi kopyasını yeniler; indirme başarısız olursa eskisini korur.
+
+## Model
+
+Oturum başlatırken modeli ve ne kadar uzun düşüneceğini seçin. Liste hesabınızdan gelir. "Varsayılan" seçimi Codex'e bırakır: `~/.codex/config.toml` içindeki `model` ya da kendi varsayılanı. Açık bir oturumda, oturum boştayken modeli başlıktaki menüden değiştirin; sohbet kaldığı yerden sürer. Son seçiminiz her hesap için hatırlanır.
+
+Gemini'de de aynı şekilde çalışır.
+
+Claude aboneliği de modellerini ve beş düşünme seviyesini sunar. "Varsayılan" seçimi Claude Code'a bırakır. Açık bir oturumda Scherff, Claude Code'un kendi `/model` menüsünü kullanır ve değişikliği yalnız o oturuma uygular; bilgisayardaki varsayılan değişmez. Değişiklikten sonra Claude konuşmayı bir kez baştan okur; bu yüzden sonraki cevap daha yavaş gelir ve kotanızdan daha çok harcar. Planınız modeli içermiyorsa oturum kendi modelinde kalır ve size söylenir.
 
 ## İzinler
 
@@ -40,4 +48,3 @@ Panel, Codex'in hesap için bildirdiği limitleri (örneğin beş saatlik ve haf
 
 - Canlı terminal, compact, alt ajan listesi ve oturumu başka bir makineye taşıma. Bunlar yalnızca Claude içindir; Codex oturumlarında salt okunur etkinlik görünümü vardır.
 - Panelden API anahtarıyla giriş.
-- Panelden model seçme. Modeli `~/.codex/config.toml` içindeki `model` ile ayarlayın.

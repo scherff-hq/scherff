@@ -85,6 +85,7 @@ export const actionSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('session.resume'), conversationId }),
   z.object({ type: z.literal('session.keepOpen'), conversationId }),
   z.object({ type: z.literal('session.compact'), conversationId }),
+  z.object({ type: z.literal('session.setModel'), conversationId, model: modelIdSchema }),
   z.object({ type: z.literal('session.autoAccept'), conversationId, on: z.boolean() }),
   z.object({ type: z.literal('session.subagents'), conversationId, quiet: z.boolean().optional() }),
   z.object({ type: z.literal('session.close'), conversationId, confirm: z.boolean() }),

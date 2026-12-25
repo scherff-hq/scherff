@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import type { ModelChoice } from '../accounts/accounts'
+import { claudeModelId } from '../claude/models'
 import { scherffHome } from '../config/home'
 import type { SessionHint } from '../sessions/session-table'
 import type { Exec } from '../util/exec'
@@ -39,6 +40,21 @@ export function cleanName(name: string | undefined): string | undefined {
 
 export function sessionName(prefix: string, tag: string): string {
   return `${prefix}${tag.slice(0, 8)}`
+}
+
+function modelFlags(model: ModelChoice | undefined): string[] {
+  if (model === undefined) return []
+  return ['--model', model.id, ...(model.effort === undefined ? [] : ['--effort', model.effort])]
+}
+
+function hintOf(sessionId: string | undefined, name: string | undefined, account: string | undefined, choice: ModelChoice | undefined): LaunchHint {
+  const model = claudeModelId(choice?.id, choice?.effort)
+  return {
+    ...(sessionId ? { sessionId } : {}),
+    ...(name ? { name } : {}),
+    ...(account ? { account } : {}),
+    ...(model === undefined ? {} : { model }),
+  }
 }
 
 const realSleep = (ms: number) => Bun.sleep(ms)
@@ -82,16 +98,12 @@ export class Launcher {
     const cmd = [this.wrapperPath, ...args]
     const clean = cleanName(name)
     if (clean) cmd.push('-n', clean)
-    if (model) cmd.push('--model', model.id)
+    cmd.push(...modelFlags(model))
     const env = this.path ? ['-e', `PATH=${this.path}`] : []
     if (accountId) env.push('-e', `SCHERFF_ACCOUNT=${accountId}`)
     if (model?.context !== undefined) env.push('-e', `SCHERFF_MODEL_CONTEXT=${String(model.context)}`)
     if (model?.output !== undefined) env.push('-e', `SCHERFF_MODEL_OUTPUT=${String(model.output)}`)
-    const hint: LaunchHint = {}
-    if (sessionId) hint.sessionId = sessionId
-    if (clean) hint.name = clean
-    if (accountId) hint.account = accountId
-    this.expected.set(tag, hint)
+    this.expected.set(tag, hintOf(sessionId, clean, accountId, model))
     const size = ['-x', String(PANE_COLUMNS), '-y', String(PANE_ROWS)]
     const created = await this.exec([
       'tmux',

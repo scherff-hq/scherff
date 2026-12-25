@@ -1,5 +1,6 @@
 import { expect } from 'bun:test'
 import { live } from '../control/support'
+import { until } from '../support/helpers'
 import { eachStore } from '../support/stores'
 import { alarmRig, noticesOf } from './support'
 
@@ -42,7 +43,7 @@ eachStore('an hourly alarm fires, queues while the machine is down, coalesces an
   await r.up('mac', { sessions: [live('t1')] })
   await r.alarms.settled()
   await r.alarms.dispatcher.recheck()
-  expect((await r.store.alarms.latestRun(alarm.id))?.state).toBe('delivered')
+  await until(async () => (await r.store.alarms.latestRun(alarm.id))?.state === 'delivered')
   const texts = r.commands('mac', 'inbound').map((c) => String(c.args.text))
   expect(texts).toHaveLength(1)
   expect(texts[0]).toMatch(/, 1 earlier runs skipped\]\nreport$/)

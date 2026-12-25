@@ -113,6 +113,10 @@ export const connectionModelSchema = z.object({
 
 export type ConnectionModel = z.infer<typeof connectionModelSchema>
 
+export const providerModelSchema = connectionModelSchema.pick({ id: true, label: true })
+
+export type ProviderModel = z.infer<typeof providerModelSchema>
+
 const fieldsOf = (value: unknown): Record<string, unknown> => (typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {})
 
 const tokenCount = (value: unknown): number | undefined => (typeof value === 'number' && Number.isInteger(value) && value > 0 ? value : undefined)

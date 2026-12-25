@@ -59,6 +59,7 @@ export const commandArgsSchemas = {
     accountId: z.string().optional(),
     name: z.string().max(200).optional(),
   }),
+  setModel: z.object({ tag, model: modelIdSchema }),
   stop: z.object({ tag }),
   stopIfDetached: z.object({ tag }),
   isDetached: z.object({ tag }),
@@ -153,6 +154,7 @@ const DEFAULT_TIMEOUT_MS = 15_000
 const timeoutOverrides: Partial<Record<CommandName, number>> = {
   launch: 60_000,
   resume: 60_000,
+  setModel: 35_000,
   switchAccount: 75_000,
   loginStart: 30_000,
   handoffPrepare: 60_000,

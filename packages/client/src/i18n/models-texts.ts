@@ -1,3 +1,4 @@
+import { ACCOUNT_MODEL_KEYS, accountModelEn, accountModelTr } from './account-model-texts'
 import { GUARD_KEYS, guardEn, guardTr } from './guard-texts'
 import { OWN_AGENT_KEYS, ownAgentEn, ownAgentTr } from './own-agent-texts'
 import { SERVER_KEYS, serverEn, serverTr } from './server-texts'
@@ -33,6 +34,7 @@ export const MODELS_KEYS = [
   'models.field',
   'models.paid',
   'models.no_models',
+  ...ACCOUNT_MODEL_KEYS,
   ...GUARD_KEYS,
   ...SERVER_KEYS,
   ...OWN_AGENT_KEYS,
@@ -71,6 +73,7 @@ export const modelsEn: Record<ModelsKey, string> = {
   'models.field': 'Model',
   'models.paid': 'This connection is paid, the cost is charged to the API account',
   'models.no_models': 'This machine has not reported any models for this connection yet, so a session cannot start with it',
+  ...accountModelEn,
   ...guardEn,
   ...serverEn,
   ...ownAgentEn,
@@ -107,6 +110,7 @@ export const modelsTr: Record<ModelsKey, string> = {
   'models.field': 'Model',
   'models.paid': 'Bu bağlantı ücretlidir, harcama API hesabından düşer',
   'models.no_models': 'Bu makine bu bağlantı için henüz model bildirmedi, bu yüzden bununla oturum başlatılamaz',
+  ...accountModelTr,
   ...guardTr,
   ...serverTr,
   ...ownAgentTr,

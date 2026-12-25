@@ -6,6 +6,7 @@ import { readTailText } from './tail'
 export interface UsageSample {
   used: number
   model?: string
+  effort?: string
 }
 
 export interface ContextUsage extends UsageSample {
@@ -35,6 +36,7 @@ export function parseUsageLine(line: string, sidechain = false): UsageSample | u
     used: count(usage.input_tokens) + count(usage.cache_creation_input_tokens) + count(usage.cache_read_input_tokens),
   }
   if (typeof obj.message.model === 'string') sample.model = obj.message.model
+  if (typeof obj.effort === 'string') sample.effort = obj.effort
   return sample
 }
 

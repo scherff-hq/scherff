@@ -14,7 +14,7 @@ export function MoveChat({ conversationId, onClose }: { conversationId: string; 
   const [fav, setFav] = useState<string | undefined>(undefined)
   const folder = favoriteOf(target, fav)
   const choice = useAccountModel(target)
-  const model = choice.api === undefined ? undefined : choice.model
+  const { model } = choice
   const answering = useAppState((state) => serverChatOf(state, conversationId)?.answering === true)
   const blocked = answering || folder === '' || (choice.api !== undefined && model === undefined)
   const move = (): Promise<boolean> => perform(session, serverAction('move', { conversationId, ...launchOf(target, folder, model) }))

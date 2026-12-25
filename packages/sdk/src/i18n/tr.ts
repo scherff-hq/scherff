@@ -1,8 +1,10 @@
 import { pluginNoticesTr } from './plugin-notices'
+import { modelNoticesTr } from './model-notices'
 import type { NoticeCode } from './keys'
 
 export const tr: Record<NoticeCode, string> = {
   ...pluginNoticesTr,
+  ...modelNoticesTr,
   session_ended: 'Bu oturum kapalı.',
   session_busy: '⏳ Oturum şu an çalışıyor, bitince tekrar dokun',
   awaiting_answer: '🔐 Önce bekleyen soruyu/izni cevapla.',
@@ -376,7 +378,6 @@ export const tr: Record<NoticeCode, string> = {
   connection_url_invalid: 'Adres https olmalı; http yalnız yerel ağ ya da Tailscale IP adresinde olur',
   connection_context_invalid: 'Bağlam boyutu 1.000 ile 10.000.000 arasında tam sayı olmalı',
   connection_context_required: 'Bu servis modellerinin bağlam boyutunu bildirmiyor; bağlam boyutunu gir',
-  connection_model_required: 'Önce bu bağlantının bir modelini seç',
   memory_busy:
     'Bu makinenin hafıza klasörü bir git birleştirmesi, rebase ya da kilit ortasında, bu yüzden hiçbir şey değiştirilmedi; onu bitir ya da iptal et, sonra yeniden dene',
   memory_no_access: 'Bu makine hafıza deposuna ulaşamıyor',

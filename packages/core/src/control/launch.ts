@@ -10,6 +10,7 @@ import { noticeBlock } from './chat'
 import { chosenAccount, isRefusal, rememberAccount, settleLoginOffers, target } from './common'
 import type { ControlDeps } from './common'
 import { resumeName, scherffTitle } from '../sessions/titles'
+import { rememberModel } from './models'
 import { LaunchRefs } from './launch-refs'
 
 const NOT_LOGGED_IN = 'account is not logged in'
@@ -54,7 +55,8 @@ function refusalNotice(e: unknown): Block | undefined {
 }
 
 function offersModel(list: ProviderAccount[], accountId: string | undefined, model: string): boolean {
-  return list.find((a) => a.id === accountId)?.api?.models.some((m) => m.id === model) === true
+  const account = list.find((a) => a.id === accountId)
+  return (account?.api?.models ?? account?.models)?.some((m) => m.id === model) === true
 }
 
 function modelRefusal(list: ProviderAccount[], accountId: string | undefined, model: string | undefined): Refusal | undefined {
@@ -123,6 +125,7 @@ export class Launch {
     const picked = await this.accountFor(machine, provider, list, action.accountId, undefined, action.remember !== false)
     if (picked === undefined) return refuse('action_stale')
     const { accountId } = picked
+    if (action.remember !== false) await this.keepModel(machine.id, list, accountId, model)
     const name = action.name?.trim()
     const args = {
       cwd: action.cwd,
@@ -154,6 +157,11 @@ export class Launch {
     return OK
   }
 
+  private async keepModel(machineId: string, list: ProviderAccount[], accountId: string | undefined, model: string | undefined): Promise<void> {
+    const account = list.find((a) => a.id === accountId)
+    if (account !== undefined) await rememberModel(this.deps, machineId, account, model)
+  }
+
   private async freeModelRefusal(
     machine: Machine,
     provider: string,
@@ -162,7 +170,9 @@ export class Launch {
     model: string | undefined,
   ): Promise<Refusal | undefined> {
     const accountId = named ?? (model === undefined ? undefined : (await chosenAccount(this.deps, machine.id, list, provider))?.id)
-    if (model === undefined || list.find((a) => a.id === accountId)?.api !== undefined) return modelRefusal(list, accountId, model)
+    const account = list.find((a) => a.id === accountId)
+    if (model === undefined || account?.api !== undefined || (account?.models !== undefined && provider !== DEFAULT_PROVIDER))
+      return modelRefusal(list, accountId, model)
     const takesModel = provider === DEFAULT_PROVIDER && this.deps.links.supportsConnections(machine.id)
     return takesModel ? undefined : refuse('not_supported', { provider: this.deps.links.providerLabel(machine.id, provider) })
   }

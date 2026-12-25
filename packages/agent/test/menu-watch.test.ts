@@ -16,7 +16,7 @@ const session = (over: Partial<SessionInfo> = {}): SessionInfo => ({
   ...over,
 })
 
-function rig(sessions: SessionInfo[], hosted: boolean | (() => boolean) = true) {
+function rig(sessions: SessionInfo[], hosted: boolean | (() => boolean) = true, isOurs: (pane: string) => boolean = () => false) {
   const screen = { out: 'prompt' }
   const hooks: HookEvent[] = []
   const errors: unknown[] = []
@@ -28,6 +28,7 @@ function rig(sessions: SessionInfo[], hosted: boolean | (() => boolean) = true) 
     },
     isHosted: () => Promise.resolve(typeof hosted === 'function' ? hosted() : hosted),
     sessions: () => sessions,
+    isOurs,
     hook: (event) => {
       hooks.push(event)
       return Promise.resolve({})
@@ -38,6 +39,13 @@ function rig(sessions: SessionInfo[], hosted: boolean | (() => boolean) = true) 
 }
 
 describe('menu watch', () => {
+  test('a menu Scherff opened itself is not forwarded', async () => {
+    const r = rig([session()], true, (pane) => pane === '%1')
+    r.screen.out = MENU
+    await r.watch.tick()
+    expect(r.hooks).toEqual([])
+  })
+
   test('forwards a new menu once as a question and closes it when the menu is gone', async () => {
     const r = rig([session()])
     await r.watch.tick()

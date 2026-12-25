@@ -4,7 +4,7 @@ OpenAI Codex is built into the agent next to Claude Code and Gemini. Scherff run
 
 ## Set it up
 
-1. Open Control, then Accounts, then Add account, choose the machine and Codex. If it is not on that machine yet, Scherff offers to install it.
+1. Open Control, then Accounts, then Add account, choose the machine and Codex. If it is not on that machine yet, Continue installs it first and then opens the login.
 2. Press "Open login page", sign in to ChatGPT and enter the one-time code shown in the window. The window closes when the login is finished. The code is valid for 15 minutes.
 3. Start a session and choose Codex.
 
@@ -15,6 +15,14 @@ If you already ran `codex login` on that machine as the user the agent runs as, 
 ## What gets installed
 
 The agent downloads the adapter and the Codex program from npm into `~/.scherff/providers/codex` (about 400 MB). Versions and checksums are fixed by the lock file in `packages/agent/vendor/codex`, and package scripts do not run. A Codex you installed yourself is neither used nor changed. When a Scherff update brings a newer lock file, the agent replaces its copy at the next start and keeps the older one if the download fails.
+
+## Model
+
+When you start a session, choose the model and how long it thinks. The list comes from your account. "Default" leaves the choice to Codex: the `model` in `~/.codex/config.toml`, or its own default. In an open session, change the model from the menu in the header while the session is idle; the conversation goes on. Your last choice is remembered for each account.
+
+Gemini works the same way.
+
+A Claude subscription also offers its models and five thinking levels. "Default" leaves the choice to Claude Code. In an open session Scherff works through Claude Code's own `/model` menu and applies the change to that session only, so the default on the computer stays as it is. After a change, Claude reads the conversation again once, which makes the next answer slower and uses more of your quota. If your plan does not include the model, the session stays on the one it has and you are told.
 
 ## Permissions
 
@@ -40,4 +48,3 @@ The panel shows the limits Codex reports for the account, for example the five-h
 
 - Live terminal, compact, the sub-agent list and moving a session to another machine. These are Claude only; Codex sessions have the read-only activity view.
 - Signing in with an API key from the panel.
-- Choosing the model from the panel. Set `model` in `~/.codex/config.toml`.

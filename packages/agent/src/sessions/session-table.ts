@@ -2,6 +2,7 @@ import { join } from 'node:path'
 import { ACTIVITY_WRITE_MS } from '@scherff/protocol'
 import type { ConnectionKind, HookEvent, SessionInfo } from '@scherff/protocol'
 import { DEFAULT_ACCOUNT_ID } from '../accounts/default-account'
+import { SessionModels } from '../claude/session-models'
 import type { TranscriptCost } from '../cost/transcript-cost'
 import { contextUsage } from '../transcript/context'
 import { conversationTitle, encodeCwd, firstPromptTitle, hasConversation, hasTurn, transcriptTitle } from '../transcript/resume-index'
@@ -19,6 +20,7 @@ export interface SessionHint {
   sessionId?: string
   name?: string
   account?: string
+  model?: string
 }
 
 export interface BridgeHello {
@@ -53,6 +55,7 @@ export interface SessionTableOptions {
 }
 
 export class SessionTable {
+  readonly models: SessionModels
   private readonly sessions = new Map<string, SessionInfo>()
   private readonly state: AgentState
   private readonly projectsDir: string
@@ -70,6 +73,7 @@ export class SessionTable {
 
   constructor(options: SessionTableOptions) {
     this.state = options.state
+    this.models = new SessionModels(options.state)
     this.projectsDir = options.projectsDir
     this.hint = options.hint ?? (() => undefined)
     this.limitOverride = options.contextLimit
@@ -111,6 +115,11 @@ export class SessionTable {
     if (!s) return
     s.contextUsed = used
     s.contextLimit = limit
+  }
+
+  setModel(tag: string, model: string): void {
+    const s = this.sessions.get(tag)
+    if (s) s.model = model
   }
 
   private reconnect(existing: SessionInfo, hello: BridgeHello): SessionInfo {
@@ -160,6 +169,7 @@ export class SessionTable {
     if (hello.pane !== undefined) info.pane = hello.pane
     this.restoreActivity(info)
     this.refreshFromDisk(info)
+    this.models.start(info, hint)
     this.sessions.set(hello.tag, info)
     return info
   }
@@ -215,6 +225,7 @@ export class SessionTable {
     const usage = contextUsage(path, options)
     if (!usage) return
     if (usage.model) s.model = usage.model
+    this.models.seen(s, usage, grow)
     s.contextUsed = usage.used
     const known = s.account === undefined || usage.model === undefined ? undefined : this.modelContext(s.account, usage.model)
     s.contextLimit = known ?? usage.limit
@@ -386,6 +397,7 @@ export class SessionTable {
     this.cwds[sessionId] = s.cwd
     this.persist()
     this.recordAccount(s)
+    this.models.learn(s)
   }
 
   private persist(): void {

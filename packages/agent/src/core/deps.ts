@@ -11,6 +11,7 @@ import type {
   MirrorEvent,
   PastSession,
   ProviderAccount,
+  ProviderModel,
   ProviderInfo,
   Recap,
   SessionInfo,
@@ -23,6 +24,7 @@ import type { LoginEvents } from '../accounts/login-flow'
 import type { Usage } from '../accounts/usage-probe'
 import type { RunGit } from '../git/run-git'
 import type { LineRead } from '../transcript/lines'
+import type { ModelMenu } from '../tmux/model-menu'
 import type { PaneTerminal } from '../tmux/pane-terminal'
 import type { AnswerPick, Question } from '../tmux/question-screen'
 import type { TypeResult } from '../tmux/question-typer'
@@ -47,7 +49,9 @@ export interface AgentAcp {
   providers(): ProviderInfo[]
   has(provider: string): boolean
   owns(tag: string): boolean
-  start(provider: string, cwd: string, name?: string, accountId?: string): Promise<string>
+  start(provider: string, cwd: string, name?: string, accountId?: string, model?: string): Promise<string>
+  setModel(tag: string, model: string): Promise<void>
+  modelOf(tag: string): string | undefined
   resume(provider: string, cwd: string, sessionId: string, name?: string, accountId?: string): Promise<void>
   switchAccount(provider: string, cwd: string, sessionId: string, accountId: string): Promise<void>
   inbound(tag: string, text: string): void
@@ -132,6 +136,8 @@ export interface AgentCoreDeps {
   providerInstaller?: AgentProviderInstaller
   ownAgents?: AgentOwnAgents
   typer?: AgentTyper
+  modelMenu?: Pick<ModelMenu, 'pick'>
+  claudeModels?: { offered: ProviderModel[]; of(sessionId: string): string | undefined; pick(tag: string, model: string): void }
   terminal?: Pick<PaneTerminal, 'run'>
   term?: AgentTerm
   activity?: AgentActivity

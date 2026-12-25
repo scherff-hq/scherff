@@ -14,6 +14,7 @@ import type {
 } from '@scherff/sdk'
 import type { EventBus } from '../bus/event-bus'
 import { continueTargets, sessionAccount } from '../flow/context'
+import { accountOfSession, lastModel } from './models'
 import type { Links, LinkedMessageType } from '../links/links'
 import { DEFAULT_PROVIDER, sendsPermissionOptions } from '../providers'
 import type { HubSession } from '../sessions/directory'
@@ -85,12 +86,15 @@ function accountEntry(
   last: string | undefined,
   removable: boolean,
   usageMissing: boolean,
+  model: string | undefined,
 ): Machines[number]['accounts'][string][number] {
   return {
     id: account.id,
     label: accountLabel(account),
     isDefault: account.isDefault,
     ...(account.api === undefined ? {} : { api: account.api }),
+    ...(account.models === undefined ? {} : { models: account.models }),
+    ...(model !== undefined && account.models?.some((m) => m.id === model) === true ? { lastModel: model } : {}),
     ...(usage === undefined ? {} : { usage }),
     ...(usage === undefined && usageMissing ? { usageMissing: true as const } : {}),
     removable: removable && !account.isDefault,
@@ -98,6 +102,11 @@ function accountEntry(
     ...(account.loggedIn === true && account.email === undefined ? { loggedIn: true as const } : {}),
     ...(last === account.id ? { last: true as const } : {}),
   }
+}
+
+function modelOf(s: HubSession): { model?: string } {
+  const model = s.modelChoice ?? s.model
+  return model === undefined ? {} : { model }
 }
 
 export class Dashboard {
@@ -305,9 +314,12 @@ export class Dashboard {
           const byAccount = links.usage(machine.id, provider)
           const removable = links.capabilitiesOf(machine.id, provider).accounts
           const lastId = await lastAccount(this.deps, machine.id, provider)
-          accounts[provider] = links
-            .accounts(machine.id, provider)
-            .map((a) => accountEntry(a, byAccount.get(a.id), lastId, removable, links.usageMissing(machine.id, provider, a.id)))
+          accounts[provider] = await Promise.all(
+            links.accounts(machine.id, provider).map(async (a) => {
+              const model = a.models === undefined ? undefined : await lastModel(this.deps, machine.id, provider, a.id)
+              return accountEntry(a, byAccount.get(a.id), lastId, removable, links.usageMissing(machine.id, provider, a.id), model)
+            }),
+          )
           usages.set(provider, [...(usages.get(provider) ?? []), ...[...byAccount.values()].filter((u) => u !== undefined)])
         }
       }
@@ -390,6 +402,7 @@ export class Dashboard {
     const { directory } = this.deps
     const capabilities = links.capabilitiesOf(s.machineId, s.provider)
     const account = sessionAccount({ accounts: (m, p) => links.accounts(m, p), directory }, s)
+    const models = accountOfSession(links, directory, s)?.models
     const actions: DashboardAction[] = [{ action: { type: 'session.close', conversationId, confirm: false }, label: { code: 'button_stop' } }]
     if (capabilities.accounts && account?.switchable === true && s.sessionId !== undefined) {
       actions.push({ action: { type: 'session.switchAccount', conversationId }, label: { code: 'button_switch_account' } })
@@ -406,6 +419,7 @@ export class Dashboard {
       provider: s.provider,
       capabilities,
       ...(account?.switchable === true ? { account: account.label } : {}),
+      ...(models === undefined ? {} : { models, ...modelOf(s) }),
       ...gaugesOf(s, capabilities.context),
       ...(autoAccept === undefined ? {} : { autoAccept }),
       actions,

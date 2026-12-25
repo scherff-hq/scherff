@@ -1,8 +1,10 @@
 import { pluginNoticesEn } from './plugin-notices'
+import { modelNoticesEn } from './model-notices'
 import type { NoticeCode } from './keys'
 
 export const en: Record<NoticeCode, string> = {
   ...pluginNoticesEn,
+  ...modelNoticesEn,
   session_ended: 'This session is closed.',
   session_busy: '⏳ The session is working right now, try again when it is done',
   awaiting_answer: '🔐 Answer the pending question or permission first.',
@@ -375,7 +377,6 @@ export const en: Record<NoticeCode, string> = {
   connection_url_invalid: 'The address must be https, or http on a local network or Tailscale IP address',
   connection_context_invalid: 'The context size must be a whole number from 1,000 to 10,000,000 tokens',
   connection_context_required: 'This service does not report how much text its models can hold; enter the context size',
-  connection_model_required: 'Pick a model of this connection first',
   memory_busy: 'The memory folder on this machine is in the middle of a git merge, rebase or lock, so nothing was changed; finish or abort it, then try again',
   chat_new: 'New chat',
   chat_stopped: '⏹ Stopped',

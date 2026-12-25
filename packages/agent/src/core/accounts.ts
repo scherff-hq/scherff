@@ -1,6 +1,7 @@
 import type { Account, CommandArgs, CommandResult, LoginResult, SessionInfo } from '@scherff/protocol'
 import { accountModel, transcriptModel } from '../connections/session-model'
 import { AgentFailure } from '../util/failure'
+import { keptModel } from './claude-model'
 import type { CoreContext } from './context'
 import type { AgentAcp } from './deps'
 
@@ -12,6 +13,7 @@ export class AccountService {
   constructor(private readonly ctx: CoreContext) {}
 
   list(): Account[] {
+    const offered = this.ctx.deps.claudeModels?.offered
     return this.ctx.deps.accounts().map((a) => {
       const out: Account = { id: a.id, isDefault: a.isDefault }
       if (a.email !== undefined) out.email = a.email
@@ -21,7 +23,7 @@ export class AccountService {
       if (a.api !== undefined) {
         const api = this.ctx.deps.connections?.apiOf(a.id)
         if (api !== undefined) out.api = api
-      }
+      } else if (offered !== undefined && a.loggedIn !== false) out.models = offered
       return out
     })
   }
@@ -53,7 +55,8 @@ export class AccountService {
     const cwd = live?.cwd ?? deps.storedCwd(args.sessionId)
     if (cwd === undefined) throw new AgentFailure('unknown_session', { session: args.sessionId })
     if (live && deps.acp?.owns(live.tag) === true) return this.switchAcp(deps.acp, live, args)
-    const model = await accountModel(deps, args.accountId, () => transcriptModel(deps, args.sessionId, cwd, live?.transcriptPath))
+    const translated = await accountModel(deps, args.accountId, () => transcriptModel(deps, args.sessionId, cwd, live?.transcriptPath))
+    const model = translated ?? keptModel(deps, args.sessionId)
     live = find()
     if (live) {
       if (!(await deps.launcher.isHosted(live.tag, live.pid))) return { outcome: 'not_hosted' }

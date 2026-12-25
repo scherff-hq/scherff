@@ -4,8 +4,8 @@ import { AccountChoice, ProviderChoice } from './Accounts'
 import type { Target } from './Accounts'
 import { Choice } from './Choice'
 import type { Option } from './Choice'
-import { ModelChoice } from './ModelChoice'
-import type { useAccountModel } from './ModelChoice'
+import { AccountModelChoice } from './ModelChoice'
+import type { AccountModelPick } from './ModelChoice'
 
 export function machineOptions(machines: Machine[]): Option[] {
   return machines.map((entry) => ({ value: entry.id, label: entry.online ? entry.name : `${entry.name} · ${ui('control.offline')}` }))
@@ -50,7 +50,7 @@ export function SessionFields({
   target: Target
   folder: string
   setFav: (path: string) => void
-  choice: ReturnType<typeof useAccountModel>
+  choice: AccountModelPick
 }): React.JSX.Element {
   const favorites = target.machine?.favorites ?? []
   return (
@@ -64,7 +64,7 @@ export function SessionFields({
       />
       <ProviderChoice prefix="ns" target={target} />
       <AccountChoice prefix="ns" target={target} keepSingle paidNote />
-      {choice.api === undefined ? null : <ModelChoice source={choice.api} model={choice.model} setModel={choice.setModel} empty={ui('models.no_models')} />}
+      <AccountModelChoice choice={choice} />
     </>
   )
 }

@@ -1,4 +1,9 @@
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import type { ProviderModel } from '@scherff/protocol'
 import { z } from 'zod'
+import { readModels } from '../acp/models'
 import { AcpConnection, AcpError } from '../acp/rpc'
 import type { SpawnChild } from '../acp/types'
 import type { Clock } from '../util/clock'
@@ -12,6 +17,9 @@ const AUTH_WAIT_MS = 250
 const authSchema = z.looseObject({
   state: z.string(),
   accounts: z.array(z.looseObject({ email: z.string().optional(), active: z.boolean().optional() })).optional(),
+})
+const modelsSchema = z.looseObject({
+  models: z.looseObject({ availableModels: z.array(z.looseObject({ modelId: z.string(), name: z.string().nullish() })) }),
 })
 const quotaSchema = z.looseObject({ pools: z.array(z.unknown()) })
 
@@ -53,6 +61,18 @@ export function codexUsage(options: CodexAccountOptions): Promise<CodexUsage> {
     } catch (e) {
       if (e instanceof AcpError && e.rpcCode === AUTH_REQUIRED_CODE) return { loggedIn: false }
       throw e
+    }
+  })
+}
+
+export function codexModels(options: CodexAccountOptions): Promise<ProviderModel[]> {
+  return connected(options, async (conn) => {
+    const cwd = mkdtempSync(join(tmpdir(), 'scherff-codex-'))
+    try {
+      const { models } = modelsSchema.parse(await conn.request('session/new', { cwd, mcpServers: [] }, REQUEST_MS))
+      return readModels(models.availableModels.map((m) => ({ id: m.modelId, label: m.name ?? '' })))
+    } finally {
+      rmSync(cwd, { recursive: true, force: true })
     }
   })
 }

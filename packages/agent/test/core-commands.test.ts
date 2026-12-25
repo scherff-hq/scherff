@@ -25,6 +25,11 @@ function recordingAcp(calls: unknown[][]): AgentAcp {
       calls.push(['acp.switchAccount', provider, cwd, sessionId, accountId])
       return Promise.resolve()
     },
+    setModel: (tag, model) => {
+      calls.push(['acp.setModel', tag, model])
+      return Promise.resolve()
+    },
+    modelOf: () => undefined,
     inbound: () => undefined,
     verdict: () => undefined,
     end: () => Promise.resolve(true),

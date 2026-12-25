@@ -11,6 +11,7 @@ export const acpEntrySchema = z.object({
   title: z.string(),
   live: z.boolean(),
   account: z.string().min(1).optional(),
+  model: z.string().min(1).optional(),
 })
 
 export type AcpEntry = z.infer<typeof acpEntrySchema>
@@ -22,6 +23,7 @@ export interface AgentStateData {
   sessionAccounts: Record<string, string>
   accountSince: Record<string, number>
   lastAccounts: Record<string, string>
+  sessionModels: Record<string, string>
   acp: Record<string, AcpEntry>
   boot?: string
 }
@@ -57,6 +59,7 @@ export class AgentState {
       sessionAccounts: entries(raw.sessionAccounts, isString),
       accountSince: entries(raw.accountSince, isFiniteNumber),
       lastAccounts: entries(raw.lastAccounts, isString),
+      sessionModels: entries(raw.sessionModels, isString),
       acp: entries(raw.acp, isAcpEntry),
       ...(isString(raw.boot) ? { boot: raw.boot } : {}),
     }
@@ -101,6 +104,16 @@ export class AgentState {
     this.update((data) => {
       if (data.sessionAccounts[sessionId] !== accountId) data.accountSince[sessionId] = now
       data.sessionAccounts[sessionId] = accountId
+    })
+  }
+
+  modelForSession(sessionId: string): string | undefined {
+    return this.load().sessionModels[sessionId]
+  }
+
+  setModelForSession(sessionId: string, model: string): void {
+    this.update((data) => {
+      data.sessionModels[sessionId] = model
     })
   }
 

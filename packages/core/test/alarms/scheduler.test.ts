@@ -4,6 +4,7 @@ import type { Alarm, AlarmRun, Store } from '../../src/index'
 import { AlarmScheduler } from '../../src/alarms/scheduler'
 import { manualClock } from '../input/support'
 import type { ManualClock } from '../input/support'
+import { until } from '../support/helpers'
 import { eachStore } from '../support/stores'
 import type { StoreEnv } from '../support/stores'
 
@@ -58,6 +59,13 @@ async function rig(env: StoreEnv, slow = false): Promise<Rig> {
     failure: (e) => failures.push(e),
   })
   return { store, clock, scheduler, claimed, missed, swept, rejected, release, failures }
+}
+
+async function claimedCount(r: Rig, count: number): Promise<void> {
+  await until(() => {
+    r.clock.advance(0)
+    return r.claimed.length === count
+  })
 }
 
 function alarmAt(now: number, over: Partial<Alarm>): Alarm {
@@ -233,11 +241,9 @@ eachStore('a slow delivery does not stop the timer from being re-armed', async (
   r.scheduler.start()
   await new Promise((resolve) => setTimeout(resolve, 20))
   r.clock.advance(10_000)
-  await new Promise((resolve) => setTimeout(resolve, 20))
-  expect(r.claimed).toHaveLength(1)
+  await claimedCount(r, 1)
   r.clock.advance(20_000)
-  await new Promise((resolve) => setTimeout(resolve, 20))
-  expect(r.claimed).toHaveLength(2)
+  await claimedCount(r, 2)
   expect(r.claimed.every((run) => !run.late)).toBe(true)
   r.scheduler.stop()
   for (const done of r.release) done()

@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, describe, expect, test } from 'bun:test'
 import { CLOSE_CODES, PROTOCOL_VERSION } from '@scherff/protocol'
+import { CLAUDE_MODELS } from '../src/claude/models'
 import { localEndpoint } from '../src/index'
 import { bridge, getSessions, hookBody, postHook, runAgent, type RunningAgent } from './support/agent-run'
 import { startHubDouble, type HubDouble } from './support/hub-double'
@@ -53,8 +54,8 @@ describe('announcing to the hub', () => {
     expect(hello?.machineId).toBe('laptop')
     expect(hello?.name).toBe('Laptop')
     expect(hello?.favorites).toEqual([{ label: 'demo', path: '/x/demo' }])
-    expect(hello?.accounts).toEqual([{ id: 'default', isDefault: true, email: 'me@example.com' }])
-    expect(conn?.of('accounts')[0]?.accounts).toEqual([{ id: 'default', isDefault: true, email: 'me@example.com' }])
+    expect(hello?.accounts).toEqual([{ id: 'default', isDefault: true, email: 'me@example.com', models: CLAUDE_MODELS }])
+    expect(conn?.of('accounts')[0]?.accounts).toEqual([{ id: 'default', isDefault: true, email: 'me@example.com', models: CLAUDE_MODELS }])
   })
 
   test('a usage probe result is sent to the hub on connect', async () => {

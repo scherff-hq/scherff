@@ -1,9 +1,11 @@
 import { basename } from 'node:path'
 import { z } from 'zod'
 import type { ProviderConfig } from '../config/agent-config'
+import type { ProviderModel } from '@scherff/protocol'
 import type { Clock } from '../util/clock'
 import { errorText } from '../util/exec'
 import { AgentFailure } from '../util/failure'
+import { readModels } from './models'
 import { AcpConnection, AcpError } from './rpc'
 import type { SpawnChild } from './types'
 
@@ -24,7 +26,12 @@ const newSessionSchema = z.looseObject({
       currentModeId: z.string(),
     })
     .nullish(),
-  models: z.looseObject({ currentModelId: z.string().optional() }).nullish(),
+  models: z
+    .looseObject({
+      currentModelId: z.string().optional(),
+      availableModels: z.array(z.looseObject({ modelId: z.string(), name: z.string().nullish() })).optional(),
+    })
+    .nullish(),
 })
 
 export type SessionModes = NonNullable<z.infer<typeof newSessionSchema>['modes']>
@@ -54,6 +61,7 @@ export interface OpenContext {
   log: (line: string) => void
   signal: AbortSignal
   env?: Record<string, string>
+  model?: string
   resume?: { sessionId: string }
   mcp?: McpLaunch
   probe?: (result: ProbedAgent) => void
@@ -63,6 +71,8 @@ export interface Opened {
   conn: AcpConnection
   sessionId: string
   model: string | undefined
+  picked: string | undefined
+  models: ProviderModel[]
   image: boolean
 }
 
@@ -150,13 +160,39 @@ async function initialize(conn: AcpConnection, ctx: OpenContext): Promise<{ resu
   return { resume, image: agentCapabilities?.promptCapabilities?.image === true }
 }
 
-async function configure(conn: AcpConnection, ctx: OpenContext, created: Created, seen: ModeWatch, at: (stage: string) => void): Promise<void> {
+async function pickModel(conn: AcpConnection, ctx: OpenContext, created: Created): Promise<string | undefined> {
+  const { model } = ctx
+  if (model === undefined) return undefined
+  const offered = created.models?.availableModels
+  if (ctx.resume !== undefined && offered?.some((m) => m.modelId === model) === false) return undefined
+  try {
+    await setModel(conn, created.sessionId, model, ctx.provider.initTimeoutMs)
+    return model
+  } catch (e) {
+    if (ctx.resume === undefined || !(e instanceof AcpError) || e.kind !== 'rpc') throw e
+    ctx.log(`the session opens without its model ${model}: ${e.message}`)
+    return undefined
+  }
+}
+
+export async function setModel(conn: AcpConnection, sessionId: string, modelId: string, timeoutMs: number): Promise<void> {
+  await conn.request('session/set_model', { sessionId, modelId }, timeoutMs)
+}
+
+async function configure(
+  conn: AcpConnection,
+  ctx: OpenContext,
+  created: Created,
+  seen: ModeWatch,
+  at: (stage: string) => void,
+): Promise<{ picked: string | undefined; model: string | undefined }> {
   const { model, initTimeoutMs } = ctx.provider
   at('session/set_mode')
   await selectMode(conn, ctx, created, seen)
-  if (model === undefined) return
   at('session/set_model')
-  await conn.request('session/set_model', { sessionId: created.sessionId, modelId: model }, initTimeoutMs)
+  const picked = await pickModel(conn, ctx, created)
+  if (picked === undefined && model !== undefined) await setModel(conn, created.sessionId, model, initTimeoutMs)
+  return { picked, model: picked ?? model ?? created.models?.currentModelId }
 }
 
 const loadSessionSchema = z.looseObject({ modes: newSessionSchema.shape.modes, models: newSessionSchema.shape.models })
@@ -220,16 +256,18 @@ export async function openAcp(ctx: OpenContext): Promise<Opened> {
     stage = ctx.resume === undefined ? 'session/new' : 'session/load'
     const created = await startSession(conn, ctx, seen)
     ctx.probe?.({ modes: created.modes ?? undefined, resume })
-    if (ctx.probe === undefined) {
-      await configure(conn, ctx, created, seen, (next) => {
-        stage = next
-      })
-    }
+    const chosen =
+      ctx.probe === undefined
+        ? await configure(conn, ctx, created, seen, (next) => {
+            stage = next
+          })
+        : { picked: undefined, model: undefined }
     if (stopped()) throw failure('provider_failed', ctx, 'the agent is stopping')
     return {
       conn,
       sessionId: created.sessionId,
-      model: provider.model ?? created.models?.currentModelId,
+      ...chosen,
+      models: readModels((created.models?.availableModels ?? []).map((m) => ({ id: m.modelId, label: m.name ?? '' }))),
       image,
     }
   } catch (e) {

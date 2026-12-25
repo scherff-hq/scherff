@@ -6,6 +6,7 @@ import type { ModelChoice } from '../accounts/accounts'
 import { accountModel, transcriptModel } from '../connections/session-model'
 import type { HandoffResult } from '../local/results'
 import { AgentFailure, agentErrorOf } from '../util/failure'
+import { keptModel } from './claude-model'
 import type { CoreContext } from './context'
 import { CLAUDE_PROVIDER } from './providers'
 import { instructionText, needsRollover, notePathFor, type InstructionReason, type RolloverConfig } from './rollover-text'
@@ -174,10 +175,15 @@ export class Rollover {
   }
 
   private async modelFor(target: RolloverTarget, old: SessionInfo): Promise<ModelChoice | undefined> {
-    if (target.provider !== CLAUDE_PROVIDER.id) return undefined
     const { deps } = this.ctx
+    if (target.provider !== CLAUDE_PROVIDER.id) {
+      const id = target.provider === old.provider && target.accountId === old.account ? deps.acp?.modelOf(old.tag) : undefined
+      return id === undefined ? undefined : { id }
+    }
     const translated = await accountModel(deps, target.accountId, () => transcriptModel(deps, old.sessionId, old.cwd, old.transcriptPath) ?? old.model)
     if (translated !== undefined) return translated
+    const kept = target.accountId === old.account ? keptModel(deps, old.sessionId) : undefined
+    if (kept !== undefined) return kept
     if (target.accountId === undefined || target.accountId !== old.account) return undefined
     const paid = deps.accounts().some((a) => a.id === target.accountId && a.api !== undefined)
     return paid && old.model !== undefined && modelIdSchema.safeParse(old.model).success ? { id: old.model } : undefined
@@ -187,7 +193,7 @@ export class Rollover {
     const { launcher, acp } = this.ctx.deps
     if (target.provider === CLAUDE_PROVIDER.id) return launcher.startNew(cwd, title, target.accountId, model)
     if (acp === undefined) throw this.providerUnknown(target.provider)
-    return acp.start(target.provider, cwd, title, target.accountId)
+    return acp.start(target.provider, cwd, title, target.accountId, model?.id)
   }
 
   private async waitForHello(tag: string, timeoutMs: number): Promise<SessionInfo | undefined> {

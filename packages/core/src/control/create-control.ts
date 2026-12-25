@@ -12,6 +12,7 @@ import type { Machine, MachineRegistry } from '../wire/machine-registry'
 import { AccountSwitch, removeAction } from './accounts'
 import { ConnectionHub } from './connections'
 import type { ConnectionOptions } from './connections'
+import { setModelAction } from './models'
 import { continueWithAction } from './continue-with'
 import { dismissAction } from './dismiss'
 import { ControlChat } from './chat'
@@ -118,6 +119,7 @@ function buildActions(deps: ControlDeps, registry: ControlOptions['registry'], p
     'session.start': launch.start(),
     'session.resumePast': launch.resumePast(),
     'session.switchAccount': switcher.action(),
+    'session.setModel': setModelAction(deps),
     'session.continueWith': continueWithAction(deps),
     'message.dismiss': dismissAction(deps.store, deps.records),
     'session.keepOpen': keepOpenAction(deps, reaper),

@@ -54,6 +54,7 @@ function menuWatch(parts: AgentParts, core: () => AgentCore): MenuWatch {
   return new MenuWatch({
     exec: parts.exec,
     sessions: () => parts.table.list(),
+    isOurs: (pane) => parts.modelMenu.isWorking(pane),
     isHosted: (tag, pid) => parts.launcher.isHosted(tag, pid),
     hook: (event) => core().onHook(event),
     onError: parts.failure('menus'),
@@ -67,7 +68,11 @@ function agentTimers(parts: AgentParts, core: () => AgentCore, online: () => boo
     menus: () => menus.tick(),
     jobs: jobsTimer(parts),
     usage: parts.usage,
-    models: parts.models,
+    models: {
+      refresh: async (force) => {
+        await Promise.all([parts.models.refresh(force), parts.acpModels.refresh()])
+      },
+    },
     prices: parts.prices,
     connections: parts.connections,
     interrupted: {

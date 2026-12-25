@@ -1,6 +1,6 @@
 import { z } from 'zod'
-import { accountApiSchema } from './connections'
-import { USAGE_ID_MAX, USAGE_LABEL_MAX, USAGE_LIMITS_MAX, USAGE_PLAN_MAX, USAGE_WINDOWS } from './limits'
+import { accountApiSchema, providerModelSchema } from './connections'
+import { CONNECTION_MODELS_MAX, USAGE_ID_MAX, USAGE_LABEL_MAX, USAGE_LIMITS_MAX, USAGE_PLAN_MAX, USAGE_WINDOWS } from './limits'
 
 export const providerCapabilitiesSchema = z.object({
   accounts: z.boolean(),
@@ -44,6 +44,7 @@ export const sessionInfoSchema = z.object({
   transcriptTitle: z.string().optional(),
   transcriptPath: z.string().optional(),
   model: z.string().optional(),
+  modelChoice: z.string().optional(),
   contextUsed: z.number().optional(),
   contextLimit: z.number().optional(),
   status: sessionStatusSchema,
@@ -67,6 +68,7 @@ export const accountSchema = z.object({
   loggedIn: z.literal(false).optional(),
   label: z.string().optional(),
   api: accountApiSchema.optional(),
+  models: z.array(providerModelSchema).max(CONNECTION_MODELS_MAX).optional(),
 })
 
 export type Account = z.infer<typeof accountSchema>
@@ -79,6 +81,7 @@ export const providerAccountSchema = z.object({
   loggedIn: z.boolean().optional(),
   label: z.string().optional(),
   api: accountApiSchema.optional(),
+  models: z.array(providerModelSchema).max(CONNECTION_MODELS_MAX).optional(),
 })
 
 export type ProviderAccount = z.infer<typeof providerAccountSchema>

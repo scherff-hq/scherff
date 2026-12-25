@@ -44,6 +44,7 @@ const defineCodex = (entry: string, gh: string | undefined): ProviderConfig => {
       timeoutMs: DEVICE_CODE_MS,
     },
     usage: { cmd: [...bun, CODEX_HELPER, 'usage', entry], format: 'codex' },
+    models: { cmd: [...bun, CODEX_HELPER, 'models', entry] },
     accounts: {
       isolation: 'home',
       private: ['.codex'],
@@ -83,6 +84,7 @@ export const KNOWN_PROVIDERS: readonly KnownProvider[] = [
           emailPattern: 'Logged in as (\\S+?)\\.?\\s*$',
         },
         usage: { cmd: [agy, 'usage', '--json'], format: 'antigravity' },
+        models: { cmd: [agy, 'models'] },
         accounts: {
           isolation: 'home',
           private: ['.gemini'],

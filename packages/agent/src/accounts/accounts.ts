@@ -35,6 +35,7 @@ export interface Account {
 
 export interface ModelChoice {
   id: string
+  effort?: string
   context?: number
   output?: number
 }

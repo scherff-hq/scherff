@@ -10,6 +10,8 @@ export const AGENT_ERROR_CODES = [
   'unknown_session',
   'session_open',
   'switch_stop_timeout',
+  'model_unavailable',
+  'model_not_changed',
   'account_in_use',
   'unknown_transfer',
   'file_bad_chunk',

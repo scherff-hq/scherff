@@ -115,6 +115,10 @@ export function addableProviders(machine: Machine): { id: string; label: string 
     .map((provider) => ({ id: provider, label: providerLabel(machine, provider) }))
 }
 
+export function installableProviders(machine: Machine): { id: string; label: string }[] {
+  return machine.online ? (machine.installable ?? []) : []
+}
+
 export async function startAddAccount(session: Session, machine: Machine, provider: string): Promise<void> {
   if (hasLogin(machine, provider)) {
     await startProviderLogin(session, machine, provider, { add: true })

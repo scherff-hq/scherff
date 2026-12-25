@@ -1,7 +1,7 @@
 import { join } from 'node:path'
 import pkg from '../package.json'
 import { spawnChild } from '../src/acp/spawn'
-import { codexEmail, codexUsage } from '../src/codex/account'
+import { codexEmail, codexModels, codexUsage } from '../src/codex/account'
 import { realClock } from '../src/util/clock'
 import { errorText } from '../src/util/exec'
 
@@ -26,11 +26,16 @@ async function usage(): Promise<number> {
   return 0
 }
 
-const actions: Record<string, () => Promise<number>> = { login, usage }
+async function models(): Promise<number> {
+  for (const { id, label } of await codexModels(account)) console.log(`${id}\t${label}`)
+  return 0
+}
+
+const actions: Record<string, () => Promise<number>> = { login, usage, models }
 
 try {
   const run = actions[action ?? '']
-  if (run === undefined) throw new Error('usage: scherff-codex.ts login|usage <codex-acp entry>')
+  if (run === undefined) throw new Error('usage: scherff-codex.ts login|usage|models <codex-acp entry>')
   process.exit(await run())
 } catch (e) {
   console.error(`Codex ${action ?? ''} failed: ${errorText(e)}`)

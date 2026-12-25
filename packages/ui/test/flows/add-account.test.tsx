@@ -1,6 +1,7 @@
 import { afterEach, expect, test } from 'bun:test'
+import { act } from 'react'
 import { cleanup } from '@testing-library/react'
-import { en, setUiLocale } from '@scherff/client'
+import { applyEvent, en, setUiLocale } from '@scherff/client'
 import type { DashboardState } from '@scherff/client/schemas'
 import { must } from '../list/support'
 import { CAPS, CLAUDE, chip, chipOn, chipTexts, controlRig, dashboard, flush, machines } from './support'
@@ -81,10 +82,65 @@ test('a provider with its own login starts an add login', async () => {
   expect(rig.state.login).toMatchObject({ machineId: 'm1', provider: 'gemini', kind: 'provider', add: true })
 })
 
-test('an offline machine and a machine that must install the provider are not offered', async () => {
-  const [first, second, third] = machines()
-  const rig = await opened(dashboard({ machines: [{ ...first, installable: [{ id: 'claude', label: 'Claude' }] }, second, third] as never, connections: [] }))
-  expect(chipTexts(rig, 'aa-machine')).toEqual(['pi'])
+const CODEX = { id: 'codex', label: 'Codex' }
+
+function board(over: object): DashboardState {
+  const [first, ...rest] = machines()
+  return dashboard({ machines: [{ ...first, ...over }, ...rest] as never, connections: [] })
+}
+
+function update(rig: ControlRig, state: DashboardState): void {
+  act(() => {
+    applyEvent(rig.state, { type: 'dashboard.updated', seq: rig.state.seq + 1, state } as never)
+  })
+}
+
+async function installing(): Promise<ControlRig> {
+  const rig = await opened(board({ installable: [CODEX] }))
+  chip(rig, 'aa-machine', 'm1')
+  chip(rig, 'aa-provider', 'codex')
+  rig.press('aa-continue')
+  await flush()
+  update(rig, board({ installable: [CODEX], installing: ['codex'] }))
+  await flush()
+  return rig
+}
+
+test('an offline machine is not offered', async () => {
+  const rig = await opened()
+  expect(chipTexts(rig, 'aa-machine')).not.toContain('old')
+})
+
+test('an agent that is not on the machine yet is offered and says it will be installed first', async () => {
+  const rig = await opened(board({ installable: [CODEX] }))
+  chip(rig, 'aa-machine', 'm1')
+  expect(chipTexts(rig, 'aa-provider')).toEqual(['Claude', 'Codex'])
+  expect(rig.all('aa-install').length).toBe(0)
+  chip(rig, 'aa-provider', 'codex')
+  expect(rig.text('aa-install')).toBe(en['models.install_first'].replace('{provider}', 'Codex').replace('{machine}', 'mac'))
+})
+
+test('continue installs it, waits, and then starts the login by itself', async () => {
+  const rig = await installing()
+  expect(rig.intents()).toEqual([{ type: 'provider.install', machineId: 'm1', provider: 'codex' }])
+  expect(rig.text('aa-install')).toBe(en['models.installing'].replace('{provider}', 'Codex').replace('{machine}', 'mac'))
+  expect(rig.one('aa-continue').getAttribute('aria-disabled')).toBe('true')
+  const codex = [{ id: 'default', label: 'default', isDefault: true, removable: false }]
+  const claude = machines()[0]?.accounts.claude
+  update(rig, board({ installable: [], installing: [], accounts: { claude, codex }, providers: [CLAUDE, { ...GEMINI, ...CODEX }] }))
+  await flush()
+  expect(rig.intents().slice(1)).toEqual([{ type: 'provider.login', machineId: 'm1', provider: 'codex', add: true }])
+  expect(rig.all('addaccount').length).toBe(0)
+})
+
+test('a failed installation says so and can be tried again', async () => {
+  const rig = await installing()
+  update(rig, board({ installable: [CODEX], installing: [] }))
+  await flush()
+  expect(rig.text('aa-install')).toBe(en['models.install_failed'].replace('{provider}', 'Codex'))
+  rig.press('aa-continue')
+  await flush()
+  expect(rig.intents()).toHaveLength(2)
 })
 
 test('with no machine able to add, the subscription path says why', async () => {

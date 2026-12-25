@@ -50,6 +50,15 @@ export class AcpStore {
     this.record(tag, { ...entry, account })
   }
 
+  setModel(tag: string, model: string | undefined): void {
+    const entry = this.get(tag)
+    if (entry === undefined || entry.model === model) return
+    const next = { ...entry }
+    if (model === undefined) delete next.model
+    else next.model = model
+    this.record(tag, next)
+  }
+
   bySessionId(provider: string, acpSessionId: string): StoredSession | undefined {
     return this.list().find((s) => s.entry.provider === provider && s.entry.acpSessionId === acpSessionId)
   }

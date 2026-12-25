@@ -1,3 +1,5 @@
+import { AcpModels } from '../acp/models'
+import { ModelMenu } from '../tmux/model-menu'
 import { randomUUID } from 'node:crypto'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
@@ -63,6 +65,8 @@ export interface AgentParts {
   models: ModelMonitor
   prices: PriceList
   providerAccounts: ProviderAccounts
+  acpModels: AcpModels
+  modelMenu: ModelMenu
   tails: TranscriptTails
   awake: KeepAwake | undefined
   usage: UsageBoard
@@ -123,6 +127,24 @@ function buildUsage(options: CreateAgentOptions, parts: UsageParts, providers: r
     },
     onError: parts.failure('usage'),
   })
+}
+
+function buildAcpModels(parts: UsageParts, providers: readonly ProviderConfig[], exec: Exec, core: () => AgentCore): AcpModels {
+  return new AcpModels({
+    providers,
+    accounts: () => parts.providerAccounts.list(),
+    env: (provider, accountId) => parts.providerAccounts.env(provider, accountId),
+    exec,
+    clock: parts.clock,
+    onChange: () => {
+      if (!parts.lifecycle.stopped) core().onAccountsChanged()
+    },
+  })
+}
+
+function buildAccountReaders(options: CreateAgentOptions, parts: UsageParts, providers: readonly ProviderConfig[], core: () => AgentCore) {
+  const exec = options.runtime?.acpUsageExec ?? runCommand
+  return { usage: buildUsage(options, parts, providers, exec, core), acpModels: buildAcpModels(parts, providers, exec, core) }
 }
 
 function buildCost(options: CreateAgentOptions, home: string, clock: Clock, failure: AgentParts['failure'], accounts: () => AccountManager) {
@@ -227,7 +249,7 @@ function buildProviderAccounts(
   })
 }
 
-type LoginParts = UsageParts & Pick<AgentParts, 'home' | 'exec' | 'usage'>
+type LoginParts = UsageParts & Pick<AgentParts, 'home' | 'exec' | 'usage' | 'acpModels'>
 
 function buildProviderLogins(options: CreateAgentOptions, parts: LoginParts, providers: readonly ProviderConfig[], core: () => AgentCore): ProviderLogins {
   const { config, runtime } = options
@@ -242,6 +264,7 @@ function buildProviderLogins(options: CreateAgentOptions, parts: LoginParts, pro
     send: (msg) => core().providerLoginMessage(msg),
     accounts: parts.providerAccounts,
     loggedIn: (provider, accountId, email) => {
+      parts.acpModels.forget(provider, accountId)
       if (email === undefined) parts.providerAccounts.setLoggedIn(provider, accountId, true)
       else parts.providerAccounts.saveEmail(provider, accountId, email)
       parts.usage.refresh(true)
@@ -317,7 +340,7 @@ export function buildParts(createOptions: CreateAgentOptions, core: () => AgentC
   const providers = registered.providers.active
   const providerAccounts = buildProviderAccounts(createOptions, providers, home, userHome, exec, state, lifecycle, failure, core)
   const base = { clock, accounts, providerAccounts, lifecycle, failure }
-  const usage = buildUsage(createOptions, base, providers, runtime.acpUsageExec ?? runCommand, core)
+  const readers = buildAccountReaders(createOptions, base, providers, core)
   const models = buildModels(accounts, clock, lifecycle, failure, core)
   const awake = buildAwake(createOptions)
   return {
@@ -334,14 +357,15 @@ export function buildParts(createOptions: CreateAgentOptions, core: () => AgentC
     table,
     launcher,
     interrupted: new InterruptedSessions({ state, table, bootId: runtime.bootId ?? (() => bootId(runtime.platform ?? process.platform, exec)) }),
-    acp: buildAcp({ options: createOptions, home, clock, table, state, awake, core, failure, providers, providerAccounts }),
-    providerLogins: buildProviderLogins(createOptions, { ...base, home, exec, usage }, providers, core),
+    acp: buildAcp({ options: createOptions, home, clock, table, state, awake, core, failure, providers, providerAccounts, acpModels: readers.acpModels }),
+    providerLogins: buildProviderLogins(createOptions, { ...base, home, exec, ...readers }, providers, core),
     ...registered,
+    modelMenu: new ModelMenu(exec),
     tails: new TranscriptTails((tag, events) => {
       core().onMirror(tag, events)
     }),
     awake,
-    usage,
+    ...readers,
     models,
     prices,
     connections: buildConnections(home, userHome, config.hubUrl, clock, models, table, prices, lifecycle, failure, core),

@@ -1,4 +1,4 @@
-import type { HookEvent, MirrorEvent, PastSession, PermissionRequest, ProviderInfo, Recap } from '@scherff/protocol'
+import type { HookEvent, MirrorEvent, PastSession, PermissionRequest, ProviderInfo, ProviderModel, Recap } from '@scherff/protocol'
 import type { AgentConfig, ProviderConfig } from '../config/agent-config'
 import type { AgentAcp } from '../core/deps'
 import { DEFAULT_ACCOUNT_ID } from '../accounts/default-account'
@@ -37,6 +37,7 @@ export interface AcpSessionsOptions {
   accountEnv?: (provider: string, accountId: string) => Promise<Record<string, string>>
   mcp?: (tag: string) => McpLaunch
   rollover?: boolean
+  models?: (provider: string, accountId: string, models: ProviderModel[]) => void
   newId: () => string
   log: (line: string) => void
 }
@@ -47,6 +48,7 @@ interface OpenTarget {
   name?: string | undefined
   title?: string | undefined
   account: string
+  model?: string | undefined
   prepared?: Prepared
 }
 
@@ -141,11 +143,11 @@ export class AcpSessions implements AgentAcp {
     return this.live.get(tag)?.activity
   }
 
-  async start(provider: string, cwd: string, name?: string, accountId?: string): Promise<string> {
+  async start(provider: string, cwd: string, name?: string, accountId?: string, model?: string): Promise<string> {
     const config = this.configOf(provider)
     if (config === undefined) throw new AgentFailure('provider_unknown', { provider })
     const tag = this.options.newId()
-    await this.open(config, { tag, cwd, name, account: accountId ?? DEFAULT_ACCOUNT_ID }, undefined)
+    await this.open(config, { tag, cwd, name, account: accountId ?? DEFAULT_ACCOUNT_ID, model }, undefined)
     return tag
   }
 
@@ -198,6 +200,17 @@ export class AcpSessions implements AgentAcp {
     this.session(tag).inbound(text)
   }
 
+  async setModel(tag: string, model: string): Promise<void> {
+    await this.session(tag).setModel(model)
+    this.options.store.setModel(tag, model)
+    this.options.table.setModel(tag, model)
+    this.options.sink.bridge(tag)
+  }
+
+  modelOf(tag: string): string | undefined {
+    return this.options.store.get(tag)?.model
+  }
+
   verdict(tag: string, requestId: string, behavior: 'allow' | 'deny', optionId: string | undefined): void {
     this.session(tag).verdict(requestId, behavior, optionId)
   }
@@ -219,7 +232,11 @@ export class AcpSessions implements AgentAcp {
 
   private reopen(config: ProviderConfig, tag: string, entry: AcpEntry, name?: string, accountId?: string, prepared?: Prepared): Promise<void> {
     const account = accountId ?? entry.account ?? DEFAULT_ACCOUNT_ID
-    return this.open(config, { tag, cwd: entry.cwd, name, title: entry.title, account, ...(prepared === undefined ? {} : { prepared }) }, entry.acpSessionId)
+    return this.open(
+      config,
+      { tag, cwd: entry.cwd, name, title: entry.title, account, model: entry.model, ...(prepared === undefined ? {} : { prepared }) },
+      entry.acpSessionId,
+    )
   }
 
   private async open(config: ProviderConfig, target: OpenTarget, resumeId: string | undefined): Promise<void> {
@@ -254,12 +271,15 @@ export class AcpSessions implements AgentAcp {
         signal,
         ...(this.options.mcp === undefined ? {} : { mcp: this.options.mcp(tag) }),
         ...(env === undefined ? {} : { env }),
+        ...(target.model === undefined ? {} : { model: target.model }),
         ...(resumeId === undefined ? {} : { resume: { sessionId: resumeId } }),
       })
       const source = resumeId === undefined ? 'startup' : 'resume'
       const session = new AcpSession(this.host, { tag, cwd, provider: config, opened, source })
       this.live.set(tag, session)
       this.remember(tag, config, session, target, resumeId === undefined)
+      this.options.store.setModel(tag, opened.picked)
+      this.options.models?.(config.id, target.account, opened.models)
       this.options.table.onProcessStart({
         tag,
         provider: config.id,

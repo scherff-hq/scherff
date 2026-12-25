@@ -63,12 +63,14 @@ export function fakeAcp(s: () => CoreSetup, owned: string[]): AgentAcp {
     providers: () => [],
     has: (provider) => provider === 'gemini',
     owns: (tag) => owned.includes(tag),
-    start: (provider, cwd, name, accountId) => {
-      calls('acp.start', provider, cwd, name, accountId)
+    start: (provider, cwd, name, accountId, model) => {
+      calls('acp.start', provider, cwd, name, accountId, ...(model === undefined ? [] : [model]))
       return Promise.resolve('gnew')
     },
     resume: () => Promise.resolve(),
     switchAccount: () => Promise.resolve(),
+    setModel: () => Promise.resolve(),
+    modelOf: (tag) => s().fakes.sessions.find((x) => x.tag === tag)?.model,
     inbound: (tag, text) => calls('acp.inbound', tag, text),
     verdict: () => undefined,
     end: (tag) => {

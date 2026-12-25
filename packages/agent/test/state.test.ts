@@ -17,7 +17,16 @@ afterEach(() => {
 
 describe('AgentState', () => {
   test('a missing file loads empty', () => {
-    expect(new AgentState(tempFile()).load()).toEqual({ tags: {}, cwds: {}, activity: {}, sessionAccounts: {}, accountSince: {}, lastAccounts: {}, acp: {} })
+    expect(new AgentState(tempFile()).load()).toEqual({
+      tags: {},
+      cwds: {},
+      activity: {},
+      sessionAccounts: {},
+      accountSince: {},
+      lastAccounts: {},
+      sessionModels: {},
+      acp: {},
+    })
   })
 
   test('save then load round-trips with mode 600', () => {
@@ -30,6 +39,7 @@ describe('AgentState', () => {
       sessionAccounts: { sid: 'a' },
       accountSince: {},
       lastAccounts: { m: 'a' },
+      sessionModels: { sid: 'opus[high]' },
       acp: {},
     })
     expect(new AgentState(file).load()).toEqual({
@@ -39,6 +49,7 @@ describe('AgentState', () => {
       sessionAccounts: { sid: 'a' },
       accountSince: {},
       lastAccounts: { m: 'a' },
+      sessionModels: { sid: 'opus[high]' },
       acp: {},
     })
     expect(statSync(file).mode & 0o777).toBe(0o600)
@@ -47,14 +58,23 @@ describe('AgentState', () => {
   test('garbage and wrongly typed entries are dropped, not thrown', () => {
     const file = tempFile()
     const state = new AgentState(file)
-    state.save({ tags: {}, cwds: {}, activity: {}, sessionAccounts: {}, accountSince: {}, lastAccounts: {}, acp: {} })
+    state.save({ tags: {}, cwds: {}, activity: {}, sessionAccounts: {}, accountSince: {}, lastAccounts: {}, sessionModels: {}, acp: {} })
     writeFileSync(file, '{broken')
     expect(state.load().tags).toEqual({})
     writeFileSync(
       file,
       JSON.stringify({ tags: { a: 'x', b: 3 }, cwds: [], activity: { a: 1, b: 'x', c: null }, sessionAccounts: 'no', lastAccounts: { m: 'a', n: 1 } }),
     )
-    expect(state.load()).toEqual({ tags: { a: 'x' }, cwds: {}, activity: { a: 1 }, sessionAccounts: {}, accountSince: {}, lastAccounts: { m: 'a' }, acp: {} })
+    expect(state.load()).toEqual({
+      tags: { a: 'x' },
+      cwds: {},
+      activity: { a: 1 },
+      sessionAccounts: {},
+      accountSince: {},
+      lastAccounts: { m: 'a' },
+      sessionModels: {},
+      acp: {},
+    })
   })
 
   test('activity is stored and cleared per tag', () => {
@@ -107,7 +127,7 @@ describe('AgentState', () => {
   test('helpers do not drop unrelated stored data', () => {
     const file = tempFile()
     const state = new AgentState(file)
-    state.save({ tags: { t: 'sid' }, cwds: { sid: '/x' }, activity: {}, sessionAccounts: {}, accountSince: {}, lastAccounts: {}, acp: {} })
+    state.save({ tags: { t: 'sid' }, cwds: { sid: '/x' }, activity: {}, sessionAccounts: {}, accountSince: {}, lastAccounts: {}, sessionModels: {}, acp: {} })
     state.setActivity('t', 1)
     expect(JSON.parse(readFileSync(file, 'utf8'))).toMatchObject({ tags: { t: 'sid' }, cwds: { sid: '/x' }, activity: { t: 1 } })
   })
