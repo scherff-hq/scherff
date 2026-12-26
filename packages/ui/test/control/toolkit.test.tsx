@@ -187,7 +187,8 @@ test('a machine row shows the access key, per entry state with its actions, foun
   }
   const rig = await opened(panel(), reports)
   expect(rig.text('toolkit-credential')).toBe(en['toolkit.credential_issued'])
-  expect(rig.all('toolkit-state').map((node) => node.getAttribute('data-state'))).toEqual(['clash', 'changed', 'written'])
+  expect(rig.all('toolkit-state').map((node) => node.getAttribute('data-state'))).toEqual(['clash', 'changed'])
+  expect(rig.all('toolkit-written').map((node) => node.textContent)).toEqual([`dpb${en['toolkit.written_one']}`])
   rig.press('toolkit-import')
   await flush()
   rig.press('toolkit-forget')
@@ -203,6 +204,18 @@ test('a machine row shows the access key, per entry state with its actions, foun
     { type: 'toolkit.rotateCredential', machineId: 'm1' },
   ])
   expect(rig.confirms).toEqual([en['toolkit.use_ours_confirm'].replace('{name}', 'dpb')])
+})
+
+test('a healthy entry takes one line per machine however many accounts it is written to, and problems come first', async () => {
+  const line = (id: string, accountId: string, state: 'written' | 'missing' = 'written') => ({ id, provider: 'claude', accountId, state })
+  const rig = await opened(panel(), {
+    m1: status({ entries: [line('dpb', 'a1'), line('files', 'a1'), line('dpb', 'a2'), line('files', 'a2', 'missing'), line('dpb', 'a3')] }),
+  })
+  expect(rig.all('toolkit-state').map((node) => [node.getAttribute('data-id'), node.getAttribute('data-state')])).toEqual([['files', 'missing']])
+  expect(rig.all('toolkit-written').map((node) => node.textContent)).toEqual([
+    `dpb${en['toolkit.written_count'].replace('{count}', '3')}`,
+    `files${en['toolkit.written_one']}`,
+  ])
 })
 
 test('a machine that has not reported shows no machine row and the screen is in Turkish', async () => {

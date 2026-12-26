@@ -13,8 +13,10 @@ type Machine = DashboardState['machines'][number]
 type Panel = NonNullable<DashboardState['toolkit']>
 type Status = NonNullable<Machine['toolkit']>
 
+type Line = Status['entries'][number]
+type Problem = Line & { state: Exclude<Line['state'], 'written'> }
+
 const STATE_KEYS = {
-  written: 'toolkit.state_written',
   clash: 'toolkit.state_clash',
   changed: 'toolkit.state_changed',
   missing: 'toolkit.state_missing',
@@ -25,11 +27,35 @@ function accountLabel(machine: Machine, provider: string, accountId: string): st
   return machine.accounts[provider]?.find((account) => account.id === accountId)?.label ?? accountId
 }
 
-function EntryState({ machine, panel, line }: { machine: Machine; panel: Panel; line: Status['entries'][number] }): React.JSX.Element {
+function entryName(panel: Panel, id: string): string {
+  return panel.entries.find((row) => row.entry.id === id)?.entry.name ?? id
+}
+
+function isProblem(line: Line): line is Problem {
+  return line.state !== 'written'
+}
+
+function writtenCounts(lines: Line[]): [string, number][] {
+  const counts = new Map<string, number>()
+  for (const line of lines) if (!isProblem(line)) counts.set(line.id, (counts.get(line.id) ?? 0) + 1)
+  return [...counts]
+}
+
+function Written({ name, count }: { name: string; count: number }): React.JSX.Element {
+  return (
+    <View testID="toolkit-written" style={[styles.line, styles.head]}>
+      <Txt numberOfLines={1} style={styles.lineName}>
+        {shown(name)}
+      </Txt>
+      <Txt style={styles.ok}>{count === 1 ? ui('toolkit.written_one') : ui('toolkit.written_count', { count })}</Txt>
+    </View>
+  )
+}
+
+function EntryState({ machine, panel, line }: { machine: Machine; panel: Panel; line: Problem }): React.JSX.Element {
   const session = useSession()
   const confirm = useConfirm()
-  const name = panel.entries.find((row) => row.entry.id === line.id)?.entry.name ?? line.id
-  const written = line.state === 'written'
+  const name = entryName(panel, line.id)
   const target = { machineId: machine.id, provider: line.provider, accountId: line.accountId }
   return (
     <View testID="toolkit-state" {...data({ id: line.id, state: line.state })} style={styles.line}>
@@ -40,9 +66,8 @@ function EntryState({ machine, panel, line }: { machine: Machine; panel: Panel; 
         <Txt numberOfLines={1} style={[styles.note, styles.owner]}>
           {shown(`${line.provider} · ${accountLabel(machine, line.provider, line.accountId)}`)}
         </Txt>
-        {written ? <Txt style={styles.ok}>{ui(STATE_KEYS[line.state])}</Txt> : null}
       </View>
-      {written ? null : <Txt style={styles.warn}>{ui(STATE_KEYS[line.state])}</Txt>}
+      <Txt style={styles.warn}>{ui(STATE_KEYS[line.state])}</Txt>
       {line.detail === undefined ? null : <Txt style={styles.warn}>{shown(line.detail)}</Txt>}
       {line.state === 'clash' || line.state === 'changed' ? (
         <View style={styles.actions}>
@@ -91,27 +116,30 @@ export function ToolkitMachine({ machine, panel }: { machine: Machine; panel: Pa
   const session = useSession()
   const status = machine.toolkit
   if (status === undefined) return null
-  const problems = status.entries.filter((line) => line.state !== 'written').length
+  const problems = status.entries.filter(isProblem)
   const ready = new Set(status.entries.map((line) => line.id)).size
   return (
     <DetailRow
       testID="toolkit-machine"
       extra={{ id: machine.id }}
       title={machine.name}
-      note={problems > 0 ? ui('toolkit.problems', { count: problems }) : ui('toolkit.machine_ready', { count: ready })}
-      warn={problems > 0}
-      startOpen={problems > 0 || status.found.length > 0}
+      note={problems.length > 0 ? ui('toolkit.problems', { count: problems.length }) : ui('toolkit.machine_ready', { count: ready })}
+      warn={problems.length > 0}
+      startOpen={problems.length > 0 || status.found.length > 0}
     >
-      <Txt testID="toolkit-credential" style={styles.note}>
-        {ui(panel.issued.includes(machine.id) ? 'toolkit.credential_issued' : 'toolkit.credential_none')}
-      </Txt>
-      {status.entries.map((line) => (
+      {problems.map((line) => (
         <EntryState key={`${line.id}/${line.provider}/${line.accountId}`} machine={machine} panel={panel} line={line} />
+      ))}
+      {writtenCounts(status.entries).map(([id, count]) => (
+        <Written key={id} name={entryName(panel, id)} count={count} />
       ))}
       {status.found.length === 0 ? null : <Txt style={styles.note}>{ui('toolkit.found')}</Txt>}
       {status.found.map((found) => (
         <Found key={`${found.provider}/${found.accountId}/${found.name}`} machine={machine} found={found} />
       ))}
+      <Txt testID="toolkit-credential" style={styles.note}>
+        {ui(panel.issued.includes(machine.id) ? 'toolkit.credential_issued' : 'toolkit.credential_none')}
+      </Txt>
       <View style={styles.actions}>
         <Dbtn
           small
