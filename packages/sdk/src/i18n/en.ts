@@ -1,10 +1,12 @@
 import { pluginNoticesEn } from './plugin-notices'
 import { modelNoticesEn } from './model-notices'
+import { jobNoticesEn } from './job-notices'
 import type { NoticeCode } from './keys'
 
 export const en: Record<NoticeCode, string> = {
   ...pluginNoticesEn,
   ...modelNoticesEn,
+  ...jobNoticesEn,
   session_ended: 'This session is closed.',
   session_busy: '⏳ The session is working right now, try again when it is done',
   awaiting_answer: '🔐 Answer the pending question or permission first.',
@@ -319,17 +321,6 @@ export const en: Record<NoticeCode, string> = {
   alarm_delivery_unknown: 'It is not known whether the alarm reached the session, so it was not sent again',
   alarm_target_gone: 'The target machine or conversation no longer exists',
   alarm_bad_limits: 'Those alarm limits are not valid',
-  job_failed_more: '❌ Job "{name}" on {machine}: {fail} failed so far ({progress} done)',
-  job_diff_more: '⚠️ Job "{name}" on {machine}: {diff} different so far ({progress} done)',
-  job_failed: '❌ Job "{name}" on {machine} finished with failures: {progress} done, {fail} failed, {diff} different',
-  job_finished: '✅ Job "{name}" on {machine} finished: {progress} done, {fail} failed, {diff} different',
-  job_died: '💀 Job "{name}" on {machine} stopped before it finished: {progress} done, {fail} failed, {diff} different',
-  job_silent: '🔇 Job "{name}" on {machine} has written nothing to its log for {minutes} min ({progress} done)',
-  job_bad_pattern: 'That line pattern is not a valid regular expression',
-  job_bad_path: 'A job path must be an absolute path',
-  job_unknown: 'There is no such job',
-  job_running: 'A running job cannot be removed; archive it or wait until it ends',
-  job_limit: 'Too many jobs are already being watched on this machine',
   memory_hub_git_missing: 'git is not installed on the hub, so memory cannot be kept in Scherff',
   memory_handover_no_machine: 'No online machine has synced memory, so the memory cannot be moved to the new repository now',
   memory_hub_retired: 'The Scherff copy is read-only since the memory moved to your repository; remove it first',

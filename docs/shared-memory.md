@@ -15,7 +15,7 @@ Open Control, then Memory and handoff. The screen opens by itself once, after yo
   - Off. Scherff does nothing with memory.
 - Add the Scherff memory rules (on by default). Adds the rules file `scherff-memory-rules.md` that says how to write and split memory; `CLAUDE.md` gets one reference line.
 - Share skills with Codex, Gemini and Antigravity (on by default). Every skill in `~/.claude/skills` is also linked into `~/.agents/skills`, where those tools read their skills. The switch stays disabled while the source is Off. See [Skills](#skills).
-- Use job cards for long work (on by default). When the memory rules are added, the rules file also tells every session to run work that takes more than a few minutes in the background and watch it with `watch_job`, so the owner sees a job card ([jobs.md](jobs.md)). Turn it off and, while the memory rules are on, the file has no such section; the switch does nothing and stays disabled while the memory rules are off.
+- Use job cards for long work (on by default). When the memory rules are added, the rules file also tells every session to start work that takes more than a few minutes with `start_job`, and to use `watch_job` for a job that already runs, so the owner sees a job card ([jobs.md](jobs.md)). Turn it off and, while the memory rules are on, the file has no such section; the switch does nothing and stays disabled while the memory rules are off.
 
 Every machine, the ones connected now and the ones you add later, applies the saved settings at once. A machine that was offline gets them when it next connects. The Add machine dialog says so. Settings saved here replace the `rollover` block of `agent.json` on every machine ([configuration.md](configuration.md#agent-agentjson)).
 

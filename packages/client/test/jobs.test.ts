@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { en, jobProgress, jobSections, jobState, jobUpdated, tr } from '../src'
+import { en, jobPercent, jobProgress, jobSections, jobState, jobTransferLine, jobUpdated, tr } from '../src'
 import type { JobEntry } from '../src/api/schemas'
 
 const NOW = Date.UTC(2026, 11, 15, 12, 0)
@@ -73,4 +73,67 @@ test('silence is ignored once the job has ended', () => {
 test('the update time is a clock today and a date on other days', () => {
   expect(jobUpdated('en', entry({ updatedAt: NOW - MINUTE }), NOW)).toBe(en['jobs.updated'].replace('{time}', clock(NOW - MINUTE)))
   expect(jobUpdated('en', entry({ updatedAt: NOW - 3 * DAY }), NOW)).toContain('Dec')
+})
+
+test('a running job the hub cannot reach says since when, even when it is also silent', () => {
+  const job = entry({ unreachable: true, silent: true, updatedAt: NOW - 5 * MINUTE, activityAt: NOW - 40 * MINUTE })
+  expect(jobState('en', job, NOW)).toEqual({ label: `no contact since ${clock(NOW - 5 * MINUTE)}`, tone: 'warn' })
+  const local = new Intl.DateTimeFormat('tr', { hour: '2-digit', minute: '2-digit' }).format(NOW - 5 * MINUTE)
+  expect(jobState('tr', job, NOW).label).toBe(`${local} saatinden beri bağlantı yok`)
+})
+
+test('lost contact is ignored once the job has ended', () => {
+  expect(jobState('en', entry({ state: 'stopped', unreachable: true }), NOW).label).toBe(en['jobs.state_stopped'])
+})
+
+test.each([
+  [{ state: 'failed', reason: 'incomplete', exitCode: 0 }, 'ended with items missing', 'eksik bitti'],
+  [{ state: 'died', reason: 'lost' }, 'lost', 'kayboldu'],
+  [{ state: 'failed', exitCode: 3 }, 'ended with exit code 3', '3 çıkış koduyla bitti'],
+] as const)('the end of %o is named in both languages', (extra, english, turkish) => {
+  expect(jobState('en', entry(extra), NOW)).toEqual({ label: english, tone: 'error' })
+  expect(jobState('tr', entry(extra), NOW)).toEqual({ label: turkish, tone: 'error' })
+})
+
+test('a clean exit code keeps the plain state label', () => {
+  expect(jobState('en', entry({ state: 'finished', exitCode: 0 }), NOW).label).toBe(en['jobs.state_finished'])
+  expect(jobState('en', entry({ state: 'failed', exitCode: 0, fail: 2 }), NOW).label).toBe(en['jobs.state_failed'])
+})
+
+test('the bar counts failed items as processed and never passes the end', () => {
+  expect(jobPercent(entry({ done: 24, fail: 2, total: 26 }))).toBe(100)
+  expect(jobPercent(entry({ done: 8, fail: 1 }))).toBe(39)
+  expect(jobPercent(entry({ done: 30, total: 23 }))).toBe(100)
+  expect(jobPercent(entry({ total: undefined }))).toBeUndefined()
+})
+
+const GB = 1_000_000_000
+const MB = 1_000_000
+
+function moving(bytes: number, total: number, rate: number, extra: Partial<JobEntry> = {}): JobEntry {
+  return entry({ done: 0, total: undefined, transfer: { bytes, total, rate }, ...extra })
+}
+
+test('a transfer counts bytes in the unit of its total', () => {
+  const job = moving(3.2 * GB, 12 * GB, 40 * MB)
+  expect(jobProgress('en', job)).toBe('3.2 / 12 GB')
+  expect(jobProgress('tr', job)).toBe('3,2 / 12 GB')
+  expect(jobProgress('en', moving(0, 377 * MB, 0))).toBe('0 / 377 MB')
+  expect(jobProgress('en', moving(512, 900, 0))).toBe('512 / 900 B')
+  expect(jobPercent(job)).toBe(27)
+  expect(jobPercent(moving(0, 0, 0))).toBeUndefined()
+})
+
+test('a transfer shows its speed and the time left', () => {
+  const job = moving(3.2 * GB, 12 * GB, 40 * MB)
+  expect(jobTransferLine('en', job)).toBe('40 MB/s, about 4 min left')
+  expect(jobTransferLine('tr', job)).toBe('40 MB/s, yaklaşık 4 dk kaldı')
+  expect(jobTransferLine('en', moving(12 * GB, 12 * GB, 40 * MB))).toBe('40 MB/s')
+})
+
+test('a transfer without a speed, one that ended and one out of contact have no speed line', () => {
+  expect(jobTransferLine('en', moving(GB, 12 * GB, 0))).toBeUndefined()
+  expect(jobTransferLine('en', moving(GB, 12 * GB, MB, { state: 'failed' }))).toBeUndefined()
+  expect(jobTransferLine('en', moving(GB, 12 * GB, MB, { unreachable: true }))).toBeUndefined()
+  expect(jobTransferLine('en', entry())).toBeUndefined()
 })

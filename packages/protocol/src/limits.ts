@@ -72,6 +72,9 @@ export const JOB_PATTERN_MAX = 500
 export const JOB_PATH_MAX = 4096
 export const JOB_TEXT_MAX = 200
 export const JOB_LIST_MAX = 200
+export const JOB_HOST_MAX = 255
+export const JOB_COMMAND_MAX = 16384
+export const JOB_REPORT_MAX_BYTES = 4096
 
 export const MEMORY_URL_MAX = 500
 export const MEMORY_UNREACHABLE_TEXT_MAX = 200

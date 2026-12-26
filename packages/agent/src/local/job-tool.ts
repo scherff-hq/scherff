@@ -6,6 +6,7 @@ import type { ToolResult } from './bridge-mcp'
 const WATCH = 'watch_job'
 const STOP = 'stop_watching_job'
 const LIST = 'list_jobs'
+const START = 'start_job'
 
 export const jobTools = [
   {
@@ -33,7 +34,7 @@ export const jobTools = [
   {
     name: STOP,
     annotations: { title: 'Stop watching job', readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-    description: 'Stop watching a job registered with watch_job. The job itself is not touched.',
+    description: 'Stop watching a job registered with watch_job or started with start_job. The job itself is not touched.',
     inputSchema: {
       type: 'object',
       properties: { id: { type: 'string', description: 'The job id' } },
@@ -43,8 +44,40 @@ export const jobTools = [
   {
     name: LIST,
     annotations: { title: 'List watched jobs', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-    description: 'List the jobs watched on this machine with their state and counts, including jobs registered by earlier sessions.',
+    description:
+      'List the jobs watched on this machine and the jobs this machine started with start_job, with their state and counts, including jobs of earlier sessions.',
     inputSchema: { type: 'object', properties: {} },
+  },
+  {
+    name: START,
+    annotations: { title: 'Start job', readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
+    description:
+      'Start a long running shell command or a file transfer on this machine, or on another one over ssh, detached from this session. The machine that runs it reports to the Scherff hub, so the job card moves and the user is told how it ended even when this machine is off. Print one line per finished item starting with "DONE ", one per failed item starting with "FAIL ", and the current step in lines starting with "NOW ". The command and its output stay on that machine; the log is in ~/.scherff-jobs/<job id>/log there. Give exactly one of command and transfer; a transfer is run with rsync, reports size and speed by itself, and does not send finished files again when started again.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        name: { type: 'string', description: 'Short label shown on the job card' },
+        command: { type: 'string', description: 'Shell command or script, run as given by the login shell of that machine' },
+        transfer: {
+          type: 'object',
+          description:
+            'Files to copy instead of a command. One side may be host:path or user@host:path, reached with an ssh key; the other is on the machine that runs the job',
+          properties: {
+            from: { type: 'string', description: 'Source path; a trailing slash copies the contents of a folder' },
+            to: { type: 'string', description: 'Destination path' },
+          },
+          required: ['from', 'to'],
+        },
+        host: { type: 'string', description: 'ssh destination that logs in with a key, such as user@machine; this machine when absent' },
+        cwd: { type: 'string', description: 'Folder to run in; the session folder on this machine, the home folder over ssh when absent' },
+        total: {
+          type: 'number',
+          description: 'With a command: how many items the job will process; ending with fewer DONE and FAIL lines counts as incomplete',
+        },
+        silence_minutes: { type: 'number', description: 'Report the job when its log has not grown for this many minutes; the hub default when absent' },
+      },
+      required: ['name'],
+    },
   },
 ]
 
@@ -60,6 +93,16 @@ const watchArgs = z.strictObject({
   diff_pattern: z.string().min(1).optional(),
   current_pattern: z.string().min(1).optional(),
   result_path: z.string().min(1).optional(),
+  silence_minutes: count.optional(),
+})
+
+const startArgs = z.strictObject({
+  name: z.string().min(1),
+  command: z.string().min(1).optional(),
+  transfer: z.strictObject({ from: z.string().min(1), to: z.string().min(1) }).optional(),
+  host: z.string().min(1).optional(),
+  cwd: z.string().min(1).optional(),
+  total: count.optional(),
   silence_minutes: count.optional(),
 })
 
@@ -89,7 +132,15 @@ function draft(a: z.infer<typeof watchArgs>): object {
   }
 }
 
+function startDraft({ silence_minutes, ...a }: z.infer<typeof startArgs>): object {
+  return { kind: 'start', ...a, ...(silence_minutes === undefined ? {} : { silenceMinutes: silence_minutes }) }
+}
+
 function parsed(name: string, args: unknown): { ok: true; op: object } | { ok: false; error: string } {
+  if (name === START) {
+    const a = startArgs.safeParse(args ?? {})
+    return a.success ? { ok: true, op: startDraft(a.data) } : { ok: false, error: issues(a.error) }
+  }
   if (name === WATCH) {
     const a = watchArgs.safeParse(args ?? {})
     return a.success ? { ok: true, op: draft(a.data) } : { ok: false, error: issues(a.error) }
@@ -121,8 +172,21 @@ function line(job: JobSnapshot): string {
   return `job ${job.id} "${job.name}" ${state}: ${progress}, ${String(job.fail)} failed, ${String(job.diff)} different${current}`
 }
 
+function listText({ jobs, hubError }: Extract<JobResult, { kind: 'list' }>): string {
+  const lines = jobs.map(line)
+  if (hubError === undefined) return lines.length === 0 ? 'no jobs' : lines.join('\n')
+  const { code, detail } = hubError
+  const why = detail === undefined ? code : `${code}: ${detail}`
+  const here = lines.length === 0 ? ['no jobs watched on this machine'] : lines
+  return [...here, `the jobs the hub watches could not be read: ${why}`].join('\n')
+}
+
 export function jobText(result: JobResult): string {
-  if (result.kind === 'list') return result.jobs.length === 0 ? 'no jobs' : result.jobs.map(line).join('\n')
+  if (result.kind === 'list') return listText(result)
+  if (result.kind === 'started') {
+    const where = result.host === undefined ? '' : ` on ${result.host}`
+    return `job ${result.id} "${result.name}" started${where}, log ${result.logPath}`
+  }
   return line(result.job)
 }
 

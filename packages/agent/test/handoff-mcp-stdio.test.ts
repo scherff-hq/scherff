@@ -38,7 +38,7 @@ describe('the scherff-handoff script over stdio', () => {
     try {
       expect(client.getInstructions()).toContain('alarms')
       const listed = await client.listTools()
-      expect(listed.tools.map((t) => t.name)).toEqual(['handoff', 'send_file', 'alarm', 'watch_job', 'stop_watching_job', 'list_jobs'])
+      expect(listed.tools.map((t) => t.name)).toEqual(['handoff', 'send_file', 'alarm', 'watch_job', 'stop_watching_job', 'list_jobs', 'start_job'])
       expect(listed.tools[0]?.inputSchema.required).toEqual(['note'])
       const called = await client.callTool({ name: 'handoff', arguments: { note: 'the note' } })
       expect(called).toEqual({ content: [{ type: 'text', text: 'handed off to next 2' }] })

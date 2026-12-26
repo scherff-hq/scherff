@@ -1,4 +1,4 @@
-import { jobSnapshotSchema } from '@scherff/protocol'
+import { jobEndState, jobSnapshotSchema } from '@scherff/protocol'
 import type { JobOp, JobOutcome, JobSnapshot, JobState, JobUpdate } from '@scherff/protocol'
 import type { Clock } from '../util/clock'
 import { compilePatterns, type Matcher, type Scanned } from './matcher'
@@ -67,6 +67,10 @@ function snapshotOf(job: StoredJob): JobSnapshot {
 
 function terminal(state: JobState): boolean {
   return state !== 'running'
+}
+
+function moreToRead(read: LinesRead, before: number, offset: number, stat: FileStat | undefined): boolean {
+  return (offset > before || read.lines.length > 0) && offset < (stat?.size ?? 0)
 }
 
 export class JobWatcher {
@@ -228,14 +232,14 @@ export class JobWatcher {
     const before = this.fingerprint(job)
     const was = { fail: job.fail, diff: job.diff, silent: job.silent }
     const alive = job.pid === undefined ? true : this.deps.alive(job.pid, job.pidStart)
+    if (this.resultReady(job)) job.resultReady = true
     entry.busy = true
     try {
-      await this.readLog(entry, now, deadline, alive)
+      await this.readLog(entry, now, deadline, !alive || job.resultReady === true)
     } finally {
       entry.busy = false
     }
     if (terminal(job.state)) return
-    if (this.resultReady(job)) job.resultReady = true
     this.settle(entry, alive, now)
     if (this.fingerprint(job) === before) return
     job.updatedAt = now
@@ -246,26 +250,29 @@ export class JobWatcher {
 
   private settle(entry: Entry, alive: boolean, now: number): void {
     const { job } = entry
-    const reached = job.total === undefined || job.done >= job.total
-    if (!alive && !entry.draining) this.end(entry, reached || job.resultReady === true ? this.completed(job) : 'died', now)
-    else if ((job.total !== undefined && reached) || job.resultReady === true) this.end(entry, this.completed(job), now)
+    const processed = job.total !== undefined && job.done + job.fail >= job.total
+    const reported = job.resultReady === true && !entry.draining
+    if (!alive && !entry.draining) {
+      if (processed || job.total === undefined || job.resultReady === true) this.complete(entry, now)
+      else this.end(entry, 'died', now)
+    } else if (processed || reported) this.complete(entry, now)
     else job.silent = now - job.activityAt > job.silenceMinutes * MINUTE_MS
   }
 
-  private async readLog(entry: Entry, now: number, deadline: number, alive: boolean): Promise<void> {
+  private async readLog(entry: Entry, now: number, deadline: number, closed: boolean): Promise<void> {
     const { job } = entry
     const stat = this.deps.stat(job.logPath)
     if (stat !== undefined && stat.size < job.offset) job.offset = 0
     const { settings } = this.deps
     const limits = { chunkBytes: settings.readChunkBytes, budgetBytes: settings.readBudgetBytes, outOfTime: () => this.deps.clock.now() >= deadline }
     let read = readNewLines(this.deps.read, job.logPath, job.offset, limits)
-    if (!alive && read.lines.length === 0) read = readNewLines(this.deps.read, job.logPath, job.offset, { ...limits, final: true })
+    if (closed && read.lines.length === 0) read = readNewLines(this.deps.read, job.logPath, job.offset, { ...limits, final: true })
     const before = job.offset
     const { counted, offset } = await this.scan(entry, read, before, deadline)
     if (terminal(job.state)) return
     job.offset = offset
     const advanced = job.offset > before
-    entry.draining = advanced && job.offset < (stat?.size ?? 0)
+    entry.draining = moreToRead(read, before, job.offset, stat)
     if (advanced) job.activityAt = now
     job.done += counted.done
     job.fail += counted.fail
@@ -330,8 +337,10 @@ export class JobWatcher {
     return stat !== undefined && stat.mtimeMs >= Math.floor(job.startedAt / SECOND_MS) * SECOND_MS
   }
 
-  private completed(job: StoredJob): JobState {
-    return job.fail > 0 ? 'failed' : 'finished'
+  private complete(entry: Entry, now: number): void {
+    const { state, reason } = jobEndState(entry.job)
+    if (reason !== undefined) entry.job.reason = reason
+    this.end(entry, state, now)
   }
 
   private end(entry: Entry, state: JobState, now: number): void {

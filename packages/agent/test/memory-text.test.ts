@@ -76,8 +76,11 @@ describe('memory texts', () => {
 
   test('the rules text has the long running work section only when jobs are on', () => {
     expect(rulesText(true)).toContain('# Long running work')
-    expect(rulesText(true)).toContain('If you have the `watch_job` tool')
+    expect(rulesText(true)).toContain('If you have the `start_job` tool')
+    expect(rulesText(true)).toContain('`watch_job` is only for a job that already runs')
+    for (const prefix of ['"DONE "', '"FAIL "', '"NOW "']) expect(rulesText(true)).toContain(prefix)
     expect(rulesText(false)).not.toContain('watch_job')
+    expect(rulesText(false)).not.toContain('start_job')
     expect(rulesText(true).startsWith(rulesText(false))).toBe(true)
   })
 
@@ -115,6 +118,25 @@ describe('memory texts', () => {
     expect(readFileSync(file, 'utf8')).toBe(rulesText(false))
     writeFileSync(file, rulesText(true).trimEnd())
     expect(seedFiles(dir, { gitignore: false, rules: true, jobs: true })).toEqual([])
+  })
+
+  test('seeding upgrades a rules file that still holds the long running work text of an earlier version', () => {
+    const dir = shortDir()
+    const file = join(dir, RULES_FILE)
+    const earlier = [
+      '# Long running work',
+      '',
+      'Whenever you start work that runs longer than a few minutes and writes progress (training, batch processing, long builds or test suites, downloads, migrations), run it in the background with its output going to a log file. If you have the `watch_job` tool, call it with a clear name, the log path, the pid, the total if you know it, and patterns for the done, fail, diff and current lines that match what the program prints.',
+      '',
+      '- Do not poll the log yourself to report progress; the job card and its notifications do that for the owner.',
+      '- When the job ends, check the result and report it.',
+      '- If you have the `stop_watching_job` tool, call it when you abandon the job.',
+      '- If you have the `list_jobs` tool, call it after a handoff to see the jobs the previous session started.',
+    ].join('\n')
+    writeFileSync(join(dir, 'GEMINI.md'), 'own')
+    writeFileSync(file, `${rulesText(false)}\n${earlier}\n`)
+    expect(seedFiles(dir, { gitignore: false, rules: true, jobs: true })).toEqual([RULES_FILE])
+    expect(readFileSync(file, 'utf8')).toBe(rulesText(true))
   })
 
   test('seeding creates the folder and only the asked files', () => {

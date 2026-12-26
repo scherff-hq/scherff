@@ -15,7 +15,7 @@ Santral'i, sonra Hafıza ve devir'i açın. Ekran, bir hub'da ilk girişinizden 
   - Kapalı. Scherff hafızayla hiçbir şey yapmaz.
 - Scherff hafıza kurallarını ekle (varsayılan açık). Hafızanın nasıl yazılıp bölüneceğini anlatan `scherff-memory-rules.md` dosyasını ekler; `CLAUDE.md` dosyasına tek bir referans satırı eklenir.
 - Becerileri Codex, Gemini ve Antigravity ile paylaş (varsayılan açık). `~/.claude/skills` içindeki her beceri, bu araçların becerilerini okuduğu `~/.agents/skills` altına da bağlanır. Kaynak Kapalı iken anahtar devre dışı kalır. [Beceriler](#beceriler) bölümüne bakın.
-- Uzun işlerde iş kartlarını kullan (varsayılan açık). Hafıza kuralları ekliyken kurallar dosyası, her oturuma birkaç dakikadan uzun süren işi arka planda çalıştırıp `watch_job` ile izletmesini de söyler; böylece sahibi bir iş kartı görür ([jobs.md](jobs.md)). Kapatırsanız, hafıza kuralları açıkken, dosyada bu bölüm olmaz; hafıza kuralları kapalıyken anahtar bir şey yapmaz ve devre dışı kalır.
+- Uzun işlerde iş kartlarını kullan (varsayılan açık). Hafıza kuralları ekliyken kurallar dosyası, her oturuma birkaç dakikadan uzun süren işi `start_job` ile başlatmasını, zaten çalışan bir işi ise `watch_job` ile izletmesini de söyler; böylece sahibi bir iş kartı görür ([jobs.md](jobs.md)). Kapatırsanız, hafıza kuralları açıkken, dosyada bu bölüm olmaz; hafıza kuralları kapalıyken anahtar bir şey yapmaz ve devre dışı kalır.
 
 Şimdi bağlı olan ve sonradan eklenen her makine kaydedilen ayarları hemen uygular. Çevrimdışı olan makine bir sonraki bağlanışında alır. Makine ekle penceresi bunu söyler. Burada kaydedilen ayarlar her makinede `agent.json` içindeki `rollover` bloğunun yerine geçer ([configuration.md](configuration.md#agent-agentjson)).
 

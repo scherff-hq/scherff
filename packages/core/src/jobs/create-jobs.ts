@@ -1,5 +1,5 @@
 import type { JobSnapshot } from '@scherff/protocol'
-import type { IntentResult, NoticeParams } from '@scherff/sdk'
+import type { IntentResult } from '@scherff/sdk'
 import { OK, refuse } from '../input/common'
 import type { ActionHandlers } from '../input/common'
 import type { JobsConfig } from '../config/hub-config'
@@ -11,9 +11,14 @@ import type { SessionDirectory } from '../sessions/directory'
 import type { Store } from '../store/store'
 import type { Clock } from '../util/clock'
 import type { Machine } from '../wire/machine-registry'
+import type { JobBoard } from './board'
 import { jobEntries } from './entries'
+import { endNotice, noticeParams } from './notices'
+import type { NoticeKind } from './notices'
 import { JOBS_KV, jobRecordSchema, recordKey } from './record'
-import type { JobRecord, Notified } from './record'
+import type { JobRecord, Notified, RemoteJob } from './record'
+import { RemoteJobs } from './remote'
+import { TICKETS_KV } from './tickets'
 
 export interface JobsOptions {
   store: Store
@@ -30,12 +35,12 @@ export interface JobsOptions {
 export interface Jobs {
   actions: ActionHandlers
   attach(): () => void
+  report(request: Request, id: string): Promise<Response>
   settled(): Promise<void>
   stop(): void
 }
 
 type Counter = 'fail' | 'diff'
-type NoticeKind = 'job_failed_more' | 'job_diff_more' | 'job_finished' | 'job_failed' | 'job_died' | 'job_silent'
 
 const COUNTERS: { kind: Counter; code: NoticeKind }[] = [
   { kind: 'fail', code: 'job_failed_more' },
@@ -43,20 +48,18 @@ const COUNTERS: { kind: Counter; code: NoticeKind }[] = [
 ]
 
 const SECOND_MS = 1000
-const MINUTE_MS = 60_000
 const DAY_MS = 86_400_000
-
-const ENDED_NOTICE = { finished: 'job_finished', failed: 'job_failed', died: 'job_died' } as const
 
 const FRESH: Notified = { fail: 0, diff: 0, silent: false, ended: false }
 
-function progressOf(job: JobSnapshot): string {
-  return job.total === undefined ? String(job.done) : `${String(job.done)}/${String(job.total)}`
+function keptRemote(remote: RemoteJob | undefined): { remote?: RemoteJob } {
+  return remote === undefined ? {} : { remote }
 }
 
-class JobsService implements Jobs {
+class JobsService implements Jobs, JobBoard {
   private readonly kv
   private readonly failure: (e: unknown) => void
+  private readonly remote: RemoteJobs
   private readonly timers = new Map<string, unknown>()
   private chain: Promise<void> = Promise.resolve()
   private detach: (() => void) | undefined
@@ -66,6 +69,8 @@ class JobsService implements Jobs {
     this.failure = options.log('jobs')
     options.dashboard.setJobs({ entries: () => this.entries() })
     options.store.onSweep(() => this.sweep())
+    const { links, clock, config } = options
+    this.remote = new RemoteJobs({ board: this, kv: options.store.kv(TICKETS_KV), links, clock, config, failure: this.failure })
   }
 
   get actions(): ActionHandlers {
@@ -88,11 +93,12 @@ class JobsService implements Jobs {
   }
 
   attach(): () => void {
-    this.detach?.()
+    this.stop()
     const off = this.options.links.onMessage('jobUpdate', (machineId, msg) => {
       this.enqueue(() => this.apply(machineId, msg.job))
     })
     this.detach = off
+    this.remote.attach()
     return () => {
       this.stop()
     }
@@ -101,8 +107,17 @@ class JobsService implements Jobs {
   stop(): void {
     this.detach?.()
     this.detach = undefined
+    this.remote.stop()
     for (const handle of this.timers.values()) this.options.clock.clearTimeout(handle)
     this.timers.clear()
+  }
+
+  report(request: Request, id: string): Promise<Response> {
+    return this.remote.report(request, id)
+  }
+
+  async knows(machineId: string): Promise<boolean> {
+    return (await this.options.machines()).some((m) => m.id === machineId)
   }
 
   async settled(): Promise<void> {
@@ -113,7 +128,7 @@ class JobsService implements Jobs {
     this.chain = this.chain.then(work).catch(this.failure)
   }
 
-  private exclusive<T>(work: () => Promise<T>): Promise<T> {
+  exclusive<T>(work: () => Promise<T>): Promise<T> {
     const run = this.chain.then(work)
     this.chain = run.then(() => undefined, this.failure)
     return run
@@ -148,12 +163,20 @@ class JobsService implements Jobs {
     })
   }
 
-  private async load(key: string): Promise<JobRecord | undefined> {
+  async load(key: string): Promise<JobRecord | undefined> {
     const parsed = jobRecordSchema.safeParse(await this.kv.get(key))
     return parsed.success ? parsed.data : undefined
   }
 
-  private async records(): Promise<JobRecord[]> {
+  async find(jobId: string): Promise<JobRecord | undefined> {
+    for (const machine of await this.options.machines()) {
+      const record = await this.load(recordKey(machine.id, jobId))
+      if (record !== undefined) return record
+    }
+    return undefined
+  }
+
+  async records(): Promise<JobRecord[]> {
     const rows = await this.kv.list('')
     return rows.flatMap((row) => {
       const parsed = jobRecordSchema.safeParse(row.value)
@@ -166,7 +189,7 @@ class JobsService implements Jobs {
     return jobEntries(await this.records(), machines, (machineId) => links.isOnline(machineId))
   }
 
-  private async apply(machineId: string, job: JobSnapshot): Promise<void> {
+  async apply(machineId: string, job: JobSnapshot, remote?: RemoteJob): Promise<void> {
     const key = recordKey(machineId, job.id)
     const previous = await this.load(key)
     if (previous !== undefined && job.updatedAt < previous.job.updatedAt) return
@@ -177,10 +200,17 @@ class JobsService implements Jobs {
       ...(previous?.deletedAt === undefined ? {} : { deletedAt: previous.deletedAt }),
       ...(conversationId === undefined ? {} : { conversationId }),
       job,
+      ...keptRemote(remote ?? previous?.remote),
       notified: previous === undefined ? { ...FRESH } : { ...previous.notified },
     }
     await this.decide(key, record)
     await this.kv.put(key, record)
+    this.options.dashboard.schedule()
+  }
+
+  async discard(key: string): Promise<void> {
+    this.clearTimers(key)
+    await this.kv.delete(key)
     this.options.dashboard.schedule()
   }
 
@@ -192,16 +222,19 @@ class JobsService implements Jobs {
       notified.ended = true
       notified.fail = job.fail
       notified.diff = job.diff
-      if (job.state !== 'stopped') await this.notify(record, ENDED_NOTICE[job.state])
+      const code = endNotice(job)
+      if (code !== undefined) await this.notify(record, code)
       return
     }
-    if (job.silent && !notified.silent) {
-      notified.silent = true
-      await this.notify(record, 'job_silent')
-    } else if (!job.silent) {
-      notified.silent = false
-    }
+    await this.spell(record, 'unreachable', job.unreachable === true, 'job_unreachable')
+    if (job.unreachable !== true) await this.spell(record, 'silent', job.silent, 'job_silent')
     for (const counter of COUNTERS) await this.count(key, record, counter)
+  }
+
+  private async spell(record: JobRecord, flag: 'silent' | 'unreachable', active: boolean, code: NoticeKind): Promise<void> {
+    const told = record.notified[flag] === true
+    record.notified[flag] = active
+    if (active && !told) await this.notify(record, code)
   }
 
   private async count(key: string, record: JobRecord, counter: { kind: Counter; code: NoticeKind }): Promise<void> {
@@ -253,17 +286,9 @@ class JobsService implements Jobs {
 
   private async notify(record: JobRecord, code: NoticeKind): Promise<void> {
     const { job } = record
-    const machine = (await this.options.machines()).find((m) => m.id === record.machineId)
-    const base = { name: job.name, machine: machine?.name ?? record.machineId, progress: progressOf(job) }
-    const extra: Record<NoticeKind, NoticeParams> = {
-      job_failed_more: { fail: job.fail },
-      job_diff_more: { diff: job.diff },
-      job_finished: { fail: job.fail, diff: job.diff },
-      job_failed: { fail: job.fail, diff: job.diff },
-      job_died: { fail: job.fail, diff: job.diff },
-      job_silent: { minutes: Math.floor((this.options.clock.now() - job.activityAt) / MINUTE_MS) },
-    }
-    await this.options.chat.notice(code, { ...base, ...extra[code] }, { notify: true })
+    const { clock, config, chat } = this.options
+    const machine = job.host ?? (await this.options.machines()).find((m) => m.id === record.machineId)?.name ?? record.machineId
+    await chat.notice(code, noticeParams(code, job, machine, clock.now(), config.ticketDays), { notify: true })
   }
 
   private async sweep(): Promise<void> {

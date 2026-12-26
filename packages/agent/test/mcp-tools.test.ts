@@ -36,6 +36,7 @@ const EXPECTED = {
   watch_job: annotated('Watch job', false, false, false, false),
   stop_watching_job: annotated('Stop watching job', false, false, true, false),
   list_jobs: annotated('List watched jobs', true, false, true, false),
+  start_job: annotated('Start job', false, true, false, true),
 }
 
 const snapshot: JobSnapshot = {
@@ -65,7 +66,7 @@ describe('tools/list annotations', () => {
     const client = await connect('scherff-handoff.ts', dir, 't1')
     try {
       const tools = (await client.listTools()).tools
-      expect(tools.map((t) => t.name)).toEqual(['handoff', 'send_file', 'alarm', 'watch_job', 'stop_watching_job', 'list_jobs'])
+      expect(tools.map((t) => t.name)).toEqual(['handoff', 'send_file', 'alarm', 'watch_job', 'stop_watching_job', 'list_jobs', 'start_job'])
       for (const [name, annotations] of Object.entries(EXPECTED)) expect(tools.find((t) => t.name === name)?.annotations).toEqual(annotations)
     } finally {
       await client.close()
@@ -77,7 +78,7 @@ describe('tools/list annotations', () => {
     const client = await connect('scherff-bridge.ts', dir, 't1')
     try {
       const tools = (await client.listTools()).tools
-      expect(tools.map((t) => t.name)).toEqual(['send_file', 'handoff', 'alarm', 'watch_job', 'stop_watching_job', 'list_jobs'])
+      expect(tools.map((t) => t.name)).toEqual(['send_file', 'handoff', 'alarm', 'watch_job', 'stop_watching_job', 'list_jobs', 'start_job'])
       for (const [name, annotations] of Object.entries(EXPECTED)) expect(tools.find((t) => t.name === name)?.annotations).toEqual(annotations)
     } finally {
       await client.close()

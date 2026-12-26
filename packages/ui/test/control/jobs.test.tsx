@@ -65,7 +65,7 @@ test('a closed row keeps progress, the current item and the state in sight and h
   expect(part(row, 'job-progress')).toBe('8 / 23 done')
   expect(part(row, 'job-current')).toBe('frame_0042.png')
   expect(part(row, 'job-state')).toBe(en['jobs.state_running'])
-  expect(row.querySelector('[data-testid=job-bar]')?.getAttribute('data-percent')).toBe('35')
+  expect(row.querySelector('[data-testid=job-bar]')?.getAttribute('data-percent')).toBe('39')
   expect(part(row, 'job-machine')).toBeUndefined()
   expect(row.querySelector('[data-testid=job-archive]')).toBeNull()
 })
@@ -213,4 +213,40 @@ test('section headers are uppercased with the Turkish dotted capital I', async (
   await opened([job(1), job(4, { state: 'finished' }), job(5, { state: 'failed', archivedAt: Date.now() })], 'tr')
   const headings = Array.from(document.querySelectorAll('[role=heading]')).map((h) => h.textContent)
   expect(headings).toContain('BİTEN (1)')
+})
+
+const percent = (row: HTMLElement): string | null | undefined => row.querySelector('[data-testid=job-bar]')?.getAttribute('data-percent')
+
+test('the bar fills when the failed items make up the rest of the total', async () => {
+  const rig = await opened([job(1, { done: 24, fail: 2, total: 26 })])
+  expect(percent(rowOf(rig, 'j1'))).toBe('100')
+})
+
+test('a job out of contact shows that as its state', async () => {
+  const row = rowOf(await opened([job(1, { unreachable: true, silent: true })]), 'j1')
+  expect(part(row, 'job-state')).toStartWith('no contact since ')
+  expect(must(row.querySelector('[data-testid=job-state]')).getAttribute('data-tone')).toBe('warn')
+})
+
+const TRANSFER = { bytes: 3_200_000_000, total: 12_000_000_000, rate: 40_000_000 }
+
+test('a transfer card shows bytes, a bar from bytes, speed and time left', async () => {
+  const row = rowOf(await opened([job(1, { done: 0, total: undefined, transfer: TRANSFER })]), 'j1')
+  expect(part(row, 'job-progress')).toBe('3.2 / 12 GB')
+  expect(percent(row)).toBe('27')
+  expect(part(row, 'job-transfer')).toBe('40 MB/s, about 4 min left')
+})
+
+test('a transfer card without a speed has no speed line', async () => {
+  const row = rowOf(await opened([job(1, { transfer: { ...TRANSFER, rate: 0 } })]), 'j1')
+  expect(part(row, 'job-transfer')).toBeUndefined()
+})
+
+test('a job on another host says where it runs', async () => {
+  const rig = await opened([job(1, { host: 'ai-box' }), job(2)])
+  expect(part(rowOf(rig, 'j1'), 'job-host')).toBe('Runs on: ai-box')
+  expect(part(rowOf(rig, 'j2'), 'job-host')).toBeUndefined()
+  cleanup()
+  const turkish = await opened([job(1, { host: 'ai-box' })], 'tr')
+  expect(part(rowOf(turkish, 'j1'), 'job-host')).toBe('Çalıştığı yer: ai-box')
 })

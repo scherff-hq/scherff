@@ -146,9 +146,9 @@ export function fakeBot(token = FAKE_TOKEN): FakeBot {
   }
 }
 
-export async function waitFor(check: () => boolean, label: string, limitMs = 4000): Promise<void> {
+export async function waitFor(check: () => boolean | Promise<boolean>, label: string, limitMs = 4000): Promise<void> {
   const deadline = Date.now() + limitMs
-  while (!check()) {
+  while (!(await check())) {
     if (Date.now() > deadline) throw new Error(`timed out waiting for ${label}`)
     await Bun.sleep(5)
   }

@@ -40,7 +40,7 @@ describe('bridge tools', () => {
   })
 
   test('the tools are send_file, handoff, alarm and the job tools with required paths', () => {
-    expect(bridgeTools.map((tool) => tool.name)).toEqual(['send_file', 'handoff', 'alarm', 'watch_job', 'stop_watching_job', 'list_jobs'])
+    expect(bridgeTools.map((tool) => tool.name)).toEqual(['send_file', 'handoff', 'alarm', 'watch_job', 'stop_watching_job', 'list_jobs', 'start_job'])
     expect(bridgeTools[0]?.inputSchema.required).toEqual(['path'])
     expect(bridgeTools[1]?.inputSchema.required).toEqual(['note_path'])
   })

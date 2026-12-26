@@ -4,11 +4,12 @@ import { join } from 'node:path'
 import { afterAll, describe, expect, test } from 'bun:test'
 import { runGit, type AgentCore } from '../src/index'
 import { command, dataOf, done, errorOf, first, sendCommand, session, tick, ticks, waitResult, type CoreSetup } from './support/core'
-import { git, repos } from './support/git'
+import { allowRealGitTime, git, repos } from './support/git'
 import { cleanupDirs } from './support/sessions'
 import { SRV_TARGET, favoriteSetup, gate, snapshotFromA, withGit } from './support/sync'
 
 afterAll(cleanupDirs)
+allowRealGitTime()
 
 describe('refusal with a live session', () => {
   test('a live session at the path, in a subfolder or around it refuses syncApply before any git write', async () => {

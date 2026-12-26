@@ -55,7 +55,7 @@ describe('loadHubConfig', () => {
         reconnectTimeoutSeconds: 120,
         runsDays: 60,
       },
-      jobs: { burstSeconds: 60, keepDays: 30 },
+      jobs: { burstSeconds: 60, keepDays: 30, contactLostSeconds: 180, ticketDays: 7, silenceMinutes: 30, checkSeconds: 30 },
       adapters: [],
       plugins: [],
     })
@@ -90,7 +90,7 @@ describe('loadHubConfig', () => {
         reconnectTimeoutSeconds: 20,
         runsDays: null,
       },
-      jobs: { burstSeconds: 15, keepDays: 7 },
+      jobs: { burstSeconds: 15, keepDays: 7, contactLostSeconds: 180, ticketDays: 7, silenceMinutes: 30, checkSeconds: 30 },
       adapters: [{ module: '@scherff/adapter-web', options: { port: 1 } }, { module: '/x/a.ts' }],
       plugins: [{ module: './plugins/a', options: { port: 2 } }, { module: 'some-package' }],
     }
@@ -280,8 +280,15 @@ describe('alarms config', () => {
 
 describe('jobs config', () => {
   test('jobs defaults and overrides', () => {
-    expect(load({}).jobs).toEqual({ burstSeconds: 60, keepDays: 30 })
-    expect(load({ jobs: { burstSeconds: 10 } }).jobs).toEqual({ burstSeconds: 10, keepDays: 30 })
+    expect(load({}).jobs).toEqual({ burstSeconds: 60, keepDays: 30, contactLostSeconds: 180, ticketDays: 7, silenceMinutes: 30, checkSeconds: 30 })
+    expect(load({ jobs: { burstSeconds: 10 } }).jobs).toEqual({
+      burstSeconds: 10,
+      keepDays: 30,
+      contactLostSeconds: 180,
+      ticketDays: 7,
+      silenceMinutes: 30,
+      checkSeconds: 30,
+    })
   })
 
   test('jobs values must be positive whole numbers', () => {

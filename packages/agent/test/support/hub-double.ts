@@ -14,6 +14,7 @@ export interface HubDoubleOptions {
   port?: number
   token?: string
   answerPings?: boolean
+  answerTickets?: boolean
 }
 
 export interface HubDouble {
@@ -32,6 +33,7 @@ interface Data {
 export function startHubDouble(options: HubDoubleOptions = {}): HubDouble {
   const token = options.token ?? 'secret'
   const answerPings = options.answerPings ?? true
+  const answerTickets = options.answerTickets ?? true
   const sockets = new Map<HubConnection, ServerWebSocket<Data>>()
   const double: HubDouble = { port: 0, url: '', upgrades: 0, rejected: 0, connections: [], stop: () => undefined }
   const server: Server<Data> = Bun.serve<Data>({
@@ -72,6 +74,8 @@ export function startHubDouble(options: HubDoubleOptions = {}): HubDouble {
           return
         }
         ws.data.conn.received.push(msg)
+        if (msg.type === 'jobTicketRequest' && msg.op.kind === 'list' && answerTickets)
+          ws.send(JSON.stringify({ type: 'jobTicketReply', requestId: msg.requestId, ok: true, data: { kind: 'list', jobs: [] } }))
       },
       close: (ws) => {
         ws.data.conn.open = false

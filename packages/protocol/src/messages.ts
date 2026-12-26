@@ -21,7 +21,7 @@ import {
   OWN_AGENTS_MAX,
   SYNC_NAME_MAX,
 } from './limits'
-import { jobUpdateSchema } from './jobs'
+import { jobTicketReplySchema, jobTicketRequestSchema, jobUpdateSchema } from './jobs'
 import { memorySettingsMessageSchema, memoryStatusMessageSchema } from './memory'
 import { toolkitSettingsMessageSchema, toolkitStatusMessageSchema } from './toolkit'
 import { ownAgentSchema } from './own-agents'
@@ -237,6 +237,7 @@ export const agentToHubSchema = z.union([
   pluginMessageSchema,
   alarmRequestSchema,
   jobUpdateSchema,
+  jobTicketRequestSchema,
   memoryStatusMessageSchema,
   toolkitStatusMessageSchema,
   pingSchema,
@@ -251,6 +252,7 @@ export const hubToAgentSchema = z.union([
   transcriptOffsetsSchema,
   pluginMessageSchema,
   alarmReplySchema,
+  jobTicketReplySchema,
   memorySettingsMessageSchema,
   toolkitSettingsMessageSchema,
   pingSchema,

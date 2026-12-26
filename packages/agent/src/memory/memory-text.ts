@@ -87,7 +87,7 @@ const MEMORY_RULES_TEXT =
     'In MEMORY.md one work area has one starting line: only the current handoff says START HERE / CONTINUE HERE. When a newer one replaces it, relabel the old line HISTORICAL in the same turn.',
   ].join('\n') + '\n'
 
-const JOBS_RULES_TEXT =
+const EARLIER_JOBS_RULES_TEXT =
   [
     '# Long running work',
     '',
@@ -99,8 +99,27 @@ const JOBS_RULES_TEXT =
     '- If you have the `list_jobs` tool, call it after a handoff to see the jobs the previous session started.',
   ].join('\n') + '\n'
 
+const JOBS_RULES_TEXT =
+  [
+    '# Long running work',
+    '',
+    'Whenever you start work that runs longer than a few minutes (training, batch processing, long builds or test suites, downloads, file copies, migrations), give it a job card. If you have the `start_job` tool, start the work with it: a clear name, the command, the host when it runs on another machine over ssh, and the total if you know it. Do not put the command in the background yourself; `start_job` detaches it and keeps its log. Make the command print one line starting with "DONE " for each finished item, one starting with "FAIL " for each failed item, and the current step in lines starting with "NOW ".',
+    '',
+    '- `watch_job` is only for a job that already runs, or when you do not have `start_job` or it cannot start the job: run the job in the background with its output going to a log file, then call `watch_job` with a clear name, the log path, the pid, the total if you know it, and patterns for the done, fail, diff and current lines that match what the program prints.',
+    '- Do not poll the log yourself to report progress; the job card and its notifications do that for the owner.',
+    '- When the job ends, check the result and report it.',
+    '- If you have the `stop_watching_job` tool, call it when you abandon the job; it closes the card and leaves the job running, so stop the job itself too.',
+    '- If you have the `list_jobs` tool, call it after a handoff to see the jobs the previous session started.',
+  ].join('\n') + '\n'
+
+const withJobs = (section: string): string => `${MEMORY_RULES_TEXT}\n${section}`
+
 export function rulesText(jobs: boolean): string {
-  return jobs ? `${MEMORY_RULES_TEXT}\n${JOBS_RULES_TEXT}` : MEMORY_RULES_TEXT
+  return jobs ? withJobs(JOBS_RULES_TEXT) : MEMORY_RULES_TEXT
+}
+
+export function knownRulesTexts(): string[] {
+  return [rulesText(true), rulesText(false), withJobs(EARLIER_JOBS_RULES_TEXT)]
 }
 
 export const RULES_REFERENCE = '- Follow the memory rules in `~/.claude/scherff-memory-rules.md`.'

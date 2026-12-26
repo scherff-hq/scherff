@@ -32,6 +32,10 @@ Tek bir sahip vardır. Başka kullanıcı, rol ya da paylaşım yoktur. Panele g
 
 Araç takımıyla her makine ayrıca ayrı bir proxy token'ı taşır. Agent'ın `credential` dosyasında ve hub'ın MCP proxy'sine işaret eden sağlayıcı yapılandırma dosyalarında, kip 600 ile durur. Aynı kimlik bilgisi hub'daki `/agent/mcp/<id>` ve `/agent/model/<id>` yollarını açar, başka bir şeyi açmaz. Çalınırsa, yenilenene kadar biri listelediğiniz uzak MCP sunucularını kullanabilir ve API bağlantılarınıza istek gönderebilir; sağlayıcı bunları sizin anahtarınıza faturalar. Hiçbir anahtarı göstermez. İptal edilebilir: Araç takımı ekranındaki "Erişim anahtarını yenile" onu değiştirir, makineyi iptal etmek kaldırır ([toolkit.md](toolkit.md)). Yenilemeden sonra, zaten açık olan API oturumları yeniden açılmalıdır.
 
+## İş anahtarları
+
+`start_job` ile başlatılan her iş için ([jobs.md](jobs.md)) hub, yalnız o işin durumunu `/agent/job/<id>` adresine yazabilen rastgele bir anahtar verir. Anahtar hiçbir şey okuyamaz, başka işe dokunamaz, komut çalıştıramaz; hub da rapor veren betiğe komut göndermez. Hub yalnızca özetini (hash) saklar. İşin çalıştığı makinede anahtar yalnız o kullanıcının okuyabildiği bir dosyadadır (kip 600, klasör 700), hiçbir komut satırında yer almaz ve iş bitip betik raporlamayı tamamlayınca dosya silinir. Anahtar; iş bitince, izleme bırakılınca, `jobs.ticketDays` (7) gün rapor gelmeyince ya da agent'ın makinesi iptal edilince geçersiz olur. İşin komutu ve logu hub'a hiç gönderilmez. `start_job`, agent'ın makinesinde ya da ssh anahtarlarınızla ssh üzerinden istenen kabuk komutunu çalıştırır: Codex çalıştırmadan önce sorar, Claude Code'da izin kurallarınız geçerlidir.
+
 ## Panele giriş
 
 - Sahip parolası en az 12 karakterdir ve argon2id özeti olarak saklanır. Değiştirmek tüm panel oturumlarını kapatır.

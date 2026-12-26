@@ -3,10 +3,11 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync
 import { join } from 'node:path'
 import { checkTarget, checkoutTarget, gitState, pushWip, runGit } from '../src/index'
 import { failureOf } from './support/failure'
-import { SID, SID8, git, repos, type RepoPair } from './support/git'
+import { allowRealGitTime, SID, SID8, git, repos, type RepoPair } from './support/git'
 import { cleanupDirs } from './support/sessions'
 
 afterEach(cleanupDirs)
+allowRealGitTime()
 
 async function commitAndPush(pair: RepoPair, file: string, text: string, message: string): Promise<string> {
   writeFileSync(join(pair.a, file), text)

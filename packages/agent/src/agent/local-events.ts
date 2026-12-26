@@ -1,5 +1,6 @@
-import { JOB_LIST_MAX, sessionLead, type JobOutcome } from '@scherff/protocol'
+import { sessionLead } from '@scherff/protocol'
 import type { AgentCore } from '../core/agent-core'
+import { runJobOp } from '../jobs/job-ops'
 import { hasLiveSession } from '../tmux/keep-awake'
 import type { HubState, LocalApiEvents } from '../local/local-api'
 import type { AgentParts } from './parts'
@@ -36,12 +37,7 @@ export function localEvents(parts: AgentParts, core: () => AgentCore, hubState: 
     onHandoff: (tag, notePath) => core().onHandoff(tag, notePath),
     onHandoffNote: (tag, note) => core().onHandoffNote(tag, note),
     onAlarm: (tag, op) => core().onAlarm(tag, op),
-    onJob: (tag, op) =>
-      Promise.resolve().then(async (): Promise<JobOutcome> => {
-        if (op.kind === 'watch') return await parts.jobs.watch(tag, op)
-        if (op.kind === 'stop') return parts.jobs.stop(op.id)
-        return { ok: true, data: { kind: 'list', jobs: parts.jobs.list().slice(-JOB_LIST_MAX) } }
-      }),
+    onJob: (tag, op) => Promise.resolve().then(() => runJobOp(parts, core, tag, op)),
     onSendFile: (tag, path, caption) => core().offerFile(tag, path, caption),
     hubState,
     listSessions() {

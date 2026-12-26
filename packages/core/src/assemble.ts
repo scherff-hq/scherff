@@ -6,6 +6,7 @@ import { createRecords } from './bus/records'
 import type { Records } from './bus/records'
 import { createAlarms } from './alarms/create-alarms'
 import { createJobs } from './jobs/create-jobs'
+import type { Jobs } from './jobs/create-jobs'
 import { agentUrlOf } from './config/hub-config'
 import type { HubConfig } from './config/hub-config'
 import type { ControlConfig } from './control/common'
@@ -234,7 +235,7 @@ async function buildModules(options: AssembleOptions, base: Base, pluginActions:
     control,
     actions: moduleActions({ input, interactions, guard: { actions: guard.actions() }, control, alarms, jobs, plugins: pluginActions }),
   })
-  return { input, control, alarms, start, backend, hubRepo }
+  return { input, control, alarms, jobs, start, backend, hubRepo }
 }
 
 interface Modules {
@@ -284,8 +285,9 @@ function chatOf(options: AssembleOptions, base: Base, control: Control, relay: M
   return chat
 }
 
-function proxies(options: AssembleOptions, control: Control, relay: ModelRelay): Pick<WsServerOptions, 'mcp' | 'model'> {
+function proxies(options: AssembleOptions, control: Control, relay: ModelRelay, jobs: Jobs): Pick<WsServerOptions, 'mcp' | 'model' | 'job'> {
   return {
+    job: (request, id) => jobs.report(request, id),
     mcp: createMcpProxy({
       settings: options.store.settings,
       tokens: options.store.toolkitTokens,
@@ -302,7 +304,7 @@ export async function assemble(options: AssembleOptions): Promise<Assembled> {
   const failure = log('core')
   const base = await buildBase(options)
   const pluginActions = createPluginActions(log)
-  const { input, control, alarms, start, backend, hubRepo } = await buildModules(options, base, pluginActions)
+  const { input, control, alarms, jobs, start, backend, hubRepo } = await buildModules(options, base, pluginActions)
   const services = pluginServices(options, base, { input, control, start }, pluginActions)
   const host = createAdapterHost({
     store: options.store,
@@ -326,6 +328,7 @@ export async function assemble(options: AssembleOptions): Promise<Assembled> {
     for (const stop of base.detach.splice(0)) stop()
     alarms.stop()
     await alarms.settled()
+    await jobs.settled()
     control.stop()
     await control.settled()
     await base.flow.settled()
@@ -343,7 +346,7 @@ export async function assemble(options: AssembleOptions): Promise<Assembled> {
         base.links.connect(conn)
       },
       http: (req, rest, machine) => serveMemoryGit(req, rest, machine.id, hubRepo),
-      ...proxies(options, control, relay),
+      ...proxies(options, control, relay, jobs),
       onError: failure,
       log: failure,
     })

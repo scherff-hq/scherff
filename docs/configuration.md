@@ -97,7 +97,7 @@ Every key is optional. The keys marked "Santral" are defaults only: the owner ca
 
 ### `jobs`
 
-Every key is optional positive integer. `burstSeconds` (60): failures and differences of one job within this window after the first notice are folded into one notice. `keepDays` (30): jobs are kept in the hub this long after their last update; a running job that is not reported for this long is dropped too.
+Every key is optional positive integer. `burstSeconds` (60): failures and differences of one job within this window after the first notice are folded into one notice. `keepDays` (30): jobs are kept in the hub this long after their last update; a running job that is not reported for this long is dropped too. These are for jobs that report to the hub (`start_job`): `contactLostSeconds` (180): without a report for this long the card shows that there is no contact. `ticketDays` (7): without a report for this long the job is closed as lost and its key stops working. `silenceMinutes` (30): how long a log may stay the same before the job counts as silent, when the job gives no value of its own. `checkSeconds` (30): how often the hub checks these limits.
 
 ## Web adapter options
 

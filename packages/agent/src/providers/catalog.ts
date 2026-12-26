@@ -18,7 +18,9 @@ export interface KnownProvider {
 const AGENT_ROOT = join(import.meta.dir, '..', '..')
 const CODEX_HELPER = join(AGENT_ROOT, 'bin', 'scherff-codex.ts')
 const CODEX_MODE = 'read-only'
-const CODEX_CONFIG = JSON.stringify({ mcp_servers: { scherff: { default_tools_approval_mode: 'approve' } } })
+const CODEX_CONFIG = JSON.stringify({
+  mcp_servers: { scherff: { default_tools_approval_mode: 'approve', tools: { start_job: { approval_mode: 'prompt' } } } },
+})
 const DEVICE_CODE_MS = 900_000
 
 const CODEX_SHARED = ['.codex/sessions', '.codex/archived_sessions', '.codex/config.toml', '.codex/AGENTS.md', '.codex/skills']

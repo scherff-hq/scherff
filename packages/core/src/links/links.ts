@@ -13,6 +13,7 @@ import type {
   ProviderAccount,
   ProviderInfo,
   AlarmReply,
+  JobTicketReply,
   SyncReply,
   ToolkitSettings,
   ToolkitStatus,
@@ -41,6 +42,7 @@ export interface Links extends ProviderLookup {
   trustReply(machineId: string, requestId: string, trust: boolean): boolean
   syncReply(machineId: string, reply: Omit<SyncReply, 'type'>): boolean
   alarmReply(machineId: string, reply: Omit<AlarmReply, 'type'>): boolean
+  jobTicketReply(machineId: string, reply: Omit<JobTicketReply, 'type'>): boolean
   transcriptOffsets(machineId: string, offsets: TranscriptOffsets['offsets']): boolean
   accounts(machineId: string, provider: string): ProviderAccount[]
   usage(machineId: string, provider: string): ReadonlyMap<string, Usage | undefined>
@@ -184,6 +186,12 @@ class HubLinks implements Links {
     const link = this.links.get(machineId)
     if (!link) return false
     return link.conn.send({ type: 'alarmReply', ...reply } as AlarmReply)
+  }
+
+  jobTicketReply(machineId: string, reply: Omit<JobTicketReply, 'type'>): boolean {
+    const link = this.links.get(machineId)
+    if (!link) return false
+    return link.conn.send({ type: 'jobTicketReply', ...reply } as JobTicketReply)
   }
 
   transcriptOffsets(machineId: string, offsets: TranscriptOffsets['offsets']): boolean {

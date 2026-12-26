@@ -53,7 +53,9 @@ describe('installing Codex', () => {
     expect(codex?.cmd).toEqual([process.execPath, '--no-env-file', join(s.dir, pack.entry)])
     expect(codex?.approvalMode).toBe('read-only')
     expect(codex?.env?.INITIAL_AGENT_MODE).toBe('read-only')
-    expect(JSON.parse(codex?.env?.CODEX_CONFIG ?? '')).toEqual({ mcp_servers: { scherff: { default_tools_approval_mode: 'approve' } } })
+    expect(JSON.parse(codex?.env?.CODEX_CONFIG ?? '')).toEqual({
+      mcp_servers: { scherff: { default_tools_approval_mode: 'approve', tools: { start_job: { approval_mode: 'prompt' } } } },
+    })
     expect(readFileSync(join(s.dir, 'bun.lock'), 'utf8')).toBe(readFileSync(join(pack.source, 'bun.lock'), 'utf8'))
     expect(readdirSync(join(s.home, 'providers'))).toEqual(['codex'])
   })

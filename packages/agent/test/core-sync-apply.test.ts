@@ -4,11 +4,12 @@ import { join } from 'node:path'
 import { afterAll, describe, expect, test } from 'bun:test'
 import { runGit } from '../src/index'
 import { command, dataOf, done, errorOf } from './support/core'
-import { git, repos } from './support/git'
+import { allowRealGitTime, git, repos } from './support/git'
 import { cleanupDirs } from './support/sessions'
 import { favoriteSetup, remoteRefs, snapshotFromA, withGit } from './support/sync'
 
 afterAll(cleanupDirs)
+allowRealGitTime()
 
 describe('localWork and syncPrepare', () => {
   test('localWork reports the repo state and is refused outside favorites', async () => {

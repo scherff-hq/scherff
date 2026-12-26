@@ -93,7 +93,7 @@ test('an edit that shrinks deletes the extra chunks and one that grows sends the
   await waitFor(() => bot.of('deleteMessage').length === 2, 'extra chunks deleted')
   expect(bot.of('editMessageText')).toHaveLength(1)
   expect(bot.of('deleteMessage').map((call) => call.params.message_id)).toEqual([1002, 1003])
-  expect(await core.ctx.refs.external('message', m.id)).toBe('1001')
+  await waitFor(async () => (await core.ctx.refs.external('message', m.id)) === '1001', 'ref shortened')
   core.emit({ type: 'message.updated', message: { ...m, notify: true, blocks: [{ type: 'markdown', text: words(1700).slice(0, 6000) }] } })
   await waitFor(() => bot.of('sendMessage').length === 4, 'missing chunk sent')
   expect(bot.of('sendMessage')[3]?.params).toMatchObject({ message_thread_id: 601, disable_notification: true })

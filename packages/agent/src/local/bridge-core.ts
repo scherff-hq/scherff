@@ -42,6 +42,7 @@ export interface BridgeDeps {
 
 export const SEND_FILE_TIMEOUT_MS = FILE_DONE_TIMEOUT_MS + 15_000
 export const JOB_REPLY_TIMEOUT_MS = 15_000
+export const JOB_START_REPLY_TIMEOUT_MS = 90_000
 
 const MAX_BACKOFF_MS = 5000
 const BACKOFF_MS = [1000, 2000, MAX_BACKOFF_MS]
@@ -180,9 +181,12 @@ export class BridgeCore {
     const id = this.deps.newId?.() ?? crypto.randomUUID()
     const msg: BridgeToAgent = { type: 'job', id, op }
     const reply = new Promise<JobOutcome>((resolve) => this.jobs.set(id, resolve))
-    this.timer(() => {
-      this.settleJob(id, JOB_UNANSWERED)
-    }, JOB_REPLY_TIMEOUT_MS)
+    this.timer(
+      () => {
+        this.settleJob(id, JOB_UNANSWERED)
+      },
+      op.kind === 'start' ? JOB_START_REPLY_TIMEOUT_MS : JOB_REPLY_TIMEOUT_MS,
+    )
     this.ws.send(JSON.stringify(msg))
     return reply
   }

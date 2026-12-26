@@ -24,6 +24,7 @@ export interface WsServerOptions {
   http?: (request: Request, rest: string, machine: AuthenticatedMachine) => Promise<Response>
   mcp?: McpProxy
   model?: ModelProxy
+  job?: (request: Request, id: string) => Promise<Response>
   helloTimeoutMs?: number
   idleTimeoutMs?: number
   onError?(e: unknown): void
@@ -45,9 +46,15 @@ export function bearerToken(req: Request): string | undefined {
 
 const MCP_ROUTE = '/mcp/'
 const MODEL_ROUTE = '/model/'
+const JOB_ROUTE = '/job/'
 const OAUTH_DISCOVERY = '/.well-known/oauth-'
 
 type HelloCheck = { kind: 'rejected'; code: number; reason: string } | { kind: 'accepted'; hello: Hello }
+
+function singleSegment(pathname: string, prefix: string): string | undefined {
+  const id = pathname.slice(prefix.length).replace(/\/$/, '')
+  return id === '' || id.includes('/') ? undefined : id
+}
 
 function reject(ws: ServerWebSocket<ConnData>, code: number, reason: string): void {
   ws.data.rejected = true
@@ -131,10 +138,14 @@ export class WsServer {
   }
 
   private proxied(req: Request, srv: Server<ConnData>, path: string, pathname: string): Promise<Response> | Response | undefined {
-    const { mcp, model } = this.opts
+    const { mcp, model, job } = this.opts
     if (mcp !== undefined && pathname.startsWith(`${path}${MCP_ROUTE}`)) {
-      const id = pathname.slice(path.length + MCP_ROUTE.length).replace(/\/$/, '')
-      return id === '' || id.includes('/') ? new Response('not found', { status: 404 }) : mcp(req, id, srv)
+      const id = singleSegment(pathname, `${path}${MCP_ROUTE}`)
+      return id === undefined ? new Response('not found', { status: 404 }) : mcp(req, id, srv)
+    }
+    if (job !== undefined && pathname.startsWith(`${path}${JOB_ROUTE}`)) {
+      const id = singleSegment(pathname, `${path}${JOB_ROUTE}`)
+      return id === undefined ? new Response('not found', { status: 404 }) : job(req, id)
     }
     if (model !== undefined && pathname.startsWith(`${path}${MODEL_ROUTE}`)) {
       const rest = pathname.slice(path.length + MODEL_ROUTE.length)

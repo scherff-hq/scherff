@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { StyleSheet, View } from 'react-native'
-import { data as shown, jobProgress, jobSections, jobState, jobUpdated, perform, ui } from '@scherff/client'
+import { data as shown, jobPercent, jobProgress, jobSections, jobState, jobTransferLine, jobUpdated, perform, ui } from '@scherff/client'
 import type { DashboardState, JobEntry } from '@scherff/client/schemas'
 import { useConfirm } from '../list/Ask'
 import { useAppState, useSession } from '../session'
@@ -10,8 +10,6 @@ import { data } from '../ui/data'
 import { anywhere } from '../chat/text-styles'
 import { ItemRow, TONE_COLOR, itemText } from './ItemRow'
 import { Dbtn, Foldable, None, Section, listStyles } from './parts'
-
-const FULL = 100
 
 function currentTime(): number {
   return Date.now()
@@ -37,13 +35,25 @@ function Buttons({ job }: { job: JobEntry }): React.JSX.Element {
 }
 
 function Bar({ job }: { job: JobEntry }): React.JSX.Element | null {
-  if (job.total === undefined || job.state === 'finished') return null
-  const n = Math.min(FULL, Math.round((job.done / job.total) * FULL))
-  const color = job.state === 'running' ? (job.silent ? tokens.color.warn : tokens.color.accent) : tokens.color.dim
+  const n = jobPercent(job)
+  if (n === undefined || job.state === 'finished') return null
+  const stalled = job.silent || job.unreachable === true
+  const color = job.state === 'running' ? (stalled ? tokens.color.warn : tokens.color.accent) : tokens.color.dim
   return (
     <View testID="job-bar" {...data({ percent: String(n) })} style={styles.track}>
       <View style={[styles.fill, { width: `${String(n)}%`, backgroundColor: color }]} />
     </View>
+  )
+}
+
+function Speed({ job }: { job: JobEntry }): React.JSX.Element | null {
+  const locale = useAppState((state) => state.locale)
+  const line = jobTransferLine(locale, job)
+  if (line === undefined) return null
+  return (
+    <Txt testID="job-transfer" style={itemText.sub}>
+      {line}
+    </Txt>
   )
 }
 
@@ -81,6 +91,11 @@ function Facts({ job }: { job: JobEntry }): React.JSX.Element {
           {job.machineOnline === false ? <Txt style={itemText.warn}>{` (${ui('jobs.offline')})`}</Txt> : null}
         </Txt>
       )}
+      {job.host === undefined ? null : (
+        <Txt testID="job-host" style={[itemText.sub, anywhere]}>
+          {ui('jobs.host', { host: job.host })}
+        </Txt>
+      )}
       <Txt testID="job-updated" style={itemText.sub}>
         {jobUpdated(locale, job, currentTime())}
       </Txt>
@@ -106,6 +121,7 @@ function Row({ job, first }: { job: JobEntry; first: boolean }): React.JSX.Eleme
       actions={<Buttons job={job} />}
     >
       <Bar job={job} />
+      <Speed job={job} />
       {job.current === undefined || job.state === 'finished' ? null : (
         <Txt testID="job-current" style={[styles.current, anywhere]}>
           {job.state === 'running' ? shown(job.current) : ui('jobs.last_seen', { item: job.current })}

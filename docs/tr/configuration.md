@@ -95,7 +95,7 @@ Her anahtar isteğe bağlıdır. "Santral" işaretli anahtarlar yalnızca varsay
 
 ### `jobs`
 
-Her anahtar isteğe bağlı pozitif tam sayıdır. `burstSeconds` (60): bir işin hataları ve farkları, ilk bildirimden sonra bu süre içinde tek bildirimde toplanır. `keepDays` (30): işler son güncellemelerinden sonra hub'da bu kadar tutulur; bu süre boyunca rapor edilmeyen çalışan iş de silinir.
+Her anahtar isteğe bağlı pozitif tam sayıdır. `burstSeconds` (60): bir işin hataları ve farkları, ilk bildirimden sonra bu süre içinde tek bildirimde toplanır. `keepDays` (30): işler son güncellemelerinden sonra hub'da bu kadar tutulur; bu süre boyunca rapor edilmeyen çalışan iş de silinir. Şunlar hub'a rapor veren işler (`start_job`) içindir: `contactLostSeconds` (180): bu süre boyunca rapor gelmezse kart bağlantı olmadığını gösterir. `ticketDays` (7): bu süre boyunca rapor gelmezse iş kayboldu diye kapatılır ve anahtarı geçersiz olur. `silenceMinutes` (30): iş kendi değerini vermediyse, logu ne kadar süre değişmezse sessiz sayılacağı. `checkSeconds` (30): hub'ın bu sınırları ne sıklıkla denetlediği.
 
 ## Web adapter seçenekleri
 

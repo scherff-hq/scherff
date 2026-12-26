@@ -32,6 +32,10 @@ There is one owner. There are no other users, roles or sharing. Anyone who can s
 
 With the Toolkit each machine also holds a separate proxy token. It sits in the agent's `credential` file and in the provider config files that point to the hub's MCP proxy, at mode 600. The same credential opens `/agent/mcp/<id>` and `/agent/model/<id>` on the hub and nothing else. A stolen one lets someone use your listed remote MCP servers and send requests to your API connections, which the provider bills to your key, until it is rotated; it does not reveal any key. It is revocable: "Renew access key" in the Toolkit screen replaces it and revoking the machine removes it ([toolkit.md](toolkit.md)). After a rotation, API sessions that are already open must be reopened.
 
+## Job keys
+
+For each job started with `start_job` ([jobs.md](jobs.md)) the hub issues a random key that can only write the state of that one job, at `/agent/job/<id>`. It cannot read anything, touch another job or run a command, and the hub sends no command back to the reporting script. The hub stores only a hash. On the machine that runs the job the key is in a file only its user can read (mode 600, folder 700), is never part of a command line, and the file is removed when the job has ended and the script is done reporting. The key stops working when the job ends, when watching it is stopped, after `jobs.ticketDays` (7) without a report, or when the agent's machine is revoked. The command and the log of the job are never sent to the hub. `start_job` runs any shell command on the agent's machine or over ssh with your ssh keys: Codex asks before it runs, and in Claude Code your permission rules apply.
+
 ## Signing in to the panel
 
 - The owner password has at least 12 characters and is stored as an argon2id hash. Changing it signs out every panel session.

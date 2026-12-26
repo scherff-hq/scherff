@@ -1,10 +1,12 @@
 import { pluginNoticesTr } from './plugin-notices'
 import { modelNoticesTr } from './model-notices'
+import { jobNoticesTr } from './job-notices'
 import type { NoticeCode } from './keys'
 
 export const tr: Record<NoticeCode, string> = {
   ...pluginNoticesTr,
   ...modelNoticesTr,
+  ...jobNoticesTr,
   session_ended: 'Bu oturum kapalı.',
   session_busy: '⏳ Oturum şu an çalışıyor, bitince tekrar dokun',
   awaiting_answer: '🔐 Önce bekleyen soruyu/izni cevapla.',
@@ -319,17 +321,6 @@ export const tr: Record<NoticeCode, string> = {
   alarm_delivery_unknown: 'Alarmın oturuma ulaşıp ulaşmadığı bilinmiyor, bu yüzden yeniden gönderilmedi',
   alarm_target_gone: 'Hedef makine ya da konuşma artık yok',
   alarm_bad_limits: 'Bu alarm sınırları geçerli değil',
-  job_failed_more: '❌ {machine} makinesindeki "{name}" işi: şu ana kadar {fail} başarısız ({progress} tamamlandı)',
-  job_diff_more: '⚠️ {machine} makinesindeki "{name}" işi: şu ana kadar {diff} farklı ({progress} tamamlandı)',
-  job_failed: '❌ {machine} makinesindeki "{name}" işi hatalarla bitti: {progress} tamamlandı, {fail} başarısız, {diff} farklı',
-  job_finished: '✅ {machine} makinesindeki "{name}" işi bitti: {progress} tamamlandı, {fail} başarısız, {diff} farklı',
-  job_died: '💀 {machine} makinesindeki "{name}" işi bitmeden durdu: {progress} tamamlandı, {fail} başarısız, {diff} farklı',
-  job_silent: '🔇 {machine} makinesindeki "{name}" işi {minutes} dk boyunca günlüğe hiçbir şey yazmadı ({progress} tamamlandı)',
-  job_bad_pattern: 'Bu satır deseni geçerli bir düzenli ifade değil',
-  job_bad_path: 'İş yolu mutlak bir yol olmalı',
-  job_unknown: 'Böyle bir iş yok',
-  job_running: 'Çalışan iş kaldırılamaz; arşivle ya da bitmesini bekle',
-  job_limit: 'Bu makinede zaten çok fazla iş izleniyor',
   memory_hub_git_missing: "Hub üzerinde git kurulu değil, bu yüzden hafıza Scherff'te tutulamaz",
   memory_handover_no_machine: 'Hafızası eşitlenmiş çevrimiçi bir makine yok, bu yüzden hafıza şimdi yeni depoya taşınamaz',
   memory_hub_retired: 'Hafıza deponuza taşındığından beri Scherff kopyası salt okunur; önce onu kaldırın',

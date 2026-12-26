@@ -17,10 +17,11 @@ import {
   type RunGit,
 } from '../src/index'
 import { failureOf } from './support/failure'
-import { git, repos } from './support/git'
+import { allowRealGitTime, git, repos } from './support/git'
 import { cleanupDirs } from './support/sessions'
 
 afterEach(cleanupDirs)
+allowRealGitTime()
 
 describe('sync refs', () => {
   test('names the ref by machine and branch', () => {

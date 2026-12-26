@@ -9,6 +9,7 @@ import {
   type AlarmOp,
   type AlarmOutcome,
   type HookEvent,
+  type JobTicketOp,
   type HubToAgent,
   type MemoryStatus,
   type ToolkitStatus,
@@ -38,23 +39,13 @@ import { Rollover } from './rollover'
 import type { RolloverConfig } from './rollover-text'
 import { SubagentRollover } from './subagent-rollover'
 import { AlarmRequests } from './alarms'
+import { JobTickets, type JobTicketOutcome } from './job-tickets'
 import { SyncService } from './sync'
 import { reportCost } from './cost-report'
 import { TranscriptStreams } from './transcripts'
 import { TrustRequests } from './trust'
+import { usageMessage } from './usage-message'
 import type { FileResult, HandoffResult } from '../local/results'
-
-type UsageMessage = Extract<AgentToHub, { type: 'usage' }>
-
-function usageMessage(all: UsageEntry[]): UsageMessage {
-  const entries: UsageMessage['entries'] = []
-  const providerEntries: NonNullable<UsageMessage['providerEntries']> = []
-  for (const { provider, ...rest } of all) {
-    if (provider === undefined) entries.push(rest)
-    else providerEntries.push({ provider, ...rest })
-  }
-  return providerEntries.length === 0 ? { type: 'usage', entries } : { type: 'usage', entries, providerEntries }
-}
 
 export class AgentCore {
   private transport: AgentSide | undefined
@@ -68,6 +59,7 @@ export class AgentCore {
   private readonly transcripts: TranscriptStreams
   private readonly sync: SyncService
   private readonly alarms: AlarmRequests
+  private readonly tickets: JobTickets
   private readonly trusts: TrustRequests
   private readonly files: FileService
   private readonly accounts: AccountService
@@ -101,6 +93,7 @@ export class AgentCore {
     this.sync = new SyncService(ctx, guard)
     this.alarms = new AlarmRequests(ctx, deps.alarmReplyTimeoutMs)
     this.trusts = new TrustRequests(ctx)
+    this.tickets = new JobTickets(ctx)
     this.files = new FileService(ctx)
     this.accounts = new AccountService(ctx)
     this.rollover = new Rollover(ctx, (tag) => subagentsOf(ctx, this.transcripts, tag)?.runningCount ?? 0)
@@ -357,6 +350,10 @@ export class AgentCore {
     return this.alarms.request(tag, op)
   }
 
+  onJobTicket(tag: string, op: JobTicketOp): Promise<JobTicketOutcome> {
+    return this.tickets.request(tag, op)
+  }
+
   requestTrust(cwd: string, signal: AbortSignal): Promise<boolean | undefined> {
     return this.trusts.request(cwd, signal)
   }
@@ -401,6 +398,7 @@ export class AgentCore {
     this.sync.release()
     this.alarms.release()
     this.trusts.release()
+    this.tickets.release()
     this.transcripts.forgetOffsets()
   }
 
@@ -414,6 +412,9 @@ export class AgentCore {
         return
       case 'alarmReply':
         this.alarms.settle(msg)
+        return
+      case 'jobTicketReply':
+        this.tickets.settle(msg)
         return
       case 'trustReply':
         this.trusts.settle(msg.requestId, msg.trust)

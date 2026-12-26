@@ -41,6 +41,7 @@ const scopes = new AsyncLocalStorage<object>()
 ;(globalThis as Record<symbol, unknown>)[Symbol.for('scherff.testScope')] = scopes
 
 const pgUrl = process.env.SCHERFF_TEST_PG_URL
+const PG_TIMEOUT_MS = 20_000
 const requirePg = process.env.SCHERFF_REQUIRE_PG === '1'
 
 async function withEnv(kind: StoreEnv['kind'], fn: (env: StoreEnv) => Promise<void>): Promise<void> {
@@ -90,7 +91,7 @@ async function withEnv(kind: StoreEnv['kind'], fn: (env: StoreEnv) => Promise<vo
 export function eachStore(name: string, fn: (env: StoreEnv) => Promise<void>, timeoutMs?: number): void {
   test(`${name} [sqlite]`, () => withEnv('sqlite', fn), timeoutMs)
   if (pgUrl !== undefined) {
-    test(`${name} [postgres]`, () => withEnv('postgres', fn), timeoutMs)
+    test(`${name} [postgres]`, () => withEnv('postgres', fn), timeoutMs ?? PG_TIMEOUT_MS)
   } else if (requirePg) {
     test(`${name} [postgres]`, () => {
       throw new Error('SCHERFF_REQUIRE_PG=1 but SCHERFF_TEST_PG_URL is not set')

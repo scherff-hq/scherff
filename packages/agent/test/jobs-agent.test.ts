@@ -65,6 +65,7 @@ describe('jobs through the agent', () => {
     appendFileSync(log, 'PASS b\n')
     const again = await runAgent(hub, { home: run.home })
     cleanups.push(() => again.stop())
+    await waitFor(() => hub.connections[1]?.open === true)
     const second = await openBridge(localEndpoint(again.home), 'tag-b')
     second.ws.send(JSON.stringify({ type: 'job', id: 'x2', op: { kind: 'list' } }))
     await waitFor(() => second.received.some((m) => m.type === 'job_result'))

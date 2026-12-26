@@ -199,6 +199,73 @@ describe('finishing', () => {
   })
 })
 
+describe('ending with failed or missing items', () => {
+  const lines = (done: number, fail: number): string => 'PASS x\n'.repeat(done) + 'FAIL y\n'.repeat(fail)
+
+  test('failed items count as processed, so the job ends without waiting', async () => {
+    const rig = jobRig()
+    rig.files.write(LOG, lines(24, 2))
+    await started(rig, { total: 26 })
+    await rig.watcher.tick()
+    await rig.watcher.tick()
+    expect(last(rig)).toMatchObject({ state: 'failed', done: 24, fail: 2 })
+    expect(last(rig).reason).toBeUndefined()
+  })
+
+  test('a result file waits for lines whose scan timed out', async () => {
+    const rig = jobRig()
+    rig.files.write(LOG, lines(2, 0))
+    const scan = rig.scan
+    rig.scan = () => Promise.resolve(undefined)
+    await started(rig, { total: 2, resultPath: '/w/result.json' })
+    rig.files.write('/w/result.json', '{}')
+    await rig.watcher.tick()
+    expect(rig.watcher.list()[0]?.state).toBe('running')
+    rig.scan = scan
+    for (let i = 0; i < 3; i++) await rig.watcher.tick()
+    expect(last(rig)).toMatchObject({ state: 'finished', done: 2 })
+  })
+
+  test('a result file with items missing ends as failed and incomplete, and stays so after a restart', async () => {
+    const rig = jobRig()
+    rig.files.write(LOG, lines(2, 0))
+    await started(rig, { total: 7, resultPath: '/w/result.json' })
+    rig.files.write('/w/result.json', '{}')
+    await rig.watcher.tick()
+    expect(last(rig)).toMatchObject({ state: 'failed', reason: 'incomplete', done: 2 })
+    expect(jobRig({}, rig).watcher.list()[0]?.reason).toBe('incomplete')
+  })
+
+  test('a result file without a total means finished', async () => {
+    const rig = jobRig()
+    rig.files.write(LOG, lines(2, 0))
+    await started(rig, { resultPath: '/w/result.json' })
+    rig.files.write('/w/result.json', '{}')
+    await rig.watcher.tick()
+    expect(last(rig).state).toBe('finished')
+  })
+
+  test('a result file does not end the job before the whole log was read', async () => {
+    const rig = jobRig({ readBudgetBytes: 64 })
+    rig.files.write(LOG, '')
+    await started(rig, { total: 40, resultPath: '/w/result.json' })
+    rig.files.append(LOG, `${lines(39, 0)}PASS last`)
+    rig.files.write('/w/result.json', '{}')
+    for (let i = 0; i < 12; i++) await rig.watcher.tick()
+    expect(last(rig)).toMatchObject({ state: 'finished', done: 40 })
+  })
+
+  test('a pid that exited below the total still means died', async () => {
+    const rig = jobRig()
+    rig.alive.add(4242)
+    rig.files.write(LOG, lines(1, 1))
+    await started(rig, { total: 5, pid: 4242 })
+    rig.alive.delete(4242)
+    await rig.watcher.tick()
+    expect(last(rig)).toMatchObject({ state: 'died', done: 1, fail: 1 })
+  })
+})
+
 describe('silence', () => {
   test('the job turns silent after the limit and clears when the log grows again', async () => {
     const rig = jobRig({ silenceMinutes: 10 })

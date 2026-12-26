@@ -78,6 +78,10 @@ export const alarmsConfigSchema = z
 export const jobsConfigSchema = z.object({
   burstSeconds: z.number().int().positive().default(60),
   keepDays: z.number().int().positive().default(30),
+  contactLostSeconds: z.number().int().positive().default(180),
+  ticketDays: z.number().int().positive().default(7),
+  silenceMinutes: z.number().int().positive().default(30),
+  checkSeconds: z.number().int().positive().default(30),
 })
 
 export const adapterEntrySchema = z.object({

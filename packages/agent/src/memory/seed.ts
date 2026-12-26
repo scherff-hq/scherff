@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync, appendFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { GEMINI_FILE, GEMINI_TEXT, GITIGNORE_TEXT, RULES_FILE, RULES_REFERENCE, rulesText } from './memory-text'
+import { GEMINI_FILE, GEMINI_TEXT, GITIGNORE_TEXT, RULES_FILE, RULES_REFERENCE, knownRulesTexts, rulesText } from './memory-text'
 
 export interface SeedOptions {
   gitignore: boolean
@@ -30,7 +30,7 @@ export function seedFiles(dir: string, options: SeedOptions): string[] {
   const written: string[] = []
   if (options.gitignore) writeAbsent(dir, '.gitignore', GITIGNORE_TEXT, written)
   writeAbsent(dir, GEMINI_FILE, GEMINI_TEXT, written)
-  if (options.rules) writeOwned(dir, RULES_FILE, rulesText(options.jobs), [rulesText(true), rulesText(false)], written)
+  if (options.rules) writeOwned(dir, RULES_FILE, rulesText(options.jobs), knownRulesTexts(), written)
   return written
 }
 

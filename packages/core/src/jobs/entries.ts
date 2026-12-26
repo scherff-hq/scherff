@@ -1,7 +1,18 @@
 import { JOB_LIST_MAX } from '@scherff/protocol'
+import type { JobSnapshot } from '@scherff/protocol'
 import type { JobEntry } from '@scherff/sdk'
 import type { Machine } from '../wire/machine-registry'
 import type { JobRecord } from './record'
+
+function reportedFields(job: JobSnapshot): Partial<JobEntry> {
+  return {
+    ...(job.exitCode === undefined ? {} : { exitCode: job.exitCode }),
+    ...(job.reason === undefined ? {} : { reason: job.reason }),
+    ...(job.unreachable === undefined ? {} : { unreachable: job.unreachable }),
+    ...(job.host === undefined ? {} : { host: job.host }),
+    ...(job.transfer === undefined ? {} : { transfer: job.transfer }),
+  }
+}
 
 export function jobEntries(records: JobRecord[], machines: Machine[], isOnline: (machineId: string) => boolean): JobEntry[] {
   const entries = records
@@ -12,7 +23,7 @@ export function jobEntries(records: JobRecord[], machines: Machine[], isOnline: 
       return {
         id: job.id,
         machineId,
-        machineOnline: isOnline(machineId),
+        ...(record.remote === undefined ? { machineOnline: isOnline(machineId) } : {}),
         ...(machine === undefined ? {} : { machineName: machine.name }),
         ...(record.conversationId === undefined ? {} : { conversationId: record.conversationId }),
         name: job.name,
@@ -22,6 +33,7 @@ export function jobEntries(records: JobRecord[], machines: Machine[], isOnline: 
         diff: job.diff,
         ...(job.total === undefined ? {} : { total: job.total }),
         ...(job.current === undefined ? {} : { current: job.current }),
+        ...reportedFields(job),
         silent: job.silent,
         ...(record.archivedAt === undefined ? {} : { archivedAt: record.archivedAt }),
         startedAt: job.startedAt,
