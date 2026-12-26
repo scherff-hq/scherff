@@ -14,6 +14,7 @@ import { floating } from '../shell/floating'
 import { tokens } from '../theme/tokens'
 import { slopFor } from '../list/touch'
 import { Icon } from '../ui/Icon'
+import { HeadQuota } from './HeadQuota'
 import { Tip } from './Tip'
 import { useKeyboard } from '../ui/keyboard'
 import { useSafeInsets } from '../ui/safe'
@@ -129,7 +130,9 @@ export function Head({ id, actions, icons }: { id: string; actions?: ReactNode; 
         <Txt testID="chat-sub" numberOfLines={1} style={[styles.sub, info.live && { color: tokens.color.accentL }]}>
           {info.sub}
         </Txt>
+        <HeadQuota id={id} place="below" />
       </View>
+      <HeadQuota id={id} place="beside" />
       {actions === undefined ? null : (
         <ScrollView
           horizontal

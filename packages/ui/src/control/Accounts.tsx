@@ -1,8 +1,10 @@
+import { useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 import { data as shown, perform, setLogin, ui } from '@scherff/client'
 import type { QuotaWatch } from '@scherff/client'
 import type { DashboardState } from '@scherff/client/schemas'
-import { compact, useLayout } from '../layout'
+import { Segments } from '../flows/Choice'
+import { useLayout } from '../layout'
 import { useConfirm } from '../list/Ask'
 import { useCollapsed } from '../list/collapsedStore'
 import { growing, slopFor } from '../list/touch'
@@ -21,7 +23,7 @@ type Machine = DashboardState['machines'][number]
 type Account = Machine['accounts'][string][number]
 type Which = { add: true } | { accountId: string } | undefined
 
-const NARROW_MAX = 760
+const USUAL = 'claude'
 const MIN_ROW_WIDTH = 320
 
 function providerLabel(machine: Machine, provider: string): string {
@@ -78,7 +80,6 @@ interface RowProps {
 function AccountRow({ machine, provider, account, quota }: RowProps & { quota: QuotaWatch }): React.JSX.Element {
   const session = useSession()
   const confirm = useConfirm()
-  const narrow = compact(useLayout(), NARROW_MAX)
   const more = useMore()
   const usage =
     account.loggedOut === true && account.usage === undefined ? null : <AccountUsage machine={machine} provider={provider} account={account} quota={quota} />
@@ -91,11 +92,10 @@ function AccountRow({ machine, provider, account, quota }: RowProps & { quota: Q
         {account.isDefault ? <Tag testID="account-default">{ui('control.default')}</Tag> : null}
         {account.usage?.plan === undefined ? null : <Tag testID="account-plan">{shown(account.usage.plan)}</Tag>}
         <View style={styles.space} />
-        {narrow ? null : usage}
         <AccountLogin machine={machine} provider={provider} account={account} />
         {account.removable ? <More name={account.label} open={more.open} onPress={more.toggle} /> : <View style={styles.noMore} />}
       </View>
-      {narrow ? usage : null}
+      {usage}
       {more.open ? (
         <Actions>
           <Dbtn
@@ -137,13 +137,31 @@ export async function startAddAccount(session: Session, machine: Machine, provid
   if (ok) setLogin(session.state, { machineId: machine.id, provider, label: providerLabel(machine, provider), kind: 'account' })
 }
 
-function MachineButtons({ machine }: { machine: Machine }): React.JSX.Element | null {
+function subscriptions(machine: Machine, provider: string): Account[] {
+  return (machine.accounts[provider] ?? []).filter((account) => account.api === undefined)
+}
+
+function needsLogin(machine: Machine, provider: string): boolean {
+  return machine.online && hasLogin(machine, provider) && (machine.accounts[provider]?.length ?? 0) === 0
+}
+
+function listedProviders(machines: Machine[]): { id: string; label: string }[] {
+  const found = new Map<string, string>()
+  for (const machine of machines) {
+    const ids = [...new Set([...machine.providers.map((entry) => entry.id), ...Object.keys(machine.accounts)])]
+    for (const id of ids) if (!found.has(id) && (subscriptions(machine, id).length > 0 || needsLogin(machine, id))) found.set(id, providerLabel(machine, id))
+    for (const entry of installableProviders(machine)) if (!found.has(entry.id)) found.set(entry.id, entry.label)
+  }
+  return [...found].map(([id, label]) => ({ id, label }))
+}
+
+function MachineButtons({ machine, provider }: { machine: Machine; provider: string }): React.JSX.Element | null {
   const session = useSession()
   if (!machine.online) return null
   return (
     <>
       {machine.providers
-        .filter((entry) => entry.capabilities.login && (machine.accounts[entry.id]?.length ?? 0) === 0)
+        .filter((entry) => entry.id === provider && needsLogin(machine, entry.id))
         .map((entry) => (
           <Dbtn
             key={`login-${entry.id}`}
@@ -155,18 +173,20 @@ function MachineButtons({ machine }: { machine: Machine }): React.JSX.Element | 
             onPress={() => startProviderLogin(session, machine, entry.id)}
           />
         ))}
-      {(machine.installable ?? []).map((entry) => (
-        <Dbtn
-          key={`install-${entry.id}`}
-          small
-          style={styles.shrink}
-          testID="machine-install"
-          kind={entry.id}
-          pending={machine.installing?.includes(entry.id) === true}
-          label={ui('control.install_provider', { provider: entry.label })}
-          onPress={() => perform(session, { type: 'provider.install', machineId: machine.id, provider: entry.id })}
-        />
-      ))}
+      {installableProviders(machine)
+        .filter((entry) => entry.id === provider)
+        .map((entry) => (
+          <Dbtn
+            key={`install-${entry.id}`}
+            small
+            style={styles.shrink}
+            testID="machine-install"
+            kind={entry.id}
+            pending={machine.installing?.includes(entry.id) === true}
+            label={ui('control.install_provider', { provider: entry.label })}
+            onPress={() => perform(session, { type: 'provider.install', machineId: machine.id, provider: entry.id })}
+          />
+        ))}
     </>
   )
 }
@@ -208,54 +228,54 @@ function MachineHead({ machine, open, onToggle }: { machine: Machine; open: bool
 
 function MachineBlock({
   machine,
+  provider,
   first,
   quota,
   closed,
   onToggle,
 }: {
   machine: Machine
+  provider: string
   first: boolean
   quota: QuotaWatch
   closed: boolean
   onToggle: () => void
 }): React.JSX.Element {
   const cramped = useLayout().width < MIN_ROW_WIDTH
-  const groups = Object.entries(machine.accounts)
-    .map(([provider, accounts]) => ({ provider, accounts: accounts.filter((account) => account.api === undefined) }))
-    .filter((group) => group.accounts.length > 0)
+  const accounts = subscriptions(machine, provider)
   return (
     <>
       <View testID="machine" {...data({ id: machine.id })} style={[styles.machine, cramped && styles.machineWrap, !first && styles.machineNext]}>
-        <MachineHead machine={machine} open={!closed} onToggle={groups.length === 0 ? undefined : onToggle} />
-        <MachineButtons machine={machine} />
+        <MachineHead machine={machine} open={!closed} onToggle={accounts.length === 0 ? undefined : onToggle} />
+        <MachineButtons machine={machine} provider={provider} />
       </View>
-      {closed
-        ? null
-        : groups.map(({ provider, accounts }) => (
-            <View key={provider}>
-              {groups.length < 2 ? null : (
-                <Txt testID="account-provider" style={styles.provider}>
-                  {shown(providerLabel(machine, provider))}
-                </Txt>
-              )}
-              {accounts.map((account) => (
-                <AccountRow key={account.id} machine={machine} provider={provider} account={account} quota={quota} />
-              ))}
-            </View>
-          ))}
+      {closed ? null : accounts.map((account) => <AccountRow key={account.id} machine={machine} provider={provider} account={account} quota={quota} />)}
     </>
   )
 }
 
 export function MachineList({ dashboard, quota }: { dashboard: DashboardState; quota: QuotaWatch }): React.JSX.Element {
   const collapsed = useCollapsed()
+  const [picked, setPicked] = useState(USUAL)
+  const providers = listedProviders(dashboard.machines)
+  const provider = (providers.find((entry) => entry.id === picked) ?? providers.find((entry) => entry.id === USUAL) ?? providers[0])?.id ?? USUAL
   if (dashboard.machines.length === 0) return <None>{ui('control.no_machines')}</None>
   return (
     <View style={styles.list}>
+      {providers.length < 2 ? null : (
+        <Segments
+          id="quota-provider"
+          label={ui('new.provider')}
+          options={providers.map((entry) => ({ value: entry.id, label: entry.label }))}
+          value={provider}
+          onChange={setPicked}
+        />
+      )}
       {dashboard.machines.map((machine, at) => (
         <MachineBlock
           key={machine.id}
           machine={machine}
+          provider={provider}
           first={at === 0}
           quota={quota}
           closed={collapsed.has('quota', machine.id)}
@@ -279,7 +299,6 @@ const styles = StyleSheet.create({
   name: { fontWeight: '600', flexShrink: 1, minWidth: 0 },
   state: { color: tokens.color.dim, fontSize: 13, lineHeight: 17.0625, flexGrow: 1, flexShrink: 0 },
   shrink: { flexShrink: 1, minWidth: 0 },
-  provider: { color: tokens.color.accentL, fontSize: 13, lineHeight: 17.0625, fontWeight: '600', marginTop: 10, marginBottom: 2 },
   account: { gap: 2, paddingVertical: 5, borderTopWidth: 1, borderTopColor: tokens.color.line },
   head: { flexDirection: 'row', alignItems: 'center', gap: 8, minWidth: 0, ...growing(34) },
   label: { minWidth: 0, flexShrink: 1 },

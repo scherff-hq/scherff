@@ -1,3 +1,4 @@
+import { pickProvider } from '../control/support'
 import { afterEach, expect, test } from 'bun:test'
 import { act } from 'react'
 import { cleanup } from '@testing-library/react'
@@ -40,6 +41,7 @@ async function account(rig: ControlRig): Promise<void> {
 }
 
 async function provider(rig: ControlRig): Promise<void> {
+  pickProvider(rig, 'gemini')
   rig.press(loginButton(rig, 'machine-provider-login'))
   await flush()
 }

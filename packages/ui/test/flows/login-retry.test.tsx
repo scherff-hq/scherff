@@ -1,3 +1,4 @@
+import { pickProvider } from '../control/support'
 import { afterEach, expect, test } from 'bun:test'
 import { cleanup } from '@testing-library/react'
 import { setUiLocale } from '@scherff/client'
@@ -28,6 +29,7 @@ async function addGemini(rig: ControlRig): Promise<void> {
 }
 
 async function accountLogin(rig: ControlRig): Promise<void> {
+  pickProvider(rig, 'gemini')
   const found = rig.by('account', 'id', 'e5f6a7b8')?.querySelector('[data-testid=account-login]')
   if (found === null || found === undefined) throw new Error('no account login')
   rig.press(found as HTMLElement)

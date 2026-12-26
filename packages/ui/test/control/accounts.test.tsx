@@ -1,7 +1,8 @@
 import { afterEach, expect, test } from 'bun:test'
 import { cleanup } from '@testing-library/react'
 import { en, setUiLocale } from '@scherff/client'
-import { CAPS, CLAUDE, controlRig as baseRig, dashboard, flush, machines, openMore } from './support'
+import { CAPS, CLAUDE, controlRig as baseRig, dashboard, flush, machines, openMore, pickProvider } from './support'
+import type { ControlRig } from './support'
 import { must } from '../list/support'
 
 const controlRig = (options: Parameters<typeof baseRig>[0] = {}) => baseRig({ section: 'quota', ...options })
@@ -24,6 +25,9 @@ function bars(el: HTMLElement | undefined): (string | null)[][] {
     bar.getAttribute('data-percent'),
   ])
 }
+
+const tabs = (rig: ControlRig): (string | null)[][] =>
+  [...(rig.all('quota-provider')[0]?.querySelectorAll('[data-testid=choice]') ?? [])].map((tab) => [tab.textContent, tab.getAttribute('data-on')])
 
 const GEMINI = { id: 'gemini', label: 'Gemini', capabilities: { ...CAPS, accounts: false, login: true } }
 const geminiUsage = { limits: [{ id: 'g', label: 'Gemini Models', window: 'weekly' as const, utilization: 99.54, resetsAt: '2026-12-14T09:15:41Z' }] }
@@ -76,6 +80,7 @@ test('removing an account asks first and sends confirm only after the answer', a
 
 test('a logged out gemini row shows a login button that starts the provider login', async () => {
   const rig = await geminiRig({ gemini: [{ id: 'default', label: 'default', isDefault: true, removable: false, loggedOut: true }] })
+  pickProvider(rig, 'gemini')
   expect(rig.by('account', 'id', 'default')?.querySelectorAll('[data-testid=usage-bar]').length).toBe(0)
   rig.press('account-login')
   await flush()
@@ -87,12 +92,14 @@ test('a logged out gemini row shows a login button that starts the provider logi
 
 test('a signed in gemini row shows one bar per limit and no login button', async () => {
   const rig = await geminiRig({ gemini: [{ id: 'default', label: 'a@example.com', isDefault: true, removable: false, loggedIn: true, usage: geminiUsage }] })
+  pickProvider(rig, 'gemini')
   expect(bars(rig.by('account', 'id', 'default'))).toEqual([['weekly', 'Gemini Models', '100']])
   expect(rig.all('account-login').length).toBe(0)
 })
 
 test('falls back to the provider login button when no rows are listed', async () => {
   const rig = await geminiRig({ claude: [{ id: 'a1', label: 'main@x', isDefault: true, removable: false }] })
+  pickProvider(rig, 'gemini')
   expect(rig.all('machine-provider-login').map((el) => el.getAttribute('data-kind'))).toEqual(['gemini'])
 })
 
@@ -104,17 +111,30 @@ test('a claude row with a Fable limit draws two bars', async () => {
   ])
 })
 
-test('accounts are grouped under their agent when the machine lists more than one', async () => {
-  const rig = await geminiRig({
-    claude: [{ id: 'a1', label: 'same@x', isDefault: false, removable: true }],
-    gemini: [{ id: 'default', label: 'same@x', isDefault: true, removable: false }],
-  })
-  expect(rig.all('account-provider').map((el) => el.textContent)).toEqual(['Claude', 'Gemini'])
+test('one agent is shown at a time, Claude first, and picking another one swaps the accounts', async () => {
+  const rig = await geminiRig(
+    {
+      gemini: [{ id: 'g1', label: 'same@x', isDefault: true, removable: false }],
+      claude: [{ id: 'a1', label: 'same@x', isDefault: false, removable: true }],
+    },
+    [GEMINI, CLAUDE],
+  )
+  expect(tabs(rig)).toEqual([
+    ['Gemini', 'false'],
+    ['Claude', 'true'],
+  ])
+  expect([rig.by('account', 'id', 'a1') !== undefined, rig.by('account', 'id', 'g1') !== undefined]).toEqual([true, false])
+  pickProvider(rig, 'gemini')
+  expect([rig.by('account', 'id', 'a1') !== undefined, rig.by('account', 'id', 'g1') !== undefined]).toEqual([false, true])
 })
 
-test('rows carry no provider name when only one provider has accounts', async () => {
-  const rig = await geminiRig({ claude: [{ id: 'a1', label: 'main@x', isDefault: true, removable: false }] })
-  expect(rig.all('account-provider').length).toBe(0)
+test('without Claude the first agent is open, and a single agent needs no tabs', async () => {
+  const [first] = machines()
+  if (first === undefined) throw new Error('machine')
+  const gemini = { ...first, accounts: { gemini: [{ id: 'g1', label: 'a@x', isDefault: true, removable: false }] }, providers: [GEMINI] }
+  const rig = await controlRig({ dashboard: dashboard({ machines: [gemini] }) })
+  expect(tabs(rig)).toEqual([])
+  expect(rig.by('account', 'id', 'g1')).toBeDefined()
 })
 
 const GEMINI_ACCOUNTS = { ...GEMINI, capabilities: { ...CAPS, accounts: true, login: true } }
@@ -130,6 +150,7 @@ test('a logged out gemini account row logs that account in', async () => {
     { gemini: [geminiTwo.gemini[0], { id: 'e5f6a7b8', label: 'b@example.com', isDefault: false, removable: true, loggedOut: true }] },
     [CLAUDE, GEMINI_ACCOUNTS],
   )
+  pickProvider(rig, 'gemini')
   rig.press(must(rig.by('account', 'id', 'e5f6a7b8')?.querySelector<HTMLElement>('[data-testid=account-login]')))
   await flush()
   expect(rig.intents()).toEqual([{ type: 'provider.login', machineId: 'm1', provider: 'gemini', accountId: 'e5f6a7b8' }])
@@ -137,6 +158,7 @@ test('a logged out gemini account row logs that account in', async () => {
 
 test('removing a gemini account names its provider', async () => {
   const rig = await geminiRig(geminiTwo, [CLAUDE, GEMINI_ACCOUNTS])
+  pickProvider(rig, 'gemini')
   rig.answers.confirm = true
   openMore(rig, rig.by('account', 'id', 'e5f6a7b8'))
   rig.press(must(rig.by('account', 'id', 'e5f6a7b8')?.querySelector<HTMLElement>('[data-testid=account-remove]')))
@@ -152,6 +174,7 @@ function installRig(patch: { installable?: { id: string; label: string }[]; inst
 
 test('an online machine shows one install button per installable provider and the click asks the hub', async () => {
   const rig = await installRig({ installable: [{ id: 'gemini', label: 'Gemini' }] })
+  pickProvider(rig, 'gemini')
   expect(rig.all('machine-install').map((b) => [b.getAttribute('data-kind'), b.textContent])).toEqual([
     ['gemini', en['control.install_provider'].replace('{provider}', 'Gemini')],
   ])
@@ -172,6 +195,7 @@ test('the machine rows carry no add account buttons any more', async () => {
 
 test('an install that is running shows its button as pending and disabled', async () => {
   const rig = await installRig({ installable: [{ id: 'gemini', label: 'Gemini' }], installing: ['gemini'] })
+  pickProvider(rig, 'gemini')
   const button = rig.one('machine-install')
   expect(button.getAttribute('aria-disabled')).toBe('true')
   expect(button.querySelector('[data-testid=spinner]')).not.toBeNull()
@@ -187,6 +211,7 @@ test('no install button when nothing is installable, when the list is missing, o
 
 test('once Gemini is installed the install button is gone and its normal login button shows up by itself', async () => {
   const rig = await installRig({ installable: [{ id: 'gemini', label: 'Gemini' }] })
+  pickProvider(rig, 'gemini')
   expect(rig.all('machine-install').length).toBe(1)
   expect(rig.all('machine-provider-login').length).toBe(0)
   const [first, ...rest] = machines()

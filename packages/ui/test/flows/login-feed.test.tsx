@@ -1,3 +1,4 @@
+import { pickProvider } from '../control/support'
 import { afterEach, expect, test } from 'bun:test'
 import { cleanup } from '@testing-library/react'
 import { setUiLocale } from '@scherff/client'
@@ -24,6 +25,7 @@ const href = (rig: ControlRig): string | null => rig.one('login-open').getAttrib
 const status = (rig: ControlRig): string => rig.one('login-status').textContent
 
 async function provider(rig: ControlRig): Promise<void> {
+  pickProvider(rig, 'gemini')
   const found = rig.by('machine', 'id', 'm1')?.querySelector('[data-testid=machine-provider-login]')
   if (found === null || found === undefined) throw new Error('no provider login')
   rig.press(found as HTMLElement)

@@ -1,3 +1,4 @@
+import { pickProvider } from '../control/support'
 import { afterEach, expect, test } from 'bun:test'
 import { cleanup } from '@testing-library/react'
 import type { Message } from '@scherff/sdk/browser'
@@ -27,6 +28,7 @@ const loginButton = (rig: ControlRig, id: string): HTMLElement => {
 }
 
 async function provider(rig: ControlRig): Promise<void> {
+  pickProvider(rig, 'gemini')
   rig.press(loginButton(rig, 'machine-provider-login'))
   await flush()
 }

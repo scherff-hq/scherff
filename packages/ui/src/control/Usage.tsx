@@ -1,9 +1,8 @@
 import { StyleSheet, View } from 'react-native'
-import { data as shown, ui } from '@scherff/client'
+import { data as shown, percentOf, ui } from '@scherff/client'
 import type { DashboardState } from '@scherff/client/schemas'
 import { formatReset, resetTime } from '@scherff/sdk/browser'
 import type { Locale } from '@scherff/sdk/browser'
-import { compact, useLayout } from '../layout'
 import { Sk } from '../shell/Skeleton'
 import { tokens } from '../theme/tokens'
 import { Txt } from '../ui/Txt'
@@ -13,10 +12,8 @@ export type Usage = NonNullable<DashboardState['machines'][number]['accounts'][s
 type Window = NonNullable<Usage['fiveHour']>
 
 const FULL = 100
-const HIGH = 80
+export const HIGH = 80
 const MISSING = '–'
-const NARROW_MAX = 760
-const WIDE = 216
 
 function channels(hex: string): [number, number, number] {
   return [Number.parseInt(hex.slice(1, 3), 16), Number.parseInt(hex.slice(3, 5), 16), Number.parseInt(hex.slice(5, 7), 16)]
@@ -43,15 +40,17 @@ function Meter({
   reset: React.ReactNode
   accessibilityLabel?: string
 }): React.JSX.Element {
-  const narrow = compact(useLayout(), NARROW_MAX)
   return (
-    <View testID="usage-bar" {...rest} style={[styles.meter, narrow ? styles.meterNarrow : styles.meterWide]}>
-      <Txt numberOfLines={1} style={styles.name}>
-        {name}
-      </Txt>
+    <View testID="usage-bar" {...rest} style={styles.meter}>
+      <View style={styles.line}>
+        <Txt numberOfLines={1} style={styles.name}>
+          {name}
+        </Txt>
+        {reset}
+        <View style={styles.space} />
+        {percent}
+      </View>
       <View style={styles.track}>{track}</View>
-      <View style={styles.percentCell}>{percent}</View>
-      <View style={narrow ? undefined : styles.resetCell}>{reset}</View>
     </View>
   )
 }
@@ -83,7 +82,7 @@ function Bar({
   now: number
   label?: string | undefined
 }) {
-  const percent = window === undefined ? undefined : Math.max(0, Math.min(FULL, Math.round(window.utilization)))
+  const percent = window === undefined ? undefined : percentOf(window.utilization)
   const text = percent === undefined ? MISSING : percent >= FULL ? ui('control.usage_used') : ui('control.percent', { n: percent })
   const full = [name, text, formatReset(window?.resetsAt, { locale, now })].filter((part) => part !== '').join(' ')
   return (
@@ -93,7 +92,7 @@ function Bar({
       name={name}
       track={
         percent === undefined ? null : (
-          <View testID="usage-fill" style={{ width: `${String(percent)}%`, height: '100%', borderRadius: 3, backgroundColor: fillColor(percent) }} />
+          <View testID="usage-fill" style={{ width: `${String(percent)}%`, height: '100%', borderRadius: 5, backgroundColor: fillColor(percent) }} />
         )
       }
       percent={
@@ -152,21 +151,17 @@ export function UsageBars({
   )
 }
 
-const small = { fontSize: 13, lineHeight: 17.0625 }
-
 const styles = StyleSheet.create({
-  meters: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 14, rowGap: 4, flexShrink: 1, minWidth: 0 },
-  meter: { flexDirection: 'row', alignItems: 'center', gap: 6, minWidth: 0 },
-  meterWide: { width: WIDE },
-  meterNarrow: { flexGrow: 1, flexShrink: 1, flexBasis: '44%' },
-  name: { color: tokens.color.dim, ...small, flexShrink: 0, maxWidth: 96 },
-  track: { flex: 1, minWidth: 20, height: 6, borderRadius: 3, backgroundColor: tokens.color.field, overflow: 'hidden' },
-  percentCell: { minWidth: 34, alignItems: 'flex-end' },
-  percent: { ...small, textAlign: 'right', fontVariant: ['tabular-nums'] },
+  meters: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 18, rowGap: 10, minWidth: 0, paddingTop: 2, paddingBottom: 6 },
+  meter: { flexGrow: 1, flexShrink: 1, flexBasis: 140, minWidth: 0, gap: 6 },
+  line: { flexDirection: 'row', alignItems: 'baseline', columnGap: 8, minWidth: 0 },
+  space: { flexGrow: 1 },
+  name: { color: tokens.color.text, fontSize: 15, lineHeight: 19.6875, flexShrink: 1, minWidth: 0 },
+  track: { height: 10, borderRadius: 5, backgroundColor: tokens.color.field, overflow: 'hidden' },
+  percent: { fontSize: 18, lineHeight: 23.625, fontWeight: '600', fontVariant: ['tabular-nums'], flexShrink: 0 },
   high: { color: tokens.color.err },
-  resetCell: { width: 62 },
-  reset: { color: tokens.color.dim, fontSize: 12, lineHeight: 15.75 },
-  fillSkeleton: { height: '100%', borderRadius: 3 },
-  numSkeleton: { width: 28, height: 13 },
-  resetSkeleton: { width: 34, height: 12 },
+  reset: { color: tokens.color.dim, fontSize: 13, lineHeight: 17.0625, flexShrink: 0 },
+  fillSkeleton: { height: '100%', borderRadius: 5 },
+  numSkeleton: { width: 40, height: 18 },
+  resetSkeleton: { width: 40, height: 13 },
 })

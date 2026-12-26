@@ -272,3 +272,9 @@ export function openDetails(rig: { all: (id: string) => HTMLElement[]; press: (t
 export function openRows(rig: { all: (id: string) => HTMLElement[]; press: (target: HTMLElement) => void }): void {
   for (const more of rig.all('more')) if (more.getAttribute('aria-expanded') !== 'true') rig.press(more)
 }
+
+export function pickProvider(rig: { one: (id: string) => HTMLElement; press: (target: HTMLElement) => void }, provider: string): void {
+  const found = rig.one('quota-provider').querySelector<HTMLElement>(`[data-testid=choice][data-id=${provider}]`)
+  if (found === null) throw new Error(`no ${provider} tab`)
+  rig.press(found)
+}
