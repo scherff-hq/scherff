@@ -65,14 +65,14 @@ function shape(nodes: ListNode[]): unknown[] {
   })
 }
 
-test('the tree lists pinned, folders with their children, plugin groups and loose conversations in the panel order', () => {
+test('the tree lists pinned, folders with their children, loose conversations and plugin groups last in the panel order', () => {
   expect(shape(listTree(sample(), '', none))).toEqual([
     'section:pinned',
     'Pinned one',
     ['folder:work:false', ['folder:sub:false', 'In sub'], 'In work'],
-    ['plugin:tools:false', ['Plugin chat']],
     'section:ungrouped',
     'Loose',
+    ['plugin:tools:false', ['Plugin chat']],
   ])
 })
 
@@ -81,7 +81,7 @@ test('a collapsed folder keeps its row but has no children, and a search ignores
   const collapsed = createCollapsed(undefined)
   collapsed.toggle(tabOf(state), 'work')
   collapsed.toggle(tabOf(state), 'plugin:tools')
-  expect(shape(listTree(state, '', collapsed)).slice(2, 4)).toEqual([['folder:work:true'], ['plugin:tools:true', []]])
+  expect(shape(listTree(state, '', collapsed)).slice(2)).toEqual([['folder:work:true'], 'section:ungrouped', 'Loose', ['plugin:tools:true', []]])
   expect(shape(listTree(state, 'sub', collapsed))).toEqual([['folder:work:false', ['folder:sub:false', 'In sub']]])
 })
 
@@ -132,7 +132,7 @@ test('live only keeps a conversation whose machine is off, without the live dot 
       },
     ],
   }
-  expect(shape(listTree(state, '', none))).toEqual([['plugin:tools:false', ['Plugin chat']], 'section:ungrouped', 'Loose'])
+  expect(shape(listTree(state, '', none))).toEqual(['section:ungrouped', 'Loose', ['plugin:tools:false', ['Plugin chat']]])
   const parts = row(state, 4)
   expect(parts.live).toBe(false)
   expect(parts.sub.text).toBe('MacBook is off')

@@ -51,9 +51,9 @@ export function listTree(state: State, query: string, collapsed: Collapsed): Lis
   const nodes: ListNode[] = [
     ...(pinned.length > 0 ? [{ kind: 'section', id: 'pinned' } as const, ...asNodes(pinned)] : []),
     ...roots,
-    ...groups,
     ...(loose.length > 0 || !filteringAt(state, null, query) ? [{ kind: 'section', id: 'ungrouped' } as const] : []),
     ...asNodes(loose),
+    ...groups,
   ]
   if (pinned.length === 0 && roots.length === 0 && groups.length === 0 && loose.length === 0)
     nodes.push({ kind: 'empty', text: query === '' ? 'list.empty' : 'list.no_results' })
