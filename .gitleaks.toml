@@ -11,4 +11,5 @@ regexes = [
   '''dGhlIHNhbXBsZSBub25jZQ==''',
   '''AKIAABCDEFGHIJKLMNOP''',
   '''\bsecret-abcd1234\b''',
+  '''\btok_SECRET-1234567890abcdef\b''',
 ]
