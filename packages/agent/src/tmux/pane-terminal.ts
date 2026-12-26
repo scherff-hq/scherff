@@ -1,5 +1,6 @@
 import { TERMINAL_KEYS } from '@scherff/protocol'
 import type { Exec } from '../util/exec'
+import { closeSetupOffer } from './setup-offer'
 
 export type TerminalKey = (typeof TERMINAL_KEYS)[number]
 
@@ -63,6 +64,7 @@ export class PaneTerminal {
       const r = await this.exec(['tmux', 'capture-pane', '-p', '-t', pane])
       return r.code === 0 ? fingerprint(inputBox(r.out)).includes(tail) : undefined
     }
+    await closeSetupOffer(this.exec, this.sleep, pane)
     if (!(await send(['C-u'])) || !(await send(['BSpace'])) || !(await send(['-l', '--', text]))) return false
     if (!tail) {
       await this.sleep(TYPE_SETTLE_MS)

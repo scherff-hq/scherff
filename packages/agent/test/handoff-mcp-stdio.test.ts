@@ -36,6 +36,7 @@ describe('the scherff-handoff script over stdio', () => {
     })
     const client = await connect(dir, 't1')
     try {
+      expect(client.getInstructions()).toContain('alarms')
       const listed = await client.listTools()
       expect(listed.tools.map((t) => t.name)).toEqual(['handoff', 'send_file', 'alarm', 'watch_job', 'stop_watching_job', 'list_jobs'])
       expect(listed.tools[0]?.inputSchema.required).toEqual(['note'])
@@ -56,6 +57,7 @@ describe('the scherff-handoff script over stdio', () => {
     const { dir } = await setupApi({ onHandoffNote: () => Promise.resolve({ ok: true }) })
     const client = await connect(dir, '')
     try {
+      expect(client.getInstructions()).toBeUndefined()
       expect((await client.listTools()).tools).toEqual([])
       const called = await client.callTool({ name: 'handoff', arguments: { note: 'x' } })
       expect(called.isError).toBe(true)

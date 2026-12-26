@@ -3,6 +3,7 @@ import type { ExecResult } from '../src/index'
 import { CLAUDE_EFFORTS } from '../src/claude/models'
 import type { ClaudeModel } from '../src/claude/models'
 import { ModelMenu, modelMenu } from '../src/tmux/model-menu'
+import { OFFER } from './support/setup-offer'
 
 const RULE = '─'.repeat(60)
 const LABELS = ['High', 'Medium', 'Low', 'xHigh', 'Max']
@@ -27,9 +28,10 @@ interface Terminal {
   screen: () => string
 }
 
-function terminal(asks: (row: number) => string | undefined = () => undefined, opts: { frozen?: boolean; efforts?: boolean } = {}): Terminal {
+function terminal(asks: (row: number) => string | undefined = () => undefined, opts: { frozen?: boolean; efforts?: boolean; offer?: boolean } = {}): Terminal {
   const keys: string[] = []
   let mode: 'prompt' | 'menu' | 'dialog' = 'prompt'
+  let offered = opts.offer === true
   let input = 'half a thought'
   let row = 4
   let level = 0
@@ -56,7 +58,7 @@ function terminal(asks: (row: number) => string | undefined = () => undefined, o
       '  ↑/↓ to navigate · s to use this session only · enter to save · esc to cancel',
       '',
     ].join('\n')
-  const prompt = (): string => `${said.join('\n')}\n${RULE}\n❯ ${input}\n${RULE}\n  auto mode on`
+  const prompt = (): string => `${said.join('\n')}\n${offered ? OFFER : ''}${RULE}\n❯ ${input}\n${RULE}\n  auto mode on`
   const screen = (): string => {
     if (mode === 'menu') return menu()
     if (mode === 'prompt') return prompt()
@@ -95,7 +97,8 @@ function terminal(asks: (row: number) => string | undefined = () => undefined, o
     s: apply,
   }
   const onKey = (key: string): void => {
-    if (mode === 'prompt') onPrompt(key)
+    if (offered) offered = key !== 'Escape'
+    else if (mode === 'prompt') onPrompt(key)
     else if (mode === 'menu') moves[key]?.()
     else if (deaf > 0) deaf -= 1
     else if (key === 'Enter') accept()
@@ -120,6 +123,13 @@ describe('model menu', () => {
     expect(await pick(t, { id: 'opus', effort: 'high' })).toBe('set')
     expect(t.picked()).toBe('opus[high]')
     expect(t.keys).toEqual(['C-u', '/model', 'Enter', 'Up', 'Up', 'Up', 'Right', 'Right', 's'])
+  })
+
+  test('closes the offer to set up auto mode, which swallows typed text, before it types', async () => {
+    const t = terminal(undefined, { offer: true })
+    expect(await pick(t, { id: 'opus', effort: 'low' })).toBe('set')
+    expect(t.picked()).toBe('opus[low]')
+    expect(t.keys.slice(0, 3)).toEqual(['Escape', 'C-u', '/model'])
   })
 
   test('confirms the question about the cached conversation', async () => {

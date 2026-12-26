@@ -79,9 +79,12 @@ export function postSendFile(socketPath: string, tag: string, path: string, capt
   )
 }
 
+const TOOLS_INSTRUCTIONS =
+  "Scherff, the app the user is chatting from: list, create and cancel the user's alarms and reminders, watch long running jobs, send the user a file or image, and hand this work off to a fresh session."
+
 export async function runHandoffMcp(env: Record<string, string | undefined>): Promise<void> {
-  const mcp = new McpServer({ name: 'scherff', version: '0.1.0' }, { capabilities: { tools: {} } })
   const tag = env.SCHERFF_TAG
+  const mcp = new McpServer({ name: 'scherff', version: '0.1.0' }, { capabilities: { tools: {} }, ...(tag ? { instructions: TOOLS_INSTRUCTIONS } : {}) })
   const socketPath = localEndpoint(scherffHome(env)).socketPath
   const post = (body: HandoffBody): Promise<HandoffResult> =>
     postLocal(

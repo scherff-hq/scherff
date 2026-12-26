@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { PaneTerminal, inputBox, type ExecResult } from '../src/index'
+import { OFFER } from './support/setup-offer'
 
 const instant = () => Promise.resolve()
 
@@ -19,6 +20,8 @@ class FakeInput {
   input = ''
   swallowEnters = 0
   hideCaptures = 0
+  offered = false
+  accepted = false
   calls: string[][] = []
   exec = (cmd: string[]): Promise<ExecResult> => {
     this.calls.push(cmd)
@@ -26,10 +29,13 @@ class FakeInput {
       const shown = this.hideCaptures > 0 ? '' : this.input
       if (this.hideCaptures > 0) this.hideCaptures--
       const rule = '─'.repeat(20)
-      return Promise.resolve({ code: 0, out: `⏺ earlier\n${rule}\n❯ ${shown}\n${rule}\n  ⏵⏵ auto mode on` })
+      return Promise.resolve({ code: 0, out: `⏺ earlier\n${this.offered ? OFFER : ''}${rule}\n❯ ${shown}\n${rule}\n  ⏵⏵ auto mode on` })
     }
     const keys = cmd.slice(4)
-    if (keys[0] === '-l') this.input += keys[2] ?? ''
+    if (this.offered) {
+      this.accepted = keys[0] === 'Enter'
+      this.offered = keys[0] !== 'Escape' && !this.accepted
+    } else if (keys[0] === '-l') this.input += keys[2] ?? ''
     else if (keys[0] === 'C-u') this.input = ''
     else if (keys[0] === 'Enter') {
       if (this.swallowEnters > 0) this.swallowEnters--
@@ -50,6 +56,23 @@ describe('PaneTerminal typing', () => {
     expect(await term.run('%1', { type: '! ls -la; echo $HOME' })).toEqual({ ok: true })
     expect(f.sent()).toEqual([['C-u'], ['BSpace'], ['-l', '--', '! ls -la; echo $HOME'], ['Enter']])
     expect(f.input).toBe('')
+  })
+
+  test('closes the offer to set up auto mode instead of accepting it with the Enter of the text', async () => {
+    const f = new FakeInput()
+    f.offered = true
+    expect(await new PaneTerminal(f.exec, { sleep: instant }).run('%1', { type: '!echo hi' })).toEqual({ ok: true })
+    expect(f.accepted).toBe(false)
+    expect(f.sent()).toEqual([['Escape'], ['C-u'], ['BSpace'], ['-l', '--', '!echo hi'], ['Enter']])
+  })
+
+  test('an offer that is only quoted in the conversation is left alone', async () => {
+    const f = new FakeInput()
+    f.offered = true
+    const quoted = (cmd: string[]) =>
+      cmd[1] === 'capture-pane' ? Promise.resolve({ code: 0, out: `${OFFER}\n⏺ that was the question\n${'─'.repeat(20)}\n❯ \n${'─'.repeat(20)}` }) : f.exec(cmd)
+    await new PaneTerminal(quoted, { sleep: instant }).run('%1', { type: '!echo hi' })
+    expect(f.sent()).not.toContainEqual(['Escape'])
   })
 
   test('an Enter swallowed as part of a paste is pressed once more; a stuck input fails after two Enters', async () => {
@@ -78,7 +101,7 @@ describe('PaneTerminal typing', () => {
     const term = new PaneTerminal(f.exec, { sleep: (ms) => Promise.resolve(void sleeps.push(ms)) })
     expect(await term.run('%1', { type: '!?! 🙂' })).toEqual({ ok: true })
     expect(f.sent().at(-1)).toEqual(['Enter'])
-    expect(f.calls.filter((c) => c[1] === 'capture-pane')).toHaveLength(0)
+    expect(f.calls.filter((c) => c[1] === 'capture-pane')).toHaveLength(1)
     expect(sleeps).toEqual([150])
   })
 
@@ -96,7 +119,7 @@ describe('PaneTerminal typing', () => {
     const calls: string[][] = []
     const failing = new PaneTerminal((cmd) => (calls.push(cmd), Promise.resolve({ code: 1, out: '' })), { sleep: instant })
     expect(await failing.run('%1', { type: 'x' })).toEqual({ ok: false })
-    expect(calls).toHaveLength(1)
+    expect(calls.map((c) => c[1])).toEqual(['capture-pane', 'send-keys'])
   })
 })
 

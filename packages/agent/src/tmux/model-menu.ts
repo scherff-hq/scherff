@@ -2,6 +2,7 @@ import type { ClaudeModel } from '../claude/models'
 import { CLAUDE_EFFORTS } from '../claude/models'
 import type { Exec } from '../util/exec'
 import { fingerprint, inputBox } from './pane-terminal'
+import { closeSetupOffer } from './setup-offer'
 
 export type ModelPick = 'set' | 'refused' | 'stuck'
 
@@ -103,6 +104,7 @@ export class ModelMenu {
   }
 
   private async open(pane: string): Promise<string | undefined> {
+    await closeSetupOffer(this.exec, this.sleep, pane)
     const typed = (await this.send(pane, 'C-u')) && (await this.send(pane, '-l', '--', COMMAND))
     if (!typed) return undefined
     const ready = await this.until(pane, (now) => fingerprint(inputBox(now)) === fingerprint(COMMAND))
