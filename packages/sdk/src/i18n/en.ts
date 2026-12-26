@@ -193,6 +193,7 @@ export const en: Record<NoticeCode, string> = {
   git_failed: 'git {command} failed',
   git_timeout: 'git {command} did not finish in {seconds} seconds',
   cwd_refused: 'This folder is not allowed: {cwd}',
+  cwd_missing: 'This folder does not exist on the machine: {cwd}',
   session_not_connected: 'The session {tag} is not connected',
   unknown_session: 'Unknown session: {session}',
   session_open: 'The session {session} is open; close it first',

@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs'
+import { existsSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { subagentsConfigSchema, saveAgentFavorites } from '../config/agent-config'
 import type { AgentCore } from '../core/agent-core'
@@ -126,6 +126,13 @@ function claudeModelDeps({ table, modelMenu }: AgentParts, links: CoreLinks): Pi
   }
 }
 
+function folderDeps(parts: AgentParts): Pick<AgentCoreDeps, 'favorites' | 'isFolder'> {
+  return {
+    favorites: () => parts.favorites,
+    isFolder: (path) => statSync(path, { throwIfNoEntry: false })?.isDirectory() === true,
+  }
+}
+
 export function coreDeps(parts: AgentParts, links: CoreLinks): AgentCoreDeps {
   const { config } = parts.options
   const { table, state, accounts } = parts
@@ -134,7 +141,7 @@ export function coreDeps(parts: AgentParts, links: CoreLinks): AgentCoreDeps {
     machineId: config.machineId,
     name: config.name,
     version: pkg.version,
-    favorites: () => parts.favorites,
+    ...folderDeps(parts),
     sessions: () => table.list(),
     accounts: () => accounts.list(),
     providerAccounts: () => parts.acpModels.attach(parts.providerAccounts.list()),

@@ -1,3 +1,5 @@
+import { realpathSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, expect, test } from 'bun:test'
 import { chunkUpdate, permissionRequest, waitUntil } from './support/acp'
 import { withAcp } from './support/acp-agent'
@@ -9,6 +11,14 @@ describe('where a provider session may start', () => {
     await withAcp({}, {}, async (rig) => {
       const result = await rig.command('launch', { cwd: '/etc', provider: 'gemini' })
       expect(result).toMatchObject({ ok: false, error: { code: 'cwd_refused' } })
+      expect(rig.pids()).toHaveLength(0)
+    })
+  })
+
+  test('a launch in a favorite folder that is not on the disk is refused and nothing is spawned', async () => {
+    await withAcp({}, {}, async (rig) => {
+      const cwd = join(realpathSync(rig.cwd), 'gone')
+      expect(await rig.command('launch', { cwd, provider: 'gemini' })).toMatchObject({ ok: false, error: { code: 'cwd_missing', params: { cwd } } })
       expect(rig.pids()).toHaveLength(0)
     })
   })

@@ -1,7 +1,7 @@
 import { basename } from 'node:path'
 import { RpcError, pastSessionSchema } from '@scherff/protocol'
 import type { PastSession, ProviderAccount } from '@scherff/protocol'
-import type { Action, ActionButton, Block, IntentResult, Ulid } from '@scherff/sdk'
+import type { Action, ActionButton, IntentResult, Ulid } from '@scherff/sdk'
 import { OK, refuse } from '../input/common'
 import type { ActionHandler, Refusal } from '../input/common'
 import { DEFAULT_PROVIDER } from '../providers'
@@ -14,7 +14,15 @@ import { rememberModel } from './models'
 import { LaunchRefs } from './launch-refs'
 
 const NOT_LOGGED_IN = 'account is not logged in'
-const REFUSAL_NOTICES: ReadonlySet<string> = new Set(['provider_auth', 'provider_failed', 'provider_limit', 'session_open', 'resume_failed', 'cwd_refused'])
+const REFUSAL_NOTICES: ReadonlySet<string> = new Set([
+  'provider_auth',
+  'provider_failed',
+  'provider_limit',
+  'session_open',
+  'resume_failed',
+  'cwd_refused',
+  'cwd_missing',
+])
 
 export interface LaunchRequest {
   key: string
@@ -32,13 +40,13 @@ export interface RunOptions {
   accountId?: string
   gated?: boolean
   report?: Ulid
-  onFailed?: () => Promise<void> | void
+  onFailed?: (e?: unknown) => Promise<void> | void
 }
 
 export interface BeginOptions {
   anyModel?: true
   onTag?: (tag: string) => void
-  onFailed?: () => void
+  onFailed?: (refusal?: Refusal) => void
 }
 
 export type LaunchSession = (action: Parameters<ActionHandler<'session.start'>>[0], options?: BeginOptions) => Promise<IntentResult>
@@ -48,10 +56,9 @@ function notLoggedIn(e: unknown): boolean {
   return e instanceof Error && e.message.includes(NOT_LOGGED_IN)
 }
 
-function refusalNotice(e: unknown): Block | undefined {
+function namedRefusal(e: unknown): Refusal | undefined {
   const error = e instanceof RpcError ? e.error : undefined
-  if (error === undefined || !REFUSAL_NOTICES.has(error.code)) return undefined
-  return noticeBlock(error.code, error.params)
+  return error === undefined || !REFUSAL_NOTICES.has(error.code) ? undefined : refuse(error.code, error.params)
 }
 
 function offersModel(list: ProviderAccount[], accountId: string | undefined, model: string): boolean {
@@ -99,7 +106,7 @@ export class Launch {
           await (gate === undefined ? start() : gate(request))
         } catch (e) {
           this.failure(e)
-          await options.onFailed?.()
+          await options.onFailed?.(e)
           await this.failed(machine, cwd, e, options.report, options.provider, options.accountId)
         } finally {
           this.launching.delete(key)
@@ -148,8 +155,8 @@ export class Launch {
       {
         provider,
         ...(accountId === undefined ? {} : { accountId }),
-        onFailed: async () => {
-          options.onFailed?.()
+        onFailed: async (e) => {
+          options.onFailed?.(namedRefusal(e))
           if (ref !== undefined) await this.refs.failed(ref)
         },
       },
@@ -259,10 +266,10 @@ export class Launch {
     if (actions.length > 0 && provider !== undefined) await settleLoginOffers(this.deps, machine.id, provider)
     const favorite = links.favorites(machine.id).find((f) => f.path === cwd)?.label ?? basename(cwd)
     const several = (await this.deps.machines()).length > 1
-    const refusal = refusalNotice(e)
+    const refusal = namedRefusal(e)
     const blocks = [
       noticeBlock(several ? 'launch_failed_on' : 'launch_failed', several ? { label: favorite, machine: machine.name } : { label: favorite }),
-      ...(refusal === undefined ? [] : [refusal]),
+      ...(refusal === undefined ? [] : [noticeBlock(refusal.code, refusal.params)]),
       ...(notLoggedIn(e) ? [noticeBlock('not_logged_in')] : []),
     ]
     if (report === undefined) await chat.say(blocks, { notify: true, actions })

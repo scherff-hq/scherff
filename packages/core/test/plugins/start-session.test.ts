@@ -1,4 +1,5 @@
 import { describe, expect } from 'bun:test'
+import { AgentCommandError } from '@scherff/protocol'
 import type { CommandHandlers } from '@scherff/protocol'
 import type { FileRef, PluginSessionRequest, Ulid } from '@scherff/sdk'
 import { live } from '../control/support'
@@ -99,6 +100,35 @@ describe('startSession', () => {
     })
     expect(await start({ ...request(), origin: 'alarm:A1' })).toEqual({ ok: false, code: 'session_not_started' })
     expect(r.commands('mac', 'inbound')).toEqual([])
+    await r.host.stop()
+  })
+
+  eachStore('a launch the agent refuses by name answers at once with that reason', async (env) => {
+    const r = await hostRig(env, 50, 60_000)
+    await r.up('mac', {
+      handlers: {
+        launch: () => {
+          throw new AgentCommandError({ code: 'cwd_missing', params: { cwd: '/w/new' } })
+        },
+      },
+    })
+    const p = await plugin(r)
+    expect(await p.handle.startSession(request())).toEqual({ ok: false, code: 'cwd_missing', params: { cwd: '/w/new' } })
+    await r.host.stop()
+  })
+
+  eachStore('a launch that fails without a named reason still takes the session that comes up', async (env) => {
+    const r = await hostRig(env)
+    await r.up('mac', {
+      handlers: {
+        launch: (args) => {
+          void launching(r, () => undefined).launch?.(args)
+          throw new Error('the dialog check failed')
+        },
+      },
+    })
+    const p = await plugin(r)
+    expect(await p.handle.startSession(request())).toMatchObject({ ok: true })
     await r.host.stop()
   })
 

@@ -106,6 +106,7 @@ function launcherCommands(
       const backend = acpOf(s, args.provider)
       s.guard.allowCwd(args.cwd)
       await s.sync.settled(args.cwd)
+      s.guard.requireFolder(args.cwd)
       if (backend) return { tag: await backend.start(args.provider, args.cwd, args.name, args.accountId, args.model) }
       const model = (await accountModel(s.ctx.deps, args.accountId, () => args.model)) ?? launchModel(args.model)
       return { tag: await launcher.startNew(args.cwd, args.name, args.accountId, model) }
@@ -114,12 +115,14 @@ function launcherCommands(
       const backend = acpOf(s, args.provider)
       if (backend) {
         s.guard.allowCwd(args.cwd)
+        s.guard.requireFolder(args.cwd)
         await backend.resume(args.provider, args.cwd, args.sessionId, args.name, args.accountId)
         return undefined
       }
       s.guard.allowCwd(args.cwd, args.sessionId)
       s.guard.refuseOpen(args.sessionId)
       await s.sync.settled(args.cwd)
+      s.guard.requireFolder(args.cwd)
       const translated = await accountModel(s.ctx.deps, args.accountId, () => transcriptModel(s.ctx.deps, args.sessionId, args.cwd))
       const model = translated ?? keptModel(s.ctx.deps, args.sessionId)
       await launcher.resume(args.cwd, args.sessionId, args.accountId, args.name, model)

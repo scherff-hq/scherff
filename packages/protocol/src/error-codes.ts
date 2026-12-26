@@ -6,6 +6,7 @@ export const AGENT_ERROR_CODES = [
   'git_failed',
   'git_timeout',
   'cwd_refused',
+  'cwd_missing',
   'session_not_connected',
   'unknown_session',
   'session_open',

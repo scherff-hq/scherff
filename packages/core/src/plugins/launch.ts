@@ -140,18 +140,20 @@ async function launchAndDeliver(options: SessionStarterOptions, request: StartRe
     conversationId === undefined ? undefined : options.directory.adoptInto({ machineId, cwd, provider: provider ?? DEFAULT_PROVIDER, conversationId })
   if (conversationId !== undefined && adoption === undefined) return invalid('conversationId')
   const waiter = await waitForSession(options, request)
+  let refusal: PluginRefusal | undefined
   try {
     if (conversationId !== undefined && (await options.store.conversations.get(conversationId))?.kind !== 'plugin') return invalid('conversationId')
     const watch: BeginOptions = {
       onTag: (tag) => adoption?.tagged(tag),
-      onFailed: () => {
-        if (adoption !== undefined) waiter.cancel()
+      onFailed: (named) => {
+        refusal = named
+        if (named !== undefined || adoption !== undefined) waiter.cancel()
       },
     }
     const launched = await options.launch(startAction(request), { anyModel: true, ...watch })
     if (!launched.ok) return launched
     const s = await waiter.session
-    return s === undefined ? refuse('session_not_started') : await deliver(options, s, request, loaded)
+    return s === undefined ? (refusal ?? refuse('session_not_started')) : await deliver(options, s, request, loaded)
   } finally {
     waiter.cancel()
     adoption?.cancel()

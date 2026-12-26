@@ -116,6 +116,7 @@ export interface AgentCoreDeps {
   name: string
   version: string
   favorites(): MachineFavorite[]
+  isFolder(path: string): boolean
   sessions(): SessionInfo[]
   accounts(): Account[]
   providerAccounts?(): ProviderAccount[]

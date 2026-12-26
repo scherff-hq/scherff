@@ -88,6 +88,7 @@ describe('error codes', () => {
       'sync_assume_unchanged',
       'git_timeout',
       'cwd_refused',
+      'cwd_missing',
       'background_agents_running',
       'provider_unknown',
       'provider_auth',

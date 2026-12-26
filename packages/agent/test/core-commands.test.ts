@@ -308,6 +308,17 @@ describe('errors', () => {
 })
 
 describe('allowed directories', () => {
+  test('launch and resume in an allowed folder that is gone say so and start nothing', async () => {
+    const s = setup({}, (f) => {
+      f.missing.add('/x/demo/gone')
+    })
+    const cwd = '/x/demo/gone'
+    const missing = { code: 'cwd_missing' as const, params: { cwd } }
+    expect(errorOf(await command(s, 'launch', { provider: 'claude', cwd }))).toEqual(missing)
+    expect(errorOf(await command(s, 'resume', { provider: 'claude', cwd, sessionId: 'sid-old' }))).toEqual(missing)
+    expect([...s.fakes.called('startNew'), ...s.fakes.called('resume')]).toEqual([])
+  })
+
   test('launch, resume and handoff targets outside the favorite directories are refused', async () => {
     const root = realpathSync(shortDir())
     const fav = join(root, 'demo')

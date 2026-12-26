@@ -193,6 +193,7 @@ export const tr: Record<NoticeCode, string> = {
   git_failed: 'git {command} başarısız oldu',
   git_timeout: 'git {command} {seconds} saniyede bitmedi',
   cwd_refused: 'Bu klasöre izin verilmiyor: {cwd}',
+  cwd_missing: 'Bu klasör makinede yok: {cwd}',
   session_not_connected: '{tag} oturumu bağlı değil',
   unknown_session: 'Bilinmeyen oturum: {session}',
   session_open: '{session} oturumu açık; önce kapat',

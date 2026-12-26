@@ -238,6 +238,7 @@ const refusals: [string, Record<string, string>][] = [
   ['session_open', { session: 'abc' }],
   ['resume_failed', { provider: 'Gemini CLI', machine: 'MacBook' }],
   ['cwd_refused', { cwd: '/w/demo' }],
+  ['cwd_missing', { cwd: '/w/demo' }],
 ]
 
 for (const [code, params] of refusals) {

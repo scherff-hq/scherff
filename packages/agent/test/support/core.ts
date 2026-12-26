@@ -65,6 +65,7 @@ export class Fakes {
     { id: 'h2', isDefault: false, dir: '/acc/h2', email: 'b@x' },
   ]
   favorites = [{ label: 'demo', path: '/x/demo', repo: 'git@x:demo.git' }]
+  missing = new Set<string>()
   stored: Record<string, string> = { 'sid-old': '/x/old' }
   bridgeUp = true
   hosted = true
@@ -94,6 +95,7 @@ export class Fakes {
       version: '0.1.0',
       alarmReplyTimeoutMs: 30_000,
       favorites: () => this.favorites,
+      isFolder: (path) => !this.missing.has(path),
       sessions: () => this.sessions,
       accounts: () => this.accounts,
       storedCwd: (sid) => this.stored[sid],

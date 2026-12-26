@@ -35,6 +35,10 @@ export class CwdGuard {
     throw refused(cwd)
   }
 
+  requireFolder(cwd: string): void {
+    if (!this.ctx.deps.isFolder(cwd)) throw new AgentFailure('cwd_missing', { cwd })
+  }
+
   async allowPrepare(cwd: string): Promise<void> {
     try {
       this.allowCwd(cwd)
