@@ -387,4 +387,5 @@ export const en: Record<NoticeCode, string> = {
   chat_moving: '⏳ This chat is moving to a computer; if the move works, send this message again in the session',
   chat_move_prompt: 'The attached file is our conversation so far. Read it, then wait for my next message.',
   button_retry: '🔁 Retry',
+  notice_unknown: 'Update the app to see this notice ({code})',
 }

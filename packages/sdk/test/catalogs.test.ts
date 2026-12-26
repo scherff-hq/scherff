@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { en } from '../src/i18n/en'
 import { NOTICE_CODES } from '../src/i18n/keys'
+import type { NoticeCode } from '../src/i18n/keys'
 import { t } from '../src/i18n/t'
 import { tr } from '../src/i18n/tr'
 
@@ -35,6 +36,15 @@ describe('notice catalogs', () => {
       expect(en[code]).not.toMatch(/<\/?[a-z]+>/)
       expect(tr[code]).not.toMatch(/<\/?[a-z]+>/)
     }
+  })
+})
+
+describe('a notice code from a newer hub', () => {
+  const newer = 'code_from_a_newer_hub' as NoticeCode
+
+  test('reads as a request to update that names the code instead of throwing', () => {
+    expect(t('en', newer, { cwd: '/x' })).toBe('Update the app to see this notice (code_from_a_newer_hub)')
+    expect(t('tr', newer)).toBe('Bu bildirimi görmek için uygulamayı güncelle (code_from_a_newer_hub)')
   })
 })
 

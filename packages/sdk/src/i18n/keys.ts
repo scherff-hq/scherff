@@ -278,6 +278,7 @@ const OWN_CODES = [
   'voice_off',
   'voice_rejected',
   'voice_failed',
+  'notice_unknown',
 ] as const
 
 export const NOTICE_CODES = [

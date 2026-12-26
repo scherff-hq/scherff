@@ -390,4 +390,5 @@ export const tr: Record<NoticeCode, string> = {
   chat_moving: '⏳ Sohbet bir bilgisayara taşınıyor; taşıma olursa bu mesajı oturumda yeniden gönderin',
   chat_move_prompt: 'Ekteki dosya şimdiye kadarki konuşmamız. Oku, sonra bir sonraki mesajımı bekle.',
   button_retry: '🔁 Tekrar dene',
+  notice_unknown: 'Bu bildirimi görmek için uygulamayı güncelle ({code})',
 }
