@@ -60,9 +60,27 @@ const escapeOnBody = (): void => {
   })
 }
 
-test('escape closes the santral after the focus was lost by opening a section', async () => {
+const escapeOn = (node: HTMLElement): void => {
+  act(() => {
+    node.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+  })
+}
+
+test('escape without focus goes from a section back to the cards and the next escape closes the santral', async () => {
   const rig = await controlRig({ section: 'quota' })
   escapeOnBody()
+  expect(rig.all('santral-back').length).toBe(0)
+  expect(rig.all('santral-card').length).toBeGreaterThan(0)
+  escapeOnBody()
+  expect(rig.all('santral').length).toBe(0)
+})
+
+test('escape with the focus inside a section goes back to the cards and the next escape closes the santral', async () => {
+  const rig = await controlRig({ section: 'quota' })
+  escapeOn(rig.one('santral-back'))
+  expect(rig.all('santral-back').length).toBe(0)
+  expect(rig.all('santral-card').length).toBeGreaterThan(0)
+  escapeOn(rig.one('santral'))
   expect(rig.all('santral').length).toBe(0)
 })
 

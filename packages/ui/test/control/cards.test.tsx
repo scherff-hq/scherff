@@ -1,5 +1,4 @@
 import { afterEach, expect, test } from 'bun:test'
-import { act } from 'react'
 import { cleanup } from '@testing-library/react'
 import { en, setUiLocale, tr } from '@scherff/client'
 import { message } from '../../../client/test/support'
@@ -166,18 +165,13 @@ test('no strip shows without messages that need action', async () => {
   expect(rig.all('santral-pending').length).toBe(0)
 })
 
-test('escape and the close button leave the santral from a section, and it reopens on the cards', async () => {
-  const rig = await controlRig({ section: 'settings' })
-  act(() => {
-    rig.one('santral').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
-  })
+test('the close button leaves the santral from a section in one press, and it reopens on the cards', async () => {
+  const rig = await controlRig({ section: 'quota' })
+  rig.press('santral-close')
   expect(rig.all('santral').length).toBe(0)
   rig.press('ctl-open')
   await flush()
   expect(rig.all('santral-card').length).toBe(7)
-  await rig.show('quota')
-  rig.press('santral-close')
-  expect(rig.all('santral').length).toBe(0)
 })
 
 test('the cards wrap into two columns on a phone and three on a wide screen', async () => {

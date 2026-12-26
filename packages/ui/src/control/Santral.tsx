@@ -82,18 +82,19 @@ function Head({ view, toCards }: { view: Screen; toCards: () => void }): React.J
 export function useSheetClose(
   closeSantral: (refocus?: boolean) => void,
   modal: React.RefObject<ComponentRef<typeof View> | null>,
+  leave: (refocus?: boolean) => void = closeSantral,
 ): { backdropClose: object; keys: object } {
   useEffect(() => {
     if (Platform.OS !== 'web') return undefined
     const onKey = (event: KeyboardEvent): void => {
       const layer = modal.current as unknown as Element | null
-      if (event.key === 'Escape' && event.target === document.body && layer?.querySelector('[role=dialog]') === null) closeSantral(true)
+      if (event.key === 'Escape' && event.target === document.body && layer?.querySelector('[role=dialog]') === null) leave(true)
     }
     document.addEventListener('keydown', onKey)
     return () => {
       document.removeEventListener('keydown', onKey)
     }
-  }, [closeSantral, modal])
+  }, [leave, modal])
   return useMemo(() => {
     if (Platform.OS !== 'web')
       return {
@@ -114,11 +115,11 @@ export function useSheetClose(
         onKeyDown: (event: { key: string; target: unknown }) => {
           if (event.key !== 'Escape') return
           const inner = (event.target as Element).closest('[role=dialog]')
-          if (inner === (modal.current as unknown as Element)) closeSantral(true)
+          if (inner === (modal.current as unknown as Element)) leave(true)
         },
       },
     }
-  }, [closeSantral, modal])
+  }, [closeSantral, leave, modal])
 }
 
 function Sheet(): React.JSX.Element {
@@ -135,15 +136,16 @@ function Sheet(): React.JSX.Element {
     if (el?.scrollIntoView !== undefined) el.scrollIntoView({ block: 'nearest' })
     else scroll.current?.scrollToEnd({ animated: true })
   }, [])
-  const { backdropClose, keys } = useSheetClose(closeSantral, modal)
   const [view, setView] = useState<Screen>(start)
   const toCards = useCallback(() => {
     setView('cards')
   }, [])
-  useBack(true, () => {
+  const leave = useCallback(() => {
     if (view === 'cards') closeSantral(true)
     else toCards()
-  })
+  }, [view, closeSantral, toCards])
+  const { backdropClose, keys } = useSheetClose(closeSantral, modal, leave)
+  useBack(true, leave)
   return (
     <View
       ref={modal}
