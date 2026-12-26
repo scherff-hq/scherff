@@ -18,6 +18,12 @@ import { cleanupDirs, shortDir } from './support/sessions'
 afterAll(cleanupDirs)
 
 describe('memory texts', () => {
+  test('the shared instructions demand reading the memory first and reporting whether it was read', () => {
+    expect(GEMINI_TEXT).toContain('## Before your first reply in every conversation (mandatory)')
+    expect(GEMINI_TEXT).toContain('`Memory: read`')
+    expect(GEMINI_TEXT).toContain('`Memory: NOT read (<reason>)`')
+  })
+
   test('the shipped texts carry no personal names or addresses', () => {
     for (const text of [GEMINI_TEXT, rulesText(false), rulesText(true), GITIGNORE_TEXT]) expect(text).not.toMatch(/github\.com|\/Users\/|memory\.git/i)
   })
