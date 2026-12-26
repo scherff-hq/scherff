@@ -1,7 +1,7 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "Scherff",
-  "version": "0.2.30",
+  "version": "0.2.31",
   "identifier": "com.scherffhq.desktop",
   "build": {
     "beforeBuildCommand": "bun run web",
