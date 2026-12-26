@@ -153,7 +153,6 @@ export function VoiceServers(): React.JSX.Element {
   const servers = config?.servers ?? []
   return (
     <View testID="voice-servers" style={styles.box}>
-      <Txt style={styles.title}>{ui('voice.servers')}</Txt>
       {config !== undefined && servers.length === 0 ? (
         <Txt testID="voice-none" style={styles.dim}>
           {ui('voice.none')}
@@ -185,7 +184,6 @@ export function VoiceServers(): React.JSX.Element {
 
 const styles = StyleSheet.create({
   box: { gap: 10, width: '100%' },
-  title: { fontSize: 14, fontWeight: '600' },
   dim: { fontSize: 13, color: tokens.color.dim },
   row: { gap: 4, backgroundColor: tokens.color.field, borderRadius: 12, padding: 10 },
   buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4 },

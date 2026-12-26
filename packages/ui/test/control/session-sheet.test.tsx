@@ -160,6 +160,7 @@ test('a section toggles with the section labels, keeps its count while collapsed
 
 test('the cards in the sheet send their usual actions', async () => {
   const rig = await sheet()
+  for (const more of rig.view.getByTestId('session-sheet-body').querySelectorAll('[data-testid=more]')) click(more)
   click(rig.view.queryAllByTestId('job-archive')[0] ?? null)
   await flush()
   click(rig.view.queryAllByTestId('alarm-pause')[0] ?? null)

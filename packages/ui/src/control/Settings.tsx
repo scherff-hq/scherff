@@ -1,84 +1,19 @@
-import { useState } from 'react'
-import { Pressable, StyleSheet, View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
 import { ApiFailure, perform, setLocale, ui } from '@scherff/client'
 import type { Shown, WebKey } from '@scherff/client'
 import type { DashboardState } from '@scherff/client/schemas'
 import type { Locale } from '@scherff/sdk/browser'
-import { hoveredOf } from '../list/touch'
-import { useBusy, useLate, Spinner } from '../shell/Loader'
+import { OpenRow, useOpenRow } from '../flows/OpenRow'
 import { useAppState, useSession } from '../session'
-import { tokens } from '../theme/tokens'
-import { Txt } from '../ui/Txt'
-import { data } from '../ui/data'
-import { controlFade, instant } from './parts'
+import { PressRow, SegmentRow, SwitchRow } from './rows'
 import { VoiceServers } from './VoiceServers'
 
 type Mode = DashboardState['mode']
 type Mirror = DashboardState['mirror']
 
-export const MODES: Record<Mode, { label: WebKey; to: WebKey }> = {
-  desk: { label: 'control.mode_desk', to: 'control.to_desk' },
-  away: { label: 'control.mode_away', to: 'control.to_away' },
-}
-
-export const MIRRORS: Record<Mirror, { label: WebKey; to: WebKey }> = {
-  text: { label: 'control.mirror_text', to: 'control.to_text' },
-  summary: { label: 'control.mirror_summary', to: 'control.to_summary' },
-  full: { label: 'control.mirror_full', to: 'control.to_full' },
-}
-
-const MIRROR_ORDER: Mirror[] = ['text', 'summary', 'full']
+export const MODES: Record<Mode, WebKey> = { desk: 'control.mode_desk', away: 'control.mode_away' }
+export const MIRRORS: Record<Mirror, WebKey> = { text: 'control.mirror_text', summary: 'control.mirror_summary', full: 'control.mirror_full' }
 export const LOCALES: Record<Locale, string> = { en: 'English', tr: 'Türkçe' }
-
-export function Setting({
-  kind,
-  testID,
-  label,
-  action,
-  disabled = false,
-  run,
-}: {
-  kind: string
-  testID?: string
-  label?: string
-  action: string
-  disabled?: boolean
-  run: () => Promise<unknown>
-}): React.JSX.Element {
-  const { busy, run: guard } = useBusy()
-  const late = useLate(busy)
-  return (
-    <Pressable
-      testID={testID ?? `setting-${kind}`}
-      role="button"
-      accessibilityState={{ disabled: busy || disabled, busy }}
-      disabled={busy || disabled}
-      {...instant}
-      {...data({ kind })}
-      onPress={() => {
-        void guard(run)
-      }}
-      style={(state) => [
-        styles.set,
-        hoveredOf(state) && { backgroundColor: tokens.color.hover2 },
-        state.pressed && { backgroundColor: tokens.color.accent },
-        controlFade,
-        busy && { opacity: 0.75 },
-        disabled && styles.off,
-      ]}
-    >
-      {label === undefined ? null : (
-        <Txt testID="setting-label" style={[styles.label, busy && late && styles.hidden]}>
-          {label}
-        </Txt>
-      )}
-      <Txt testID="setting-action" style={[styles.action, busy && late && styles.hidden]}>
-        {action}
-      </Txt>
-      {busy ? <Spinner color={tokens.color.text} style={styles.center} /> : null}
-    </Pressable>
-  )
-}
 
 function checkForUpdates(check: () => Promise<'ready' | 'current' | 'app'>, toast: (text: Shown) => void): () => Promise<void> {
   return async () => {
@@ -93,114 +28,93 @@ function checkForUpdates(check: () => Promise<'ready' | 'current' | 'app'>, toas
 function UpdateSetting(): React.JSX.Element | null {
   const { host, toast } = useSession()
   if (host.checkForUpdates === undefined) return null
+  return <PressRow testID="setting-update" label={ui('control.update_check')} note={host.appVersion} onPress={checkForUpdates(host.checkForUpdates, toast)} />
+}
+
+function VoiceSetting(): React.JSX.Element {
+  const { open, toggle } = useOpenRow('setting-voice', false)
   return (
-    <Setting
-      kind="update"
-      {...(host.appVersion === undefined ? {} : { label: host.appVersion })}
-      action={ui('control.update_check')}
-      run={checkForUpdates(host.checkForUpdates, toast)}
+    <OpenRow id="setting-voice" label={ui('voice.servers')} value="" wide open={open} onToggle={toggle}>
+      <VoiceServers />
+    </OpenRow>
+  )
+}
+
+function LanguageSetting(): React.JSX.Element {
+  const { state, api, toast } = useSession()
+  const locale = useAppState((value) => value.locale)
+  return (
+    <SegmentRow
+      testID="setting-language"
+      label={ui('control.language')}
+      options={Object.entries(LOCALES).map(([value, label]) => ({ value, label }))}
+      value={locale}
+      onChange={async (value) => {
+        const next = value as Locale
+        try {
+          await api.setPrefs({ locale: next })
+          setLocale(state, next)
+        } catch (error) {
+          if (!(error instanceof ApiFailure)) throw error
+          toast(ui('chat.action_failed'))
+        }
+      }}
     />
   )
 }
 
-interface BarProps {
-  dashboard: DashboardState
-  toggleVoice: () => Promise<void>
-}
-
-function SettingsBar({ dashboard, toggleVoice }: BarProps): React.JSX.Element {
+function useLeave(): (run: () => Promise<void>) => () => Promise<void> {
   const session = useSession()
-  const { state, api, toast } = session
-  const locale = useAppState((value) => value.locale)
-  const otherMode: Mode = dashboard.mode === 'desk' ? 'away' : 'desk'
-  const nextMirror = MIRROR_ORDER[(MIRROR_ORDER.indexOf(dashboard.mirror) + 1) % MIRROR_ORDER.length] ?? 'text'
-  const next: Locale = locale === 'en' ? 'tr' : 'en'
-  const leave = (run: () => Promise<void>) => async (): Promise<void> => {
+  return (run) => async () => {
     try {
       await run()
       session.host.onLoggedOut?.()
       session.leave()
     } catch (error) {
       if (!(error instanceof ApiFailure)) throw error
-      toast(ui('chat.action_failed'))
+      session.toast(ui('chat.action_failed'))
     }
   }
-  return (
-    <View style={styles.bar}>
-      <Setting
-        kind="mode"
-        label={ui(MODES[dashboard.mode].label)}
-        action={ui(MODES[otherMode].to)}
-        run={() => perform(session, { type: 'settings.mode', mode: otherMode })}
-      />
-      <Setting
-        kind="mirror"
-        label={ui(MIRRORS[dashboard.mirror].label)}
-        action={ui(MIRRORS[nextMirror].to)}
-        run={() => perform(session, { type: 'settings.mirror', level: nextMirror })}
-      />
-      {dashboard.sync === undefined ? null : (
-        <Setting
-          kind="sync"
-          action={ui(dashboard.sync ? 'control.sync_on' : 'control.sync_off')}
-          run={() => perform(session, { type: 'settings.sync', on: dashboard.sync !== true })}
-        />
-      )}
-      <Setting
-        kind="language"
-        label={ui('control.language')}
-        action={LOCALES[next]}
-        run={async () => {
-          try {
-            await api.setPrefs({ locale: next })
-            setLocale(state, next)
-          } catch (error) {
-            if (!(error instanceof ApiFailure)) throw error
-            toast(ui('chat.action_failed'))
-          }
-        }}
-      />
-      <Setting kind="voice" action={ui('voice.servers')} run={toggleVoice} />
-      <UpdateSetting />
-      <Setting kind="logout" testID="ctl-logout" action={ui('control.logout')} run={leave(() => api.logout())} />
-      <Setting kind="logout-all" testID="ctl-logout-all" action={ui('control.logout_all')} run={leave(() => api.logoutAll())} />
-    </View>
-  )
 }
 
 export function Settings({ dashboard }: { dashboard: DashboardState }): React.JSX.Element {
-  const [voiceOpen, setVoiceOpen] = useState(false)
+  const session = useSession()
+  const { api } = session
+  const leave = useLeave()
   return (
-    <View style={styles.wrap}>
-      <SettingsBar
-        dashboard={dashboard}
-        toggleVoice={() => {
-          setVoiceOpen((open) => !open)
-          return Promise.resolve()
-        }}
+    <View style={styles.rows}>
+      <SegmentRow
+        first
+        testID="setting-mode"
+        label={ui('control.mode')}
+        options={Object.entries(MODES).map(([value, key]) => ({ value, label: ui(key) }))}
+        value={dashboard.mode}
+        onChange={(mode) => perform(session, { type: 'settings.mode', mode: mode as Mode })}
       />
-      {voiceOpen ? <VoiceServers /> : null}
+      <SegmentRow
+        testID="setting-mirror"
+        label={ui('control.mirror')}
+        options={Object.entries(MIRRORS).map(([value, key]) => ({ value, label: ui(key) }))}
+        value={dashboard.mirror}
+        onChange={(level) => perform(session, { type: 'settings.mirror', level: level as Mirror })}
+      />
+      {dashboard.sync === undefined ? null : (
+        <SwitchRow
+          testID="setting-sync"
+          label={ui('control.sync')}
+          on={dashboard.sync}
+          onPress={() => perform(session, { type: 'settings.sync', on: dashboard.sync !== true })}
+        />
+      )}
+      <LanguageSetting />
+      <VoiceSetting />
+      <UpdateSetting />
+      <PressRow testID="ctl-logout" label={ui('control.logout')} danger onPress={leave(() => api.logout())} />
+      <PressRow testID="ctl-logout-all" label={ui('control.logout_all')} danger onPress={leave(() => api.logoutAll())} />
     </View>
   )
 }
 
 const styles = StyleSheet.create({
-  wrap: { gap: 12 },
-  bar: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  set: {
-    flexDirection: 'column',
-    alignItems: 'flex-start',
-    gap: 1,
-    backgroundColor: tokens.color.field,
-    borderRadius: 12,
-    paddingVertical: 8,
-    paddingHorizontal: 14,
-    position: 'relative',
-    maxWidth: '100%',
-  },
-  label: { fontSize: 12, lineHeight: 15.75, color: tokens.color.dim },
-  action: { fontSize: 14, lineHeight: 18.375 },
-  hidden: { opacity: 0 },
-  off: { opacity: 0.5 },
-  center: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center' },
+  rows: { marginTop: -8 },
 })

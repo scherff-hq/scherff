@@ -3,7 +3,7 @@ import { act } from 'react'
 import { cleanup, fireEvent } from '@testing-library/react'
 import { en, setUiLocale, sourceOf } from '@scherff/client'
 import type { DashboardState } from '@scherff/client/schemas'
-import { controlRig, dashboard, flush } from './support'
+import { controlRig, dashboard, flush, openDetails } from './support'
 import type { ControlRig } from './support'
 
 afterEach(() => {
@@ -40,6 +40,7 @@ async function opened(plugins: Plugins, able = true): Promise<ControlRig> {
   const machines = base.machines.map((machine) => (able && machine.id === 'm1' ? { ...machine, toolkitPlugins: true as const } : machine))
   const rig = await controlRig({ dashboard: { ...base, machines } })
   await rig.show('toolkit')
+  openDetails(rig)
   return rig
 }
 

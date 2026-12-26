@@ -1,81 +1,34 @@
 import { useEffect, useRef, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
-import { data as shown, memoryDraftOf, memorySettingsOf, perform, ui } from '@scherff/client'
+import { memoryDraftOf, memorySettingsOf, perform, ui } from '@scherff/client'
 import type { MemoryDraft, MemoryField } from '@scherff/client'
 import type { DashboardState } from '@scherff/client/schemas'
 import { Field } from '../flows/Dialog'
-import { Dot, RowButton } from '../flows/Choice'
+import { OpenRow, useOpenRow } from '../flows/OpenRow'
 import { useConfirm } from '../list/Ask'
 import { useSession } from '../session'
 import { tokens } from '../theme/tokens'
 import { Txt } from '../ui/Txt'
 import { MachineRow } from './MemoryMachines'
-import { Setting } from './Settings'
 import { Dbtn, Section } from './parts'
+import { SegmentRow, SwitchRow } from './rows'
 
 type Panel = NonNullable<DashboardState['memory']>
 
 const FIELD_LABELS = {
   thresholdTokens: 'memory.threshold',
   subagentThresholdTokens: 'memory.subagent_threshold',
-  helloTimeoutMs: 'memory.hello_timeout',
+  helloSeconds: 'memory.hello_timeout',
 } as const
 
 type NumberField = keyof typeof FIELD_LABELS
 
-const NUMBER_FIELDS: NumberField[] = ['thresholdTokens', 'subagentThresholdTokens', 'helloTimeoutMs']
+const NUMBER_FIELDS: NumberField[] = ['thresholdTokens', 'subagentThresholdTokens', 'helloSeconds']
 
 const FIELD_IDS: Record<NumberField, string> = {
   thresholdTokens: 'memory-threshold',
   subagentThresholdTokens: 'memory-subagent-threshold',
-  helloTimeoutMs: 'memory-hello-timeout',
-}
-
-function SourceOption({ id, on, label, hint, onPress }: { id: string; on: boolean; label: string; hint?: string; onPress: () => void }): React.JSX.Element {
-  return (
-    <View style={styles.option}>
-      <RowButton testID={id} extra={{}} on={on} onPress={onPress}>
-        <Dot on={on} />
-        <Txt style={styles.optionText}>{shown(label)}</Txt>
-      </RowButton>
-      {hint === undefined ? null : <Txt style={styles.hint}>{hint}</Txt>}
-    </View>
-  )
-}
-
-function Switch({
-  id,
-  kind,
-  on,
-  name,
-  hint,
-  disabled = false,
-  onPress,
-}: {
-  id: string
-  kind: string
-  on: boolean
-  name: 'handoff' | 'rules' | 'jobs' | 'skills'
-  hint?: string
-  disabled?: boolean
-  onPress: () => void
-}): React.JSX.Element {
-  return (
-    <View style={styles.switch}>
-      <Setting
-        kind={kind}
-        testID={id}
-        label={ui(on ? `memory.${name}_on` : `memory.${name}_off`)}
-        action={ui(on ? 'memory.turn_off' : 'memory.turn_on')}
-        disabled={disabled}
-        run={() => {
-          onPress()
-          return Promise.resolve()
-        }}
-      />
-      {hint === undefined ? null : <Txt style={styles.switchHint}>{hint}</Txt>}
-    </View>
-  )
+  helloSeconds: 'memory-hello-timeout',
 }
 
 function NumberRow({ name, value, edit }: { name: NumberField; value: string; edit: (value: string) => void }): React.JSX.Element {
@@ -92,58 +45,48 @@ interface DraftProps {
   change: (patch: Partial<MemoryDraft>) => void
 }
 
-function Handoff({ draft, change }: DraftProps): React.JSX.Element {
+function Advanced({ draft, change }: DraftProps): React.JSX.Element {
+  const { open, toggle } = useOpenRow('memory-advanced', false)
   return (
-    <>
-      <Switch
-        id="memory-handoff"
-        kind="memory-handoff"
-        on={draft.on}
-        name="handoff"
-        onPress={() => {
-          change({ on: !draft.on })
-        }}
-      />
-      {draft.on ? (
-        <View style={styles.list}>
-          {NUMBER_FIELDS.map((name) => (
-            <NumberRow
-              key={name}
-              name={name}
-              value={draft[name]}
-              edit={(value) => {
-                change({ [name]: value })
-              }}
-            />
-          ))}
-        </View>
-      ) : null}
-    </>
+    <OpenRow id="memory-advanced" label={ui('memory.advanced')} value={ui('memory.advanced_note')} faint open={open} onToggle={toggle}>
+      {NUMBER_FIELDS.map((name) => (
+        <NumberRow
+          key={name}
+          name={name}
+          value={draft[name]}
+          edit={(value) => {
+            change({ [name]: value })
+          }}
+        />
+      ))}
+    </OpenRow>
   )
 }
 
-function Sources({ draft, change, hubUsable, hubRetired }: DraftProps & { hubUsable: boolean; hubRetired: boolean }): React.JSX.Element {
+function Source({ draft, change, hubUsable, hubRetired }: DraftProps & { hubUsable: boolean; hubRetired: boolean }): React.JSX.Element {
+  const hint = draft.source === 'hub' ? ui('memory.source_hub_hint') : draft.source === 'git' ? ui('memory.source_git_hint') : undefined
   return (
-    <>
-      <Txt style={styles.heading}>{ui('memory.source')}</Txt>
-      <SourceOption
-        id="memory-source-hub"
-        on={draft.source === 'hub'}
-        label={ui('memory.source_hub')}
-        hint={ui(hubRetired ? 'memory.hub_retired' : hubUsable ? 'memory.source_hub_hint' : 'memory.source_hub_disabled')}
-        onPress={() => {
-          if (hubUsable) change({ source: 'hub' })
+    <View>
+      <SegmentRow
+        testID="memory-source"
+        label={ui('memory.source')}
+        options={[
+          { value: 'hub', label: ui('memory.source_hub'), disabled: !hubUsable },
+          { value: 'git', label: ui('memory.source_git') },
+          { value: 'off', label: ui('memory.source_off') },
+        ]}
+        value={draft.source}
+        onChange={(source) => {
+          change({ source: source as MemoryDraft['source'] })
+          return Promise.resolve()
         }}
       />
-      <SourceOption
-        id="memory-source-git"
-        on={draft.source === 'git'}
-        label={ui('memory.source_git')}
-        hint={ui('memory.source_git_hint')}
-        onPress={() => {
-          change({ source: 'git' })
-        }}
-      />
+      {hint === undefined ? null : <Txt style={styles.hint}>{hint}</Txt>}
+      {hubUsable ? null : (
+        <Txt testID="memory-hub-off" style={styles.hint}>
+          {ui(hubRetired ? 'memory.hub_retired' : 'memory.source_hub_disabled')}
+        </Txt>
+      )}
       {draft.source === 'git' ? (
         <Field
           testID="memory-url"
@@ -156,54 +99,43 @@ function Sources({ draft, change, hubUsable, hubRetired }: DraftProps & { hubUsa
           style={styles.url}
         />
       ) : null}
-      <SourceOption
-        id="memory-source-off"
-        on={draft.source === 'off'}
-        label={ui('memory.source_off')}
-        onPress={() => {
-          change({ source: 'off' })
-        }}
-      />
-    </>
+    </View>
   )
 }
 
-function Rules({ draft, change }: DraftProps): React.JSX.Element {
+function Switches({ draft, change }: DraftProps): React.JSX.Element {
   return (
-    <View style={styles.rules}>
-      <Switch
-        id="memory-rules"
-        kind="memory-rules"
+    <>
+      <SwitchRow
+        testID="memory-rules"
         on={draft.rules}
-        name="rules"
+        label={ui('memory.rules')}
         hint={ui('memory.rules_hint')}
         onPress={() => {
           change({ rules: !draft.rules })
         }}
       />
-      <Switch
-        id="memory-jobs"
-        kind="memory-jobs"
+      <SwitchRow
+        testID="memory-jobs"
         on={draft.jobs}
-        name="jobs"
+        label={ui('memory.jobs')}
         hint={ui('memory.jobs_hint')}
         disabled={!draft.rules}
         onPress={() => {
           change({ jobs: !draft.jobs })
         }}
       />
-      <Switch
-        id="memory-skills"
-        kind="memory-skills"
+      <SwitchRow
+        testID="memory-skills"
         on={draft.skills}
-        name="skills"
+        label={ui('memory.skills')}
         hint={ui('memory.skills_hint')}
         disabled={draft.source === 'off'}
         onPress={() => {
           change({ skills: !draft.skills })
         }}
       />
-    </View>
+    </>
   )
 }
 
@@ -238,9 +170,17 @@ function Form({ panel }: { panel: Panel }): React.JSX.Element {
           {ui('memory.unset_note')}
         </Txt>
       ) : null}
-      <Handoff draft={draft} change={change} />
-      <Sources draft={draft} change={change} hubUsable={panel.hubGit && !panel.hubRetired} hubRetired={panel.hubRetired} />
-      <Rules draft={draft} change={change} />
+      <Source draft={draft} change={change} hubUsable={panel.hubGit && !panel.hubRetired} hubRetired={panel.hubRetired} />
+      <SwitchRow
+        testID="memory-handoff"
+        on={draft.on}
+        label={ui('memory.handoff')}
+        onPress={() => {
+          change({ on: !draft.on })
+        }}
+      />
+      <Switches draft={draft} change={change} />
+      {draft.on ? <Advanced draft={draft} change={change} /> : null}
       {invalid === undefined ? null : (
         <Txt testID="memory-error" role="alert" style={styles.error}>
           {invalid === 'url' ? ui('memory.invalid_url') : ui('memory.invalid', { field: ui(FIELD_LABELS[invalid]) })}
@@ -305,22 +245,16 @@ export function MemoryScreen({ dashboard }: { dashboard: DashboardState }): Reac
 }
 
 const styles = StyleSheet.create({
-  intro: { color: tokens.color.dim, fontSize: 14, lineHeight: 18.375, marginBottom: 10, maxWidth: 600 },
-  unset: { color: tokens.color.warn, fontSize: 14, lineHeight: 18.375, marginBottom: 10, maxWidth: 600 },
+  intro: { color: tokens.color.dim, fontSize: 14, lineHeight: 18.375, marginBottom: 10 },
+  unset: { color: tokens.color.warn, fontSize: 14, lineHeight: 18.375, marginBottom: 10 },
   heading: { fontSize: 13, lineHeight: 17.0625, fontWeight: '600', color: tokens.color.accentL, marginTop: 14, marginBottom: 4 },
-  option: { maxWidth: 600 },
-  optionText: { flexShrink: 1, minWidth: 0 },
-  hint: { color: tokens.color.dim, fontSize: 13, lineHeight: 17.0625, paddingLeft: 36, marginBottom: 4 },
-  switch: { alignItems: 'flex-start', gap: 6, maxWidth: 600 },
-  switchHint: { color: tokens.color.dim, fontSize: 13, lineHeight: 17.0625 },
-  rules: { marginTop: 18 },
-  list: { flexDirection: 'column', gap: 8, maxWidth: 600, marginTop: 10 },
+  hint: { color: tokens.color.dim, fontSize: 13, lineHeight: 17.0625, paddingBottom: 6 },
   limit: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   limitName: { flex: 1, minWidth: 0, fontWeight: '500' },
   field: { width: 140, flexShrink: 0 },
-  url: { maxWidth: 600, marginLeft: 36, width: 'auto' },
-  error: { color: tokens.color.err, fontSize: 14, lineHeight: 18.375, marginTop: 8, maxWidth: 600 },
-  foot: { flexDirection: 'row', justifyContent: 'flex-end', marginTop: 10, maxWidth: 600 },
+  url: { marginBottom: 10 },
+  error: { color: tokens.color.err, fontSize: 14, lineHeight: 18.375, marginTop: 8 },
+  foot: { flexDirection: 'row', justifyContent: 'flex-end', marginTop: 10 },
   primary: { backgroundColor: tokens.color.accent },
   note: { color: tokens.color.dim, fontSize: 13, lineHeight: 17.0625, flexShrink: 1, minWidth: 0 },
   warn: { color: tokens.color.warn, fontSize: 13, lineHeight: 17.0625 },

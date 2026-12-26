@@ -3,14 +3,15 @@ import { data as shown, notice, perform, ui } from '@scherff/client'
 import type { DashboardState } from '@scherff/client/schemas'
 import { NOTICE_CODES } from '@scherff/sdk/browser'
 import type { Locale, NoticeCode } from '@scherff/sdk/browser'
-import { Dot, RowButton } from '../flows/Choice'
+import { Box, RowButton } from '../flows/Choice'
 import { useConfirm } from '../list/Ask'
 import { useAppState, useSession } from '../session'
 import { tokens } from '../theme/tokens'
 import { Txt } from '../ui/Txt'
 import { data } from '../ui/data'
 import { ConnectionChecks, JevKey } from './Checks'
-import { Chip, None, Remove, Section } from './parts'
+import { Dbtn, None, Section } from './parts'
+import { Actions, More, Tag, useMore } from './rows'
 
 type Machine = DashboardState['machines'][number]
 type Account = Machine['accounts'][string][number]
@@ -60,15 +61,24 @@ function supports(machine: Machine, kind: string): boolean {
 }
 
 function Head({ label, api, count, onRemove }: { label: string; api: string; count: number | undefined; onRemove: () => unknown }): React.JSX.Element {
+  const more = useMore()
   return (
-    <View style={styles.head}>
-      <Txt testID="connection-label" numberOfLines={1} style={styles.label}>
-        {shown(label)}
-      </Txt>
-      <Chip testID="connection-kind">{shown(kindLabel(api))}</Chip>
-      {count === undefined ? null : <Chip testID="connection-count">{ui('models.count', { count })}</Chip>}
-      <Remove testID="connection-remove" label={ui('models.remove')} onPress={onRemove} />
-    </View>
+    <>
+      <View style={styles.head}>
+        <Txt testID="connection-label" numberOfLines={1} style={styles.label}>
+          {shown(label)}
+        </Txt>
+        <Tag testID="connection-kind">{shown(kindLabel(api))}</Tag>
+        {count === undefined ? null : <Tag testID="connection-count">{ui('models.count', { count })}</Tag>}
+        <View style={styles.space} />
+        <More name={label} open={more.open} onPress={more.toggle} />
+      </View>
+      {more.open ? (
+        <Actions>
+          <Dbtn small danger testID="connection-remove" label={ui('models.remove')} onPress={onRemove} />
+        </Actions>
+      ) : null}
+    </>
   )
 }
 
@@ -94,7 +104,7 @@ function MachineChip({ panel, machine }: { panel: Panel; machine: Machine }): Re
           void perform(session, { type: 'connection.setMachine', id: panel.id, machineId: machine.id, on: !on })
         }}
       >
-        <Dot on={on} />
+        <Box on={on} />
         <Txt numberOfLines={1} style={styles.chipName}>
           {shown(machine.name)}
         </Txt>
@@ -187,8 +197,9 @@ export function ApiKeys({ dashboard }: { dashboard: DashboardState }): React.JSX
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'column', gap: 6, paddingTop: 8, paddingBottom: 6 },
-  head: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', rowGap: 4, columnGap: 8, minWidth: 0 },
+  row: { flexDirection: 'column', gap: 6, paddingTop: 6, paddingBottom: 10, borderTopWidth: 1, borderTopColor: tokens.color.line },
+  head: { flexDirection: 'row', alignItems: 'center', columnGap: 8, minWidth: 0 },
+  space: { flexGrow: 1 },
   label: { fontWeight: '500', minWidth: 0, flexShrink: 1 },
   machines: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, minWidth: 0 },
   chipSlot: { maxWidth: '100%', minWidth: 0 },

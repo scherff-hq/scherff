@@ -3,7 +3,8 @@ import { act } from 'react'
 import { cleanup } from '@testing-library/react'
 import { PAST_LIMIT } from '../../src/flows/ResumeSession'
 import { applyEvent, setUiLocale } from '@scherff/client'
-import { controlRig as baseRig, dashboard, flush, machines } from './support'
+import { controlRig as baseRig, dashboard, flush, machines, openMore } from './support'
+import { chip } from '../flows/support'
 
 const controlRig = (options: Parameters<typeof baseRig>[0] = {}) => baseRig({ section: 'quota', ...options })
 
@@ -74,6 +75,7 @@ test('the quota numbers replace the skeleton in the same row when they arrive', 
 test('a session action and a setting are busy while their request is pending', async () => {
   const rig = await baseRig({ section: 'sessions' })
   const gate = rig.fake.hold('POST', 'intent')
+  openMore(rig, rig.one('session-row'))
   rig.press('session-close')
   rig.press('close-confirm-yes')
   await flush()
@@ -81,8 +83,7 @@ test('a session action and a setting are busy while their request is pending', a
   expect(action.getAttribute('aria-disabled')).toBe('true')
   expect(action.querySelector('[data-testid=spinner]')).not.toBeNull()
   await rig.show('settings')
-  const mode = rig.one('setting-mode')
-  rig.press(mode)
+  chip(rig, 'setting-mode', 'away')
   await flush()
   expect(rig.one('setting-mode').getAttribute('aria-disabled')).toBe('true')
   gate.release()
@@ -93,7 +94,7 @@ test('a session action and a setting are busy while their request is pending', a
 test('the language setting is busy while the preference is saved', async () => {
   const rig = await baseRig({ section: 'settings' })
   const gate = rig.fake.hold('POST', 'prefs')
-  rig.press('setting-language')
+  chip(rig, 'setting-language', 'tr')
   await flush()
   expect(rig.one('setting-language').getAttribute('aria-disabled')).toBe('true')
   gate.release()

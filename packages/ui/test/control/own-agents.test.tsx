@@ -2,6 +2,7 @@ import { afterEach, expect, test } from 'bun:test'
 import { cleanup } from '@testing-library/react'
 import { en, setUiLocale } from '@scherff/client'
 import { chip, chipTexts, dashboard, flush, machines, quotaRig, type } from '../flows/support'
+import { openMore } from './support'
 
 afterEach(() => {
   cleanup()
@@ -39,16 +40,14 @@ test('a machine with an old agent does not offer it', async () => {
   const rig = await rigWith(undefined)
   rig.press('accounts-add')
   await flush()
-  expect(chipTexts(rig, 'aa-type')).toEqual([en['models.type_subscription']])
+  expect(rig.all('aa-type')).toHaveLength(0)
   expect(rig.all('own-agents')).toHaveLength(0)
 })
 
 test('an agent without a mode says so and a press chooses one', async () => {
   const rig = await rigWith([{ id: 'own-1', label: 'Mine', modes: MODES }])
   expect(rig.one('own-agent-mode-missing').textContent).toBe(en['own.mode_missing'])
-  const [readOnly] = rig.all('own-agent-mode')
-  if (readOnly === undefined) throw new Error('no mode')
-  rig.press(readOnly)
+  chip(rig, 'own-agent-mode', 'read-only')
   await flush()
   expect(rig.intents()).toEqual([{ type: 'ownAgent.setMode', machineId: 'm1', provider: 'own-1', mode: 'read-only' }])
 })
@@ -56,6 +55,7 @@ test('an agent without a mode says so and a press chooses one', async () => {
 test('a chosen mode shows its description, and removing asks first', async () => {
   const rig = await rigWith([{ id: 'own-1', label: 'Mine', modes: MODES, mode: 'read-only' }])
   expect(rig.one('own-agent-mode-text').textContent).toBe('Asks before changes')
+  openMore(rig, rig.one('own-agent'))
   rig.answers.confirm = false
   rig.press('own-agent-remove')
   await flush()

@@ -3,7 +3,7 @@ import { act } from 'react'
 import { cleanup, fireEvent } from '@testing-library/react'
 import { en, setUiLocale, tr } from '@scherff/client'
 import type { DashboardState } from '@scherff/client/schemas'
-import { controlRig, dashboard, flush } from './support'
+import { controlRig, dashboard, flush, openDetails } from './support'
 import type { ControlRig } from './support'
 
 afterEach(() => {
@@ -34,6 +34,7 @@ function withToolkit(toolkit: Panel, reports: Record<string, Status> = {}): Dash
 async function opened(toolkit: Panel, reports: Record<string, Status> = {}, locale: 'en' | 'tr' = 'en'): Promise<ControlRig> {
   const rig = await controlRig({ dashboard: withToolkit(toolkit, reports), locale })
   await rig.show('toolkit')
+  openDetails(rig)
   return rig
 }
 
@@ -97,7 +98,7 @@ test('clearing a set header sends an empty value', async () => {
 test('a local command entry shows its command and takes environment values but has no edit button', async () => {
   const rig = await opened(panel({ entries: [{ entry: SHELL, set: [] }] }))
   expect(rig.text('toolkit-target')).toBe('npx -y x')
-  expect(rig.text('toolkit-kind')).toBe(en['toolkit.kind_stdio'])
+  expect(rig.text('detail-tag')).toBe(en['toolkit.kind_stdio'])
   type(rig, 'toolkit-secret-value', 'v')
   rig.press('toolkit-secret-save')
   await flush()
@@ -209,7 +210,7 @@ test('a machine that has not reported shows no machine row and the screen is in 
   expect(rig.all('toolkit-machine').length).toBe(1)
   expect(rig.text('toolkit-credential')).toBe(tr['toolkit.credential_none'])
   expect(rig.text('toolkit-intro')).toBe(tr['toolkit.intro'])
-  expect(rig.text('toolkit-kind')).toBe(tr['toolkit.kind_remote'])
+  expect(rig.all('detail-tag')[0]?.textContent).toBe(tr['toolkit.kind_remote'])
 })
 
 test('the result of the last check is shown with its reason and can be asked for again', async () => {
@@ -234,4 +235,25 @@ test('the result of the last check is shown with its reason and can be asked for
   const busy = await shownFor({ state: 'checking', at })
   expect(busy.text('toolkit-check-text')).toBe(en['toolkit.check_checking'])
   expect(busy.one('toolkit-check').getAttribute('aria-disabled')).toBe('true')
+})
+
+test('closed rows say how many machines are ready, what is missing and which machine has a problem', async () => {
+  const line = (state: 'written' | 'clash') => status({ entries: [{ id: 'dpb', provider: 'claude', accountId: 'a1', state }] })
+  const notes = async (set: string[], reports: Record<string, Status>): Promise<(string | null)[]> => {
+    cleanup()
+    const rig = await controlRig({ dashboard: withToolkit(panel({ entries: [{ entry: DPB, set }] }), reports) })
+    await rig.show('toolkit')
+    return rig.all('detail-note').map((node) => node.textContent)
+  }
+  expect(await notes(['Authorization'], { m1: line('written'), m2: line('written') })).toEqual(['ready on 2/2 machines', '1 tools ready', '1 tools ready'])
+  expect((await notes([], { m1: line('written') }))[0]).toBe(en['toolkit.needs_value'])
+  expect(await notes(['Authorization'], { m1: line('written'), m2: line('clash') })).toEqual(['ready on 1/2 machines', '1 tools ready', '1 problems'])
+})
+
+test('a machine with a problem comes open so its action is in sight, a healthy one comes closed', async () => {
+  const line = (state: 'written' | 'clash') => status({ entries: [{ id: 'dpb', provider: 'claude', accountId: 'a1', state }] })
+  const rig = await controlRig({ dashboard: withToolkit(panel(), { m1: line('written'), m2: line('clash') }) })
+  await rig.show('toolkit')
+  expect(rig.all('toolkit-state').map((node) => node.getAttribute('data-state'))).toEqual(['clash'])
+  expect(rig.all('toolkit-use-ours').length).toBe(1)
 })

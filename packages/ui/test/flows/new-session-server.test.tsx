@@ -3,7 +3,7 @@ import { cleanup } from '@testing-library/react'
 import { t } from '@scherff/sdk/browser'
 import { en, setUiLocale, tr } from '@scherff/client'
 import { ulid } from '../support'
-import { chip, chipOn, chipTexts, dashboard, flush, focus, machines, opened, type } from './support'
+import { chip, chipOn, chipTexts, dashboard, flush, focus, machines, offered, opened, openRow, type, valueOf } from './support'
 import type { ControlRig } from './support'
 
 afterEach(() => {
@@ -48,24 +48,27 @@ test('the server is offered after the machines, even with one machine, and only 
   expect(chipTexts(one, 'ns-machine')).toEqual(['mac', en['server.choice']])
   cleanup()
   const none = await opened({ dashboard: dashboard({ machines: solo(), chat: { connections: [], conversations: [] } }) })
-  expect(none.all('ns-machine').length).toBe(0)
+  expect(offered(none, 'ns-machine')).toBe(false)
 })
 
 test('the server is preselected when there is no machine or none is online', async () => {
   for (const list of [[], machines().map((machine) => ({ ...machine, online: false }))]) {
     const rig = await opened(withChat({ machines: list }))
-    expect(chipOn(rig, 'ns-machine')).toBe(SERVER)
-    expect(rig.all('ns-connection').length).toBe(1)
+    expect(valueOf(rig, 'ns-machine')).toBe(en['server.choice'])
+    expect(offered(rig, 'ns-model')).toBe(true)
     cleanup()
   }
 })
 
-test('with the server picked the dialog asks for connection, model, group and name only', async () => {
+test('with the server picked the dialog asks for a model of any connection, group and name only', async () => {
   const rig = await onServer()
-  expect(chipTexts(rig, 'ns-connection')).toEqual(['Claude key', 'Home'])
   expect(chipTexts(rig, 'ns-model')).toEqual(['Model One', 'm-2'])
+  expect(rig.all('choice-group').map((node) => node.textContent)).toEqual(['Claude key', 'Home'])
+  expect(rig.text('choice-blocked')).toContain(en['models.error_unknown'])
+  openRow(rig, 'ns-name')
   expect([rig.all('ns-group-search').length, rig.all('ns-name').length]).toEqual([1, 1])
-  expect(['ns-fav', 'ns-provider', 'ns-acct'].map((id) => rig.all(id).length)).toEqual([0, 0, 0])
+  expect(['ns-fav', 'ns-acct'].map((id) => offered(rig, id))).toEqual([false, false])
+  expect(rig.all('ns-provider').length).toBe(0)
   expect(rig.text('ns-paid')).toBe(en['server.paid'])
 })
 
@@ -75,10 +78,9 @@ test('the dialog says the server strings in Turkish', async () => {
   expect(rig.text('ns-paid')).toBe(tr['server.paid'])
 })
 
-test('a connection without models shows why and blocks start', async () => {
-  const rig = await onServer()
-  chip(rig, 'ns-connection', 'c2')
-  expect(rig.all('ns-model').length).toBe(0)
+test('connections without models show why and block start', async () => {
+  const rig = await onServer({ dashboard: dashboard({ chat: { ...panel, connections: panel.connections.slice(1) } }) })
+  expect(offered(rig, 'ns-model')).toBe(false)
   expect(rig.text('ns-no-models')).toContain(en['server.no_models'])
   expect(rig.text('ns-no-models')).toContain(en['models.error_unknown'])
   expect(rig.one('ns-start').getAttribute('aria-disabled')).toBe('true')
@@ -89,7 +91,7 @@ test('a connection without models shows why and blocks start', async () => {
 
 test('start sends the chat in the chosen folder, opens it and closes the dialog', async () => {
   const rig = await onServer({ ...withChat(), folders: [{ id: 'f1', name: 'Work', parentId: null }] })
-  chip(rig, 'ns-model', 'm-2')
+  chip(rig, 'ns-model', '["c1","m-2"]')
   focus(rig, 'ns-group-search')
   chip(rig, 'ns-group', 'f1')
   type(rig, 'ns-name', '  ideas ')

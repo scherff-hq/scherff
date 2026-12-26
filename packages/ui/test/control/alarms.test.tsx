@@ -4,7 +4,7 @@ import { cleanup, fireEvent } from '@testing-library/react'
 import { en, setUiLocale, tr } from '@scherff/client'
 import type { AlarmEntry, AlarmLimits } from '@scherff/client/schemas'
 import { must } from '../list/support'
-import { controlRig, dashboard, flush, ulid } from './support'
+import { controlRig, dashboard, flush, openRows, ulid } from './support'
 import type { ControlRig } from './support'
 
 afterEach(() => {
@@ -57,6 +57,8 @@ async function opened(
 ) {
   const rig = await controlRig({ dashboard: dashboard({ alarms, ...(settings === null ? {} : { alarmSettings: settings }) }), locale })
   await rig.show('alarms')
+  if (settings !== null) rig.press('alarm-settings-toggle')
+  openRows(rig)
   return rig
 }
 
@@ -116,20 +118,28 @@ test('live rows offer pause, cancel, archive and remove, paused rows resume, fin
   expect(ids(rowOf(rig, ulid(5)))).toEqual(['alarm-archive', 'alarm-remove'])
 })
 
-test('an icon button shows a visible outline while it has keyboard focus and loses it on blur', async () => {
-  const rig = await opened()
-  const pause = must(button(rowOf(rig, ulid(1)), 'alarm-pause'))
-  expect(getComputedStyle(pause).outlineStyle).not.toBe('solid')
-  act(() => {
-    pause.focus()
+test('a closed row shows the title, the rhythm with the machine and the due time, and keeps the actions behind the more button', async () => {
+  const rig = await controlRig({ dashboard: dashboard({ alarms: [alarm(1), alarm(2, { schedule: { kind: 'once', runAt: NOW + 3_600_000 } })] }) })
+  await rig.show('alarms')
+  const row = rowOf(rig, ulid(1))
+  expect(row.querySelector('[data-testid=alarm-sub]')?.textContent).toBe(`${en['alarms.every_hour']} · mac`)
+  expect(row.querySelector('[data-testid=alarm-due]')?.textContent).not.toBe('')
+  expect(rowOf(rig, ulid(2)).querySelector('[data-testid=alarm-sub]')?.textContent).toBe(`${en['alarms.once']} · mac`)
+  expect(button(row, 'alarm-pause')).toBeNull()
+  expect(row.querySelector('[data-testid=alarm-creator]')).toBeNull()
+  rig.press(must(button(row, 'more')))
+  expect(button(row, 'alarm-pause')).not.toBeNull()
+  expect(row.querySelector('[data-testid=alarm-creator]')).not.toBeNull()
+})
+
+test('a live alarm whose last run went wrong says so without being opened, a healthy one does not', async () => {
+  const run = { scheduledFor: NOW - 60_000, late: false, skipped: 0 }
+  const rig = await controlRig({
+    dashboard: dashboard({ alarms: [alarm(1, { lastRun: { ...run, state: 'failed' } }), alarm(2, { lastRun: { ...run, state: 'delivered' } })] }),
   })
-  await flush()
-  expect(getComputedStyle(pause).outlineStyle).toBe('solid')
-  act(() => {
-    pause.blur()
-  })
-  await flush()
-  expect(getComputedStyle(pause).outlineStyle).not.toBe('solid')
+  await rig.show('alarms')
+  expect(rowOf(rig, ulid(1)).querySelector('[data-testid=alarm-trouble]')?.textContent).toBe(`${en['alarms.last']}: ${en['alarms.state_failed']}`)
+  expect(rowOf(rig, ulid(2)).querySelector('[data-testid=alarm-trouble]')).toBeNull()
 })
 
 test('pause and resume perform their actions at once', async () => {
@@ -184,8 +194,9 @@ test('archived alarms leave the sections and wait in a collapsed archive that ca
   await flush()
   expect(rig.one('alarm-archive-section-toggle').getAttribute('aria-expanded')).toBe('true')
   expect(rig.all('alarm').length).toBe(3)
+  openRows(rig)
   const restore = must(button(rowOf(rig, ulid(2)), 'alarm-restore'))
-  expect(restore.getAttribute('aria-label')).toBe(en['archive.restore'])
+  expect(restore.textContent).toBe(en['archive.restore'])
   expect(button(rowOf(rig, ulid(2)), 'alarm-pause')).not.toBeNull()
   expect(button(rowOf(rig, ulid(2)), 'alarm-cancel')).not.toBeNull()
   expect(button(rowOf(rig, ulid(3)), 'alarm-pause')).toBeNull()
@@ -226,20 +237,14 @@ test('offline machine and late, failed rows render their texts', async () => {
   expect(rowOf(rig, ulid(1)).querySelector('[data-testid=alarm-last]')).toBeNull()
 })
 
-test('row actions are icon buttons with a label and a tooltip', async () => {
+test('row actions are buttons with their name written on them', async () => {
   const rig = await opened(ALARMS)
-  const check = (n: number, id: string, text: string): void => {
-    const control = must(button(rowOf(rig, ulid(n)), id))
-    expect(control.getAttribute('aria-label')).toBe(text)
-    expect(control.parentElement?.getAttribute('title')).toBe(text)
-    expect(control.textContent).toBe('')
-    expect(control.querySelector('svg')).not.toBeNull()
-  }
-  check(1, 'alarm-pause', en['alarms.pause'])
-  check(3, 'alarm-resume', en['alarms.resume'])
-  check(1, 'alarm-cancel', en['alarms.cancel'])
-  check(1, 'alarm-archive', en['archive.archive'])
-  check(4, 'alarm-remove', en['archive.remove'])
+  const text = (n: number, id: string): string | null => must(button(rowOf(rig, ulid(n)), id)).textContent
+  expect(text(1, 'alarm-pause')).toBe(en['alarms.pause'])
+  expect(text(3, 'alarm-resume')).toBe(en['alarms.resume'])
+  expect(text(1, 'alarm-cancel')).toBe(en['alarms.cancel'])
+  expect(text(1, 'alarm-archive')).toBe(en['archive.archive'])
+  expect(text(4, 'alarm-remove')).toBe(en['archive.remove'])
 })
 
 test('an empty list says so', async () => {
@@ -250,7 +255,7 @@ test('an empty list says so', async () => {
 test('strings follow the locale', async () => {
   const rig = await opened(ALARMS, null, 'tr')
   expect(rowOf(rig, ulid(1)).querySelector('[data-testid=alarm-frequency]')?.textContent).toContain(tr['alarms.every_hour'])
-  expect(button(rowOf(rig, ulid(1)), 'alarm-pause')?.getAttribute('aria-label')).toBe(tr['alarms.pause'])
+  expect(button(rowOf(rig, ulid(1)), 'alarm-pause')?.textContent).toBe(tr['alarms.pause'])
 })
 
 const limit = (rig: ControlRig, key: string): HTMLInputElement => must(rig.by('alarm-limit', 'key', key)) as HTMLInputElement
@@ -268,6 +273,13 @@ test('settings show each limit with its default and value', async () => {
   const field = must(rig.by('alarm-limit-row', 'key', 'maxActive'))
   expect(field.textContent).toContain(en['alarms.limit_maxActive'])
   expect(field.textContent).toContain(en['alarms.settings_default'].replace('{value}', '100'))
+})
+
+test('the limits stay folded until they are opened', async () => {
+  const rig = await opened()
+  rig.press('alarm-settings-toggle')
+  expect(rig.all('alarm-limit').length).toBe(0)
+  expect(rig.all('alarm-settings').length).toBe(1)
 })
 
 test('settings are hidden when the hub sends none', async () => {
@@ -357,7 +369,7 @@ test('a one-shot shows a single When line and no next line', async () => {
   expect(cron.querySelector('[data-testid=alarm-next]')).not.toBeNull()
 })
 
-test('every row lists its details in the same order with the buttons beside the title', async () => {
+test('every opened row lists its details in the same order with the buttons after them', async () => {
   const rig = await opened([
     alarm(1, { title: 'x'.repeat(80), lastRun: { state: 'delivered', scheduledFor: NOW - 60_000, late: false, skipped: 0 } }),
     alarm(2, { lastRun: { state: 'failed', scheduledFor: NOW - 60_000, late: false, skipped: 0 } }),
@@ -368,7 +380,7 @@ test('every row lists its details in the same order with the buttons beside the 
       .filter((id) =>
         ['alarm-title', 'alarm-pause', 'alarm-cancel', 'alarm-creator', 'alarm-machine', 'alarm-frequency', 'alarm-next', 'alarm-last'].includes(id),
       )
-  const expected = ['alarm-title', 'alarm-pause', 'alarm-cancel', 'alarm-creator', 'alarm-machine', 'alarm-frequency', 'alarm-next', 'alarm-last']
+  const expected = ['alarm-title', 'alarm-creator', 'alarm-machine', 'alarm-frequency', 'alarm-next', 'alarm-last', 'alarm-pause', 'alarm-cancel']
   expect(order(rowOf(rig, ulid(1)))).toEqual(expected)
   expect(order(rowOf(rig, ulid(2)))).toEqual(expected)
 })

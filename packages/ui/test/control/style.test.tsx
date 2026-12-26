@@ -51,12 +51,12 @@ test('the usage fill mixes from the accent colour to the error colour by percent
   expect(fillColor(100)).toBe(`rgb(${[1, 3, 5].map((at) => channel(tokens.color.err, at)).join(', ')})`)
 })
 
-test('the usage bar fill width follows the percent and the track is 8 px high', async () => {
+test('the usage bar fill width follows the percent and the track is 6 px high', async () => {
   const rig = await controlRig({ section: 'quota' })
   const bar = rig.by('account', 'id', 'a1')?.querySelector('[data-testid=usage-bar]')
   const fill = css(bar?.querySelector('[data-testid=usage-fill]'))
   expect(fill.width).toBe('42%')
-  expect(css(bar?.querySelector('[data-testid=usage-fill]')?.parentElement).height).toBe('8px')
+  expect(css(bar?.querySelector('[data-testid=usage-fill]')?.parentElement).height).toBe('6px')
 })
 
 test('buttons press to the press scale and the open button uses the control transition', async () => {

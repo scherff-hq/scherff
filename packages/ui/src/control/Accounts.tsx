@@ -5,7 +5,7 @@ import type { DashboardState } from '@scherff/client/schemas'
 import { compact, useLayout } from '../layout'
 import { useConfirm } from '../list/Ask'
 import { useCollapsed } from '../list/collapsedStore'
-import { slopFor } from '../list/touch'
+import { growing, slopFor } from '../list/touch'
 import { useAppState, useSession } from '../session'
 import type { Session } from '../session'
 import { useNow } from '../shell/useNow'
@@ -13,7 +13,8 @@ import { tokens } from '../theme/tokens'
 import { Icon } from '../ui/Icon'
 import { Txt } from '../ui/Txt'
 import { data } from '../ui/data'
-import { Chip, Dbtn, instant, None, Remove } from './parts'
+import { Dbtn, instant, None } from './parts'
+import { Actions, More, Tag, useMore } from './rows'
 import { UsageBars } from './Usage'
 
 type Machine = DashboardState['machines'][number]
@@ -54,43 +55,52 @@ function AccountUsage({ machine, provider, account, quota }: { machine: Machine;
   )
 }
 
-function AccountRow({
-  machine,
-  provider,
-  account,
-  named,
-  quota,
-}: {
+function AccountLogin({ machine, provider, account }: RowProps): React.JSX.Element | null {
+  const session = useSession()
+  if (account.loggedOut !== true) return null
+  if (!hasLogin(machine, provider)) return <Tag testID="account-state">{ui('control.logged_out')}</Tag>
+  return (
+    <Dbtn
+      small
+      testID="account-login"
+      label={ui('control.login_account')}
+      onPress={() => startProviderLogin(session, machine, provider, account.isDefault ? undefined : { accountId: account.id })}
+    />
+  )
+}
+
+interface RowProps {
   machine: Machine
   provider: string
   account: Account
-  named: boolean
-  quota: QuotaWatch
-}): React.JSX.Element {
+}
+
+function AccountRow({ machine, provider, account, quota }: RowProps & { quota: QuotaWatch }): React.JSX.Element {
   const session = useSession()
   const confirm = useConfirm()
   const narrow = compact(useLayout(), NARROW_MAX)
+  const more = useMore()
+  const usage =
+    account.loggedOut === true && account.usage === undefined ? null : <AccountUsage machine={machine} provider={provider} account={account} quota={quota} />
   return (
-    <View testID="account" {...data({ id: account.id })} style={[styles.account, narrow && styles.accountNarrow]}>
+    <View testID="account" {...data({ id: account.id })} style={styles.account}>
       <View style={styles.head}>
         <Txt testID="account-label" numberOfLines={1} style={styles.label}>
           {shown(account.label)}
         </Txt>
-        {named ? <Chip testID="account-provider">{providerLabel(machine, provider)}</Chip> : null}
-        {account.isDefault ? <Chip>{ui('control.default')}</Chip> : null}
-        {account.loggedIn === true ? <Chip>{ui('control.logged_in')}</Chip> : null}
-        {account.loggedOut === true ? <Chip>{ui('control.logged_out')}</Chip> : null}
-        {account.usage?.plan === undefined ? null : <Chip>{shown(account.usage.plan)}</Chip>}
-        {account.loggedOut === true && hasLogin(machine, provider) ? (
+        {account.isDefault ? <Tag testID="account-default">{ui('control.default')}</Tag> : null}
+        {account.usage?.plan === undefined ? null : <Tag testID="account-plan">{shown(account.usage.plan)}</Tag>}
+        <View style={styles.space} />
+        {narrow ? null : usage}
+        <AccountLogin machine={machine} provider={provider} account={account} />
+        {account.removable ? <More name={account.label} open={more.open} onPress={more.toggle} /> : <View style={styles.noMore} />}
+      </View>
+      {narrow ? usage : null}
+      {more.open ? (
+        <Actions>
           <Dbtn
             small
-            testID="account-login"
-            label={ui('control.login_account')}
-            onPress={() => startProviderLogin(session, machine, provider, account.isDefault ? undefined : { accountId: account.id })}
-          />
-        ) : null}
-        {account.removable ? (
-          <Remove
+            danger
             testID="account-remove"
             label={ui('control.remove_account')}
             onPress={async () => {
@@ -98,9 +108,8 @@ function AccountRow({
               await perform(session, { type: 'account.remove', machineId: machine.id, provider, accountId: account.id, confirm: true })
             }}
           />
-        ) : null}
-      </View>
-      <AccountUsage machine={machine} provider={provider} account={account} quota={quota} />
+        </Actions>
+      ) : null}
     </View>
   )
 }
@@ -211,20 +220,28 @@ function MachineBlock({
   onToggle: () => void
 }): React.JSX.Element {
   const cramped = useLayout().width < MIN_ROW_WIDTH
-  const rows = Object.entries(machine.accounts).flatMap(([provider, accounts]) =>
-    accounts.filter((account) => account.api === undefined).map((account) => ({ provider, account })),
-  )
-  const named = new Set(rows.map((row) => row.provider)).size > 1
+  const groups = Object.entries(machine.accounts)
+    .map(([provider, accounts]) => ({ provider, accounts: accounts.filter((account) => account.api === undefined) }))
+    .filter((group) => group.accounts.length > 0)
   return (
     <>
       <View testID="machine" {...data({ id: machine.id })} style={[styles.machine, cramped && styles.machineWrap, !first && styles.machineNext]}>
-        <MachineHead machine={machine} open={!closed} onToggle={rows.length === 0 ? undefined : onToggle} />
+        <MachineHead machine={machine} open={!closed} onToggle={groups.length === 0 ? undefined : onToggle} />
         <MachineButtons machine={machine} />
       </View>
       {closed
         ? null
-        : rows.map(({ provider, account }) => (
-            <AccountRow key={`${provider}/${account.id}`} machine={machine} provider={provider} account={account} named={named} quota={quota} />
+        : groups.map(({ provider, accounts }) => (
+            <View key={provider}>
+              {groups.length < 2 ? null : (
+                <Txt testID="account-provider" style={styles.provider}>
+                  {shown(providerLabel(machine, provider))}
+                </Txt>
+              )}
+              {accounts.map((account) => (
+                <AccountRow key={account.id} machine={machine} provider={provider} account={account} quota={quota} />
+              ))}
+            </View>
           ))}
     </>
   )
@@ -262,9 +279,11 @@ const styles = StyleSheet.create({
   name: { fontWeight: '600', flexShrink: 1, minWidth: 0 },
   state: { color: tokens.color.dim, fontSize: 13, lineHeight: 17.0625, flexGrow: 1, flexShrink: 0 },
   shrink: { flexShrink: 1, minWidth: 0 },
-  account: { flexDirection: 'column', gap: 6, paddingTop: 8, paddingBottom: 6, paddingLeft: 16 },
-  accountNarrow: { paddingLeft: 4 },
-  head: { flexDirection: 'row', alignItems: 'center', gap: 8, minWidth: 0 },
-  label: { fontWeight: '500', minWidth: 0, flexShrink: 1 },
+  provider: { color: tokens.color.accentL, fontSize: 13, lineHeight: 17.0625, fontWeight: '600', marginTop: 10, marginBottom: 2 },
+  account: { gap: 2, paddingVertical: 5, borderTopWidth: 1, borderTopColor: tokens.color.line },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 8, minWidth: 0, ...growing(34) },
+  label: { minWidth: 0, flexShrink: 1 },
+  space: { flexGrow: 1 },
+  noMore: { width: 30 },
   missing: { color: tokens.color.dim, fontSize: 13, lineHeight: 17.0625 },
 })

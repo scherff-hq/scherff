@@ -182,7 +182,7 @@ export function MachineRow({ machine, status }: { machine: Machine; status: Stat
 }
 
 const styles = StyleSheet.create({
-  machine: { backgroundColor: tokens.color.field, borderRadius: 12, padding: 12, gap: 6, marginTop: 6, maxWidth: 600 },
+  machine: { backgroundColor: tokens.color.field, borderRadius: 12, padding: 12, gap: 6, marginTop: 6 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
   machineName: { fontWeight: '500', flexShrink: 1, minWidth: 0 },
   note: { color: tokens.color.dim, fontSize: 13, lineHeight: 17.0625, flexShrink: 1, minWidth: 0 },

@@ -3,12 +3,13 @@ import type { Dispatch, SetStateAction } from 'react'
 import { data as shown, perform, performFor, select, serverAction, ui } from '@scherff/client'
 import type { Machine, ServerConnection } from '@scherff/client'
 import { useAppState, useSession } from '../session'
-import { useTarget } from './Accounts'
+import { ProviderChoice, useTarget } from './Accounts'
 import type { Target } from './Accounts'
 import { Dialog, Field, FootButton, Label, onButton } from './Dialog'
 import { FolderPicker } from './FolderPicker'
 import { MachineChoice, SessionFields, favoriteOf, launchOf, machineOptions } from './MachineFields'
 import { useAccountModel } from './ModelChoice'
+import { OpenRow, OpenRows, useOpenRow } from './OpenRow'
 import type { AccountModelPick } from './ModelChoice'
 import { ServerFields, useServerPick } from './ServerFields'
 import type { ServerPick } from './ServerFields'
@@ -54,20 +55,16 @@ interface FieldsProps {
   setName: (name: string) => void
   choice: AccountModelPick
   server: ServerPick | undefined
-  pick: ServerPick
 }
 
-function Fields({ machines, connections, target, folder, setFav, group, setGroup, name, setName, choice, server }: FieldsProps): React.JSX.Element {
-  const places = [...machineOptions(machines), ...(connections.length === 0 ? [] : [{ value: SERVER, label: ui('server.choice') }])]
+type DetailsProps = Pick<FieldsProps, 'group' | 'setGroup' | 'name' | 'setName'>
+
+function Details({ group, setGroup, name, setName }: DetailsProps): React.JSX.Element {
+  const folder = useAppState((state) => state.folders.find((entry) => entry.id === group)?.name)
+  const { open, toggle } = useOpenRow('ns-details', false)
+  const given = [name.trim(), folder ?? ''].filter((part) => part !== '').join(' · ')
   return (
-    <>
-      {places.length > 1 || server !== undefined ? <MachineChoice target={target} options={places} setFav={setFav} /> : null}
-      {server === undefined ? (
-        <SessionFields target={target} folder={folder} setFav={setFav} choice={choice} />
-      ) : (
-        <ServerFields connections={connections} pick={server} />
-      )}
-      <FolderPicker id="ns-group" value={group} onChange={setGroup} />
+    <OpenRow id="ns-details" label={ui('new.details')} value={given === '' ? ui('new.optional') : given} faint={given === ''} open={open} onToggle={toggle}>
       <Label>{shown(ui('new.name_label'))}</Label>
       <Field
         testID="ns-name"
@@ -75,9 +72,30 @@ function Fields({ machines, connections, target, folder, setFav, group, setGroup
         value={name}
         placeholder={ui('new.name')}
         onChangeText={(text) => {
-          setName(text.length > NAME_MAX ? text.slice(0, NAME_MAX) : text)
+          setName(text.slice(0, NAME_MAX))
         }}
       />
+      <FolderPicker id="ns-group" value={group} onChange={setGroup} />
+    </OpenRow>
+  )
+}
+
+function Fields({ machines, connections, target, folder, setFav, group, setGroup, name, setName, choice, server }: FieldsProps): React.JSX.Element {
+  const places = [...machineOptions(machines), ...(connections.length === 0 ? [] : [{ value: SERVER, label: ui('server.choice') }])]
+  return (
+    <>
+      {server === undefined ? <ProviderChoice prefix="ns" target={target} /> : null}
+      <OpenRows>
+        {server === undefined ? (
+          <SessionFields target={target} places={places} folder={folder} setFav={setFav} choice={choice} />
+        ) : (
+          <>
+            <MachineChoice target={target} options={places} setFav={setFav} />
+            <ServerFields connections={connections} server={server} />
+          </>
+        )}
+        <Details group={group} setGroup={setGroup} name={name} setName={setName} />
+      </OpenRows>
     </>
   )
 }
@@ -93,8 +111,8 @@ function useForm(machines: Machine[], connections: ServerConnection[]) {
   const { model } = choice
   const pick = useServerPick(connections)
   const server = target.machineId === SERVER && connections.length > 0 ? pick : undefined
-  const blocked = server === undefined ? folder === '' || (choice.api !== undefined && model === undefined) : server.model === undefined
-  return { target, folder, setFav, group, setGroup, name, setName, choice, model, pick, server, blocked }
+  const blocked = server === undefined ? folder === '' || (target.connected && model === undefined) : server.model === undefined
+  return { target, folder, setFav, group, setGroup, name, setName, choice, model, server, blocked }
 }
 
 export function NewSession({ onClose }: { onClose: () => void }): React.JSX.Element {

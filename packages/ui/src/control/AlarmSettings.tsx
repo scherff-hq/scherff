@@ -8,7 +8,7 @@ import { useSession } from '../session'
 import { tokens } from '../theme/tokens'
 import { Txt } from '../ui/Txt'
 import { data } from '../ui/data'
-import { Dbtn, Section } from './parts'
+import { Dbtn, Foldable } from './parts'
 
 export interface AlarmSettingsData {
   defaults: AlarmLimits
@@ -76,7 +76,7 @@ export function AlarmSettings({ settings }: { settings: AlarmSettingsData }): Re
       setEdited((current) => Object.fromEntries(Object.entries(current).filter(([key]) => key !== name)))
   }
   return (
-    <Section title={ui('alarms.settings')} testID="alarm-settings">
+    <Foldable testID="alarm-settings" kind="section" title={ui('alarms.settings')} defaultOpen={false}>
       <View style={styles.list}>
         {ALARM_LIMIT_KEYS.map((name) => (
           <Limit
@@ -106,20 +106,20 @@ export function AlarmSettings({ settings }: { settings: AlarmSettingsData }): Re
           style={changed ? styles.primary : undefined}
         />
       </View>
-    </Section>
+    </Foldable>
   )
 }
 
 const styles = StyleSheet.create({
-  list: { flexDirection: 'column', gap: 8, maxWidth: 600 },
-  limit: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingVertical: 4 },
+  list: { flexDirection: 'column', gap: 8 },
+  limit: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 4 },
   label: { flex: 1, minWidth: 0 },
   name: { fontWeight: '500' },
   dim: { color: tokens.color.dim, fontSize: 13, lineHeight: 17.0625 },
   edit: { flexDirection: 'column', gap: 6, width: 140, flexShrink: 0 },
   field: { width: '100%' },
   reset: { width: '100%' },
-  error: { color: tokens.color.err, fontSize: 14, lineHeight: 18.375, marginTop: 8, maxWidth: 600 },
-  foot: { flexDirection: 'row', justifyContent: 'flex-end', marginTop: 10, maxWidth: 600 },
+  error: { color: tokens.color.err, fontSize: 14, lineHeight: 18.375, marginTop: 8 },
+  foot: { flexDirection: 'row', justifyContent: 'flex-end', marginTop: 10 },
   primary: { backgroundColor: tokens.color.accent },
 })

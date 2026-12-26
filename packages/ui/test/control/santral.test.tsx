@@ -4,7 +4,7 @@ import { act } from 'react'
 import { applyEvent, en, setUiLocale, tr } from '@scherff/client'
 import { message } from '../../../client/test/support'
 import { act as listAct, conversation, rig as listRig } from '../list/support'
-import { controlRig, dashboard, flush, session, ulid } from './support'
+import { controlRig, dashboard, flush, session, ulid, openMore } from './support'
 
 afterEach(() => {
   cleanup()
@@ -203,6 +203,7 @@ test('the tab alert fires for actionable control messages only', () => {
 
 test('a pending close question survives dashboard updates', async () => {
   const rig = await controlRig({ section: 'sessions' })
+  openMore(rig, rig.one('session-row'))
   rig.press('session-close')
   expect(rig.all('close-confirm').length).toBe(1)
   rig.update(() => {

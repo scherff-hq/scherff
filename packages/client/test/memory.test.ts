@@ -9,7 +9,14 @@ test('defaults round-trip through the draft', () => {
 test('a zero or fractional threshold names the field', () => {
   expect(settingsOf({ ...draftOf(MEMORY_DEFAULTS), thresholdTokens: '0' })).toEqual({ field: 'thresholdTokens' })
   expect(settingsOf({ ...draftOf(MEMORY_DEFAULTS), subagentThresholdTokens: '1.5' })).toEqual({ field: 'subagentThresholdTokens' })
-  expect(settingsOf({ ...draftOf(MEMORY_DEFAULTS), helloTimeoutMs: '' })).toEqual({ field: 'helloTimeoutMs' })
+  expect(settingsOf({ ...draftOf(MEMORY_DEFAULTS), helloSeconds: '' })).toEqual({ field: 'helloSeconds' })
+  expect(settingsOf({ ...draftOf(MEMORY_DEFAULTS), helloSeconds: '0' })).toEqual({ field: 'helloSeconds' })
+})
+
+test('the wait is edited in seconds and a value saved with milliseconds survives', () => {
+  const saved = { ...MEMORY_DEFAULTS, rollover: { ...MEMORY_DEFAULTS.rollover, helloTimeoutMs: 1500 } }
+  expect(draftOf(saved).helloSeconds).toBe('1.5')
+  expect(settingsOf(draftOf(saved))).toEqual(saved)
 })
 
 test('an own repository needs an address', () => {

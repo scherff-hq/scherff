@@ -1,26 +1,19 @@
-import { StyleSheet, View } from 'react-native'
+import type { ReactNode } from 'react'
+import { View } from 'react-native'
 import { alarmSections, creatorText, data as shown, finishedBadge, lastRun, nextRunText, perform, recurrenceText, ui } from '@scherff/client'
-import type { RunTone } from '@scherff/client'
 import type { AlarmEntry, DashboardState } from '@scherff/client/schemas'
 import { useConfirm } from '../list/Ask'
 import { useAppState, useSession } from '../session'
-import { tokens } from '../theme/tokens'
 import { Txt } from '../ui/Txt'
 import { data } from '../ui/data'
 import { AlarmSettings } from './AlarmSettings'
-import { Dbtn, Foldable, IconBtn, None, Section, listStyles } from './parts'
+import { ItemRow, TONE_COLOR, itemText } from './ItemRow'
+import { Dbtn, Foldable, None, Section, listStyles } from './parts'
 
-const TONE_COLOR: Record<RunTone, string | undefined> = {
-  ok: tokens.color.live,
-  warn: tokens.color.warn,
-  error: tokens.color.err,
-  neutral: undefined,
-}
-
-function Detail({ testID, label, children }: { testID: string; label?: string; children: React.ReactNode }): React.JSX.Element {
+function Detail({ testID, label, children }: { testID: string; label?: string; children: ReactNode }): React.JSX.Element {
   return (
-    <Txt testID={testID} style={styles.detail}>
-      {label === undefined ? null : <Txt style={styles.dim}>{`${label}: `}</Txt>}
+    <Txt testID={testID} style={itemText.sub}>
+      {label === undefined ? null : `${label}: `}
       {children}
     </Txt>
   )
@@ -40,17 +33,17 @@ function Buttons({ alarm }: { alarm: AlarmEntry }): React.JSX.Element {
   }
   const live = alarm.status === 'active' || alarm.status === 'paused'
   return (
-    <View style={styles.buttons}>
-      {alarm.status === 'active' ? <IconBtn icon="pause" testID="alarm-pause" label={ui('alarms.pause')} onPress={act('alarm.pause')} /> : null}
-      {alarm.status === 'paused' ? <IconBtn icon="play" testID="alarm-resume" label={ui('alarms.resume')} onPress={act('alarm.resume')} /> : null}
-      {live ? <IconBtn danger icon="stop" testID="alarm-cancel" label={ui('alarms.cancel')} onPress={cancel} /> : null}
+    <>
+      {alarm.status === 'active' ? <Dbtn small testID="alarm-pause" label={ui('alarms.pause')} onPress={act('alarm.pause')} /> : null}
+      {alarm.status === 'paused' ? <Dbtn small testID="alarm-resume" label={ui('alarms.resume')} onPress={act('alarm.resume')} /> : null}
       {alarm.archivedAt !== undefined ? (
-        <IconBtn icon="restore" testID="alarm-restore" label={ui('archive.restore')} onPress={act('alarm.restore')} />
+        <Dbtn small testID="alarm-restore" label={ui('archive.restore')} onPress={act('alarm.restore')} />
       ) : (
-        <IconBtn icon="archive" testID="alarm-archive" label={ui('archive.archive')} onPress={act('alarm.archive')} />
+        <Dbtn small testID="alarm-archive" label={ui('archive.archive')} onPress={act('alarm.archive')} />
       )}
-      <IconBtn danger icon="trash" testID="alarm-remove" label={ui('archive.remove')} onPress={asked} />
-    </View>
+      {live ? <Dbtn small danger testID="alarm-cancel" label={ui('alarms.cancel')} onPress={cancel} /> : null}
+      <Dbtn small danger testID="alarm-remove" label={ui('archive.remove')} onPress={asked} />
+    </>
   )
 }
 
@@ -58,60 +51,110 @@ function currentTime(): number {
   return Date.now()
 }
 
-function Row({ alarm, zone }: { alarm: AlarmEntry; zone: string }): React.JSX.Element {
-  const locale = useAppState((state) => state.locale)
-  const now = currentTime()
-  const next = nextRunText(locale, alarm, now)
-  const last = lastRun(locale, alarm, now)
-  const badge = finishedBadge(locale, alarm)
-  const once = alarm.schedule.kind === 'once'
+type LastRun = NonNullable<ReturnType<typeof lastRun>>
+
+function LastState({ last }: { last: LastRun }): React.JSX.Element {
+  const color = TONE_COLOR[last.tone]
   return (
-    <View testID="alarm" {...data({ id: alarm.id, status: alarm.status })} style={listStyles.row}>
-      <View style={styles.head}>
-        <Txt testID="alarm-title" style={listStyles.title}>
-          {shown(alarm.title)}
-        </Txt>
-        <Buttons alarm={alarm} />
-      </View>
-      {badge === undefined ? null : (
-        <View testID="alarm-badge" {...data({ tone: badge.tone })} style={styles.badge}>
-          <Txt style={[styles.badgeText, TONE_COLOR[badge.tone] === undefined ? null : { color: TONE_COLOR[badge.tone] }]}>{badge.label}</Txt>
-        </View>
-      )}
-      <View style={styles.details}>
-        <Detail testID="alarm-creator">{creatorText(locale, alarm)}</Detail>
-        {alarm.machineName === undefined ? null : (
-          <Detail testID="alarm-machine">
-            {ui('alarms.machine', { name: alarm.machineName })}
-            {alarm.machineOnline === false ? <Txt style={styles.warn}>{` (${ui('alarms.offline')})`}</Txt> : null}
-          </Detail>
-        )}
-        <Detail testID={once ? 'alarm-when' : 'alarm-frequency'} label={ui(once ? 'alarms.when' : 'alarms.frequency')}>
-          {shown(recurrenceText(locale, alarm.schedule, zone))}
-        </Detail>
-        {next === '' || once ? null : (
-          <Detail testID="alarm-next" label={ui('alarms.next')}>
-            {next}
-          </Detail>
-        )}
-        {last === undefined ? null : (
-          <Detail testID="alarm-last" label={ui('alarms.last')}>
-            {`${last.time} · `}
-            <Txt {...data({ tone: last.tone })} style={[styles.value, TONE_COLOR[last.tone] === undefined ? null : { color: TONE_COLOR[last.tone] }]}>
-              {last.state}
-            </Txt>
-          </Detail>
-        )}
-      </View>
-    </View>
+    <Txt {...data({ tone: last.tone })} style={[itemText.sub, color === undefined ? null : { color }]}>
+      {last.state}
+    </Txt>
   )
 }
 
-function Group({ name, alarms, scoped }: { name: 'active' | 'paused' | 'finished'; alarms: AlarmEntry[]; scoped: boolean }): React.JSX.Element | null {
+function Facts({ alarm, zone, last }: { alarm: AlarmEntry; zone: string; last: LastRun | undefined }): React.JSX.Element {
+  const locale = useAppState((state) => state.locale)
+  const next = nextRunText(locale, alarm, currentTime())
+  const once = alarm.schedule.kind === 'once'
+  return (
+    <>
+      <Detail testID="alarm-creator">{creatorText(locale, alarm)}</Detail>
+      {alarm.machineName === undefined ? null : (
+        <Detail testID="alarm-machine">
+          {ui('alarms.machine', { name: alarm.machineName })}
+          {alarm.machineOnline === false ? <Txt style={itemText.warn}>{` (${ui('alarms.offline')})`}</Txt> : null}
+        </Detail>
+      )}
+      <Detail testID={once ? 'alarm-when' : 'alarm-frequency'} label={ui(once ? 'alarms.when' : 'alarms.frequency')}>
+        {shown(recurrenceText(locale, alarm.schedule, zone))}
+      </Detail>
+      {next === '' || once ? null : (
+        <Detail testID="alarm-next" label={ui('alarms.next')}>
+          {next}
+        </Detail>
+      )}
+      {last === undefined ? null : (
+        <Detail testID="alarm-last" label={ui('alarms.last')}>
+          {`${last.time} · `}
+          <LastState last={last} />
+        </Detail>
+      )}
+    </>
+  )
+}
+
+function Value({ alarm }: { alarm: AlarmEntry }): React.JSX.Element | null {
+  const locale = useAppState((state) => state.locale)
+  const badge = finishedBadge(locale, alarm)
+  if (badge !== undefined) {
+    const color = TONE_COLOR[badge.tone]
+    return (
+      <Txt testID="alarm-badge" {...data({ tone: badge.tone })} style={[itemText.sub, color === undefined ? null : { color }]}>
+        {badge.label}
+      </Txt>
+    )
+  }
+  const next = alarm.status === 'active' ? nextRunText(locale, alarm, currentTime()) : ''
+  if (next === '') return null
+  return (
+    <Txt testID="alarm-due" style={itemText.value}>
+      {next}
+    </Txt>
+  )
+}
+
+function Row({ alarm, zone, first }: { alarm: AlarmEntry; zone: string; first: boolean }): React.JSX.Element {
+  const locale = useAppState((state) => state.locale)
+  const last = lastRun(locale, alarm, currentTime())
+  const live = alarm.status === 'active' || alarm.status === 'paused'
+  const trouble = live && (last?.tone === 'warn' || last?.tone === 'error') ? last : undefined
+  const rhythm = alarm.schedule.kind === 'once' ? ui('alarms.once') : recurrenceText(locale, alarm.schedule, zone)
+  return (
+    <ItemRow
+      testID="alarm"
+      extra={{ id: alarm.id, status: alarm.status }}
+      first={first}
+      titleID="alarm-title"
+      title={alarm.title}
+      value={<Value alarm={alarm} />}
+      facts={<Facts alarm={alarm} zone={zone} last={last} />}
+      actions={<Buttons alarm={alarm} />}
+    >
+      <Txt testID="alarm-sub" style={itemText.sub}>
+        {shown([rhythm, alarm.machineName].filter((part) => part !== undefined).join(' · '))}
+        {alarm.machineOnline === false ? <Txt style={itemText.warn}>{` (${ui('alarms.offline')})`}</Txt> : null}
+      </Txt>
+      {trouble === undefined ? null : (
+        <Detail testID="alarm-trouble" label={ui('alarms.last')}>
+          <LastState last={trouble} />
+        </Detail>
+      )}
+    </ItemRow>
+  )
+}
+
+interface GroupProps {
+  name: 'active' | 'paused' | 'finished'
+  alarms: AlarmEntry[]
+  scoped: boolean
+  action?: ReactNode
+}
+
+function Group({ name, alarms, scoped, action }: GroupProps): React.JSX.Element | null {
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
   if (alarms.length === 0) return null
   const title = `${ui(scoped ? `session.alarms_${name}` : `alarms.section_${name}`)} (${String(alarms.length)})`
-  const rows = alarms.map((alarm) => <Row key={alarm.id} alarm={alarm} zone={zone} />)
+  const rows = alarms.map((alarm, at) => <Row key={alarm.id} alarm={alarm} zone={zone} first={at === 0} />)
   return (
     <View testID="alarm-section" {...data({ section: name })}>
       {scoped ? (
@@ -119,7 +162,9 @@ function Group({ name, alarms, scoped }: { name: 'active' | 'paused' | 'finished
           {rows}
         </Foldable>
       ) : (
-        <Section title={title}>{rows}</Section>
+        <Section title={title} action={action}>
+          {rows}
+        </Section>
       )}
     </View>
   )
@@ -135,8 +180,8 @@ function ArchivedGroup({ alarms, scoped }: { alarms: AlarmEntry[]; scoped: boole
       title={`${ui(scoped ? 'session.alarms_archive' : 'archive.section')} (${String(alarms.length)})`}
       defaultOpen={false}
     >
-      {alarms.map((alarm) => (
-        <Row key={alarm.id} alarm={alarm} zone={zone} />
+      {alarms.map((alarm, at) => (
+        <Row key={alarm.id} alarm={alarm} zone={zone} first={at === 0} />
       ))}
     </Foldable>
   )
@@ -146,13 +191,12 @@ export function Alarms({ dashboard, scoped = false }: { dashboard: DashboardStat
   const session = useSession()
   const sections = alarmSections(dashboard.alarms)
   const spent = sections.finished.some((alarm) => alarm.status === 'done' && alarm.schedule.kind === 'once')
+  const archive =
+    spent && !scoped ? (
+      <Dbtn small testID="alarms-archive-finished" label={ui('archive.finished')} onPress={() => perform(session, { type: 'alarm.archiveFinished' })} />
+    ) : undefined
   return (
     <View testID="alarms" style={listStyles.page}>
-      {spent && !scoped ? (
-        <View style={styles.bulk}>
-          <Dbtn small testID="alarms-archive-finished" label={ui('archive.finished')} onPress={() => perform(session, { type: 'alarm.archiveFinished' })} />
-        </View>
-      ) : null}
       {dashboard.alarms.length === 0 ? (
         <Section>
           <None>{ui(scoped ? 'session.empty_alarms' : 'alarms.empty')}</None>
@@ -160,22 +204,9 @@ export function Alarms({ dashboard, scoped = false }: { dashboard: DashboardStat
       ) : null}
       <Group name="active" alarms={sections.active} scoped={scoped} />
       <Group name="paused" alarms={sections.paused} scoped={scoped} />
-      <Group name="finished" alarms={sections.finished} scoped={scoped} />
+      <Group name="finished" alarms={sections.finished} scoped={scoped} action={archive} />
       <ArchivedGroup alarms={sections.archived} scoped={scoped} />
       {scoped || dashboard.alarmSettings === undefined ? null : <AlarmSettings settings={dashboard.alarmSettings} />}
     </View>
   )
 }
-
-const styles = StyleSheet.create({
-  head: { flexDirection: 'row', alignItems: 'center', gap: 8, marginVertical: -6 },
-  badge: { alignSelf: 'flex-start', backgroundColor: tokens.color.field, borderRadius: 8, paddingVertical: 1, paddingHorizontal: 7 },
-  badgeText: { fontSize: 11, lineHeight: 14.4375, color: tokens.color.dim },
-  details: { flexDirection: 'column', gap: 2 },
-  detail: { fontSize: 13, lineHeight: 17.0625 },
-  dim: { color: tokens.color.dim, fontSize: 13, lineHeight: 17.0625 },
-  value: { fontSize: 13, lineHeight: 17.0625 },
-  warn: { color: tokens.color.warn, fontSize: 13, lineHeight: 17.0625 },
-  bulk: { flexDirection: 'row', paddingHorizontal: 14 },
-  buttons: { flexDirection: 'row', gap: 2, flexShrink: 0 },
-})

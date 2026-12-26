@@ -1,6 +1,6 @@
 import { ui } from '@scherff/client'
 import type { Machine } from '@scherff/client'
-import { AccountChoice, ProviderChoice } from './Accounts'
+import { AccountChoice, PaidNote } from './Accounts'
 import type { Target } from './Accounts'
 import { Choice } from './Choice'
 import type { Option } from './Choice'
@@ -21,7 +21,15 @@ export function launchOf(target: Target, folder: string, model: string | undefin
   }
 }
 
-export function MachineChoice({ target, options, setFav }: { target: Target; options: Option[]; setFav: (path: undefined) => void }): React.JSX.Element {
+export function MachineChoice({
+  target,
+  options,
+  setFav,
+}: {
+  target: Target
+  options: Option[]
+  setFav: (path: string | undefined) => void
+}): React.JSX.Element {
   return (
     <Choice
       id="ns-machine"
@@ -43,13 +51,15 @@ export function favoriteOf(target: Target, picked: string | undefined): string {
 
 export function SessionFields({
   target,
+  places,
   folder,
   setFav,
   choice,
 }: {
   target: Target
+  places: Option[]
   folder: string
-  setFav: (path: string) => void
+  setFav: (path: string | undefined) => void
   choice: AccountModelPick
 }): React.JSX.Element {
   const favorites = target.machine?.favorites ?? []
@@ -62,9 +72,10 @@ export function SessionFields({
         value={folder}
         onChange={setFav}
       />
-      <ProviderChoice prefix="ns" target={target} />
-      <AccountChoice prefix="ns" target={target} keepSingle paidNote />
+      {places.length > 1 ? <MachineChoice target={target} options={places} setFav={setFav} /> : null}
+      {target.connected ? null : <AccountChoice prefix="ns" target={target} keepSingle />}
       <AccountModelChoice choice={choice} />
+      {target.connected ? <PaidNote testID="ns-paid" text={ui('models.paid')} /> : null}
     </>
   )
 }

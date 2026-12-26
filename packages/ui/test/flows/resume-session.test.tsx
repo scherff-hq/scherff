@@ -3,7 +3,7 @@ import { act } from 'react'
 import { cleanup } from '@testing-library/react'
 import { applyEvent, en, setUiLocale } from '@scherff/client'
 import { conversation } from '../support'
-import { chip, controlRig, dashboard, flush, key, machines, type } from './support'
+import { chip, chipTexts, controlRig, dashboard, flush, key, machines, type, valueOf } from './support'
 import { session } from '../control/support'
 import { must } from '../list/support'
 import type { ControlRig } from './support'
@@ -29,12 +29,9 @@ async function opened(): Promise<ControlRig> {
 
 const rows = (rig: ControlRig): HTMLElement[] => rig.all('resume-row')
 const titles = (rig: ControlRig): (string | null)[] => rows(rig).map((el) => el.firstElementChild?.nextElementSibling?.textContent ?? null)
-const chips = (rig: ControlRig, group: string): (string | null)[] =>
-  [...rig.one(group).querySelectorAll('[data-testid=choice]')].map((node) => node.textContent)
-
 test('the resume dialog lists past sessions of every folder newest first with folder and time', async () => {
   const rig = await opened()
-  expect(chips(rig, 'rs-machine')).toEqual(['mac', 'pi'])
+  expect(chipTexts(rig, 'rs-machine')).toEqual(['mac', 'pi'])
   expect(titles(rig)).toEqual(['Newest work', 'Login bug', 'Older work'])
   expect(rows(rig)[0]?.textContent).toContain('web')
   expect(rows(rig)[1]?.textContent).toContain('api')
@@ -127,7 +124,7 @@ test('changing the machine loads that machine and its account', async () => {
   expect(rig.intents()).toEqual([{ type: 'session.resumePast', machineId: 'm2', cwd: '/srv/lab', sessionId: 's-9', provider: 'claude', accountId: 'b1' }])
 })
 
-test('the paid note shows when an API account is selected', async () => {
+test('the paid note shows when API / Local is selected', async () => {
   const [first, ...rest] = machines()
   if (first === undefined) throw new Error('no machine')
   const api = { id: 'c1', label: 'work-key', isDefault: false, removable: true, api: { kind: 'anthropic', models: [{ id: 'model-a', label: 'A' }] } }
@@ -136,6 +133,7 @@ test('the paid note shows when an API account is selected', async () => {
   rig.press('ctl-resume')
   await flush()
   expect(rig.all('rs-paid').length).toBe(0)
-  chip(rig, 'rs-acct', 'c1')
+  chip(rig, 'rs-provider', 'api:')
+  expect(valueOf(rig, 'rs-acct')).toBe('work-key')
   expect(rig.text('rs-paid')).toBe(en['models.paid'])
 })

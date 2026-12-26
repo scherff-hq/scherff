@@ -3,7 +3,7 @@ import { cleanup } from '@testing-library/react'
 import { en, setUiLocale, tr } from '@scherff/client'
 import type { DashboardState } from '@scherff/client/schemas'
 import { must } from '../list/support'
-import { controlRig, dashboard, flush, machines } from './support'
+import { controlRig, dashboard, flush, machines, openMore } from './support'
 
 afterEach(() => {
   cleanup()
@@ -118,6 +118,7 @@ test('an unknown error code shows the general text', async () => {
 
 test('remove asks first, then sends connection.remove with the id', async () => {
   const rig = await controlRig({ dashboard: hubBoard(), section: 'quota' })
+  openMore(rig, rig.by('connection', 'id', ID))
   const button = must(must(rig.by('connection', 'id', ID)).querySelector<HTMLElement>('[data-testid=connection-remove]'))
   rig.answers.confirm = false
   rig.press(button)
@@ -140,6 +141,7 @@ test('machine-only accounts from before are listed with their machine and remove
   expect(row.textContent).toContain(en['models.only_on'].replace('{machine}', 'mac'))
   expect(rig.all('account').map((node) => node.getAttribute('data-id'))).toEqual(['a1', 'a2', 'a3', 'b1'])
   rig.answers.confirm = true
+  openMore(rig, row)
   rig.press(must(row.querySelector<HTMLElement>('[data-testid=connection-remove]')))
   await flush()
   expect(rig.intents()).toEqual([{ type: 'account.remove', machineId: 'm1', provider: 'claude', accountId: 'c1', confirm: true }])
@@ -173,11 +175,11 @@ test('the sections are titled and the add machine button stays below them', asyn
 test('the card summary adds the key count, and keeps the plain text without keys', async () => {
   const rig = await controlRig({ dashboard: hubBoard(), open: true })
   const summary = rig.by('santral-card', 'view', 'quota')?.querySelector('[data-testid=santral-card-summary]')?.textContent
-  expect(summary).toBe(en['models.summary_keys'].replace('{percent}', '91').replace('{accounts}', '4').replace('{keys}', '1'))
+  expect(summary).toBe(en['models.summary_keys'].replace('{accounts}', '4').replace('{keys}', '1'))
   cleanup()
   const plain = await controlRig({ open: true })
   expect(plain.by('santral-card', 'view', 'quota')?.querySelector('[data-testid=santral-card-summary]')?.textContent).toBe(
-    en['control.quota_summary'].replace('{percent}', '91').replace('{accounts}', '4'),
+    en['control.quota_summary'].replace('{accounts}', '4'),
   )
 })
 
@@ -199,5 +201,5 @@ test('the texts exist in Turkish and the long label does not push the buttons of
   const label = must(rig.one('connection-label'))
   expect(getComputedStyle(label).minWidth).toBe('0px')
   expect(getComputedStyle(must(rig.one('connection-machines'))).flexWrap).toBe('wrap')
-  expect(rig.all('connection-remove').length).toBe(1)
+  expect(must(rig.one('connection')).querySelectorAll('[data-testid=more]').length).toBe(1)
 })

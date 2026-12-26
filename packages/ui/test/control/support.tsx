@@ -258,3 +258,17 @@ export async function controlRig(options: ControlRigOptions = {}) {
 }
 
 export type ControlRig = Awaited<ReturnType<typeof controlRig>>
+
+export function openMore(rig: { press: (target: HTMLElement) => void }, inside: Element | undefined): void {
+  const found = inside?.querySelector<HTMLElement>('[data-testid=more]')
+  if (found === null || found === undefined) throw new Error('no more button')
+  rig.press(found)
+}
+
+export function openDetails(rig: { all: (id: string) => HTMLElement[]; press: (target: HTMLElement) => void }): void {
+  for (const node of rig.all('detail-toggle')) if (node.getAttribute('aria-expanded') !== 'true') rig.press(node)
+}
+
+export function openRows(rig: { all: (id: string) => HTMLElement[]; press: (target: HTMLElement) => void }): void {
+  for (const more of rig.all('more')) if (more.getAttribute('aria-expanded') !== 'true') rig.press(more)
+}

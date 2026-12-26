@@ -9,35 +9,56 @@ import { message, ulid } from '../support'
 export { CAPS, CLAUDE, controlRig, dashboard, flush, machines } from '../control/support'
 export type { ControlRig } from '../control/support'
 
+const CHOICES = '[data-testid=choice],[data-testid=folder-choice]'
+const DETAILS = ['ns-name', 'ns-group', 'ns-group-search']
+
+export function openRow(rig: ControlRig, id: string): void {
+  if (rig.all(id).length > 0) return
+  const toggle = `${DETAILS.includes(id) ? 'ns-details' : id}-toggle`
+  if (rig.all(toggle).length > 0) rig.press(toggle)
+}
+
+function choices(rig: ControlRig, group: string): Element[] {
+  openRow(rig, group)
+  return [...rig.one(group).querySelectorAll(CHOICES)]
+}
+
 export function chip(rig: ControlRig, group: string, id: string): void {
-  const found = [...rig.one(group).querySelectorAll('[data-testid=choice],[data-testid=folder-choice]')].find((node) => node.getAttribute('data-id') === id)
+  const found = choices(rig, group).find((node) => node.getAttribute('data-id') === id)
   if (found === undefined) throw new Error(`no ${id} in ${group}`)
   rig.press(found as HTMLElement)
 }
 
 export function chipTexts(rig: ControlRig, group: string): (string | null)[] {
-  return [...rig.one(group).querySelectorAll('[data-testid=choice],[data-testid=folder-choice]')].map((node) => node.textContent)
+  return choices(rig, group).map((node) => node.textContent)
 }
 
 export function chipOn(rig: ControlRig, group: string): string | null | undefined {
-  return [...rig.one(group).querySelectorAll('[data-testid=choice],[data-testid=folder-choice]')]
+  return choices(rig, group)
     .find((node) => node.getAttribute('data-on') === 'true')
     ?.getAttribute('data-id')
 }
 
+export const valueOf = (rig: ControlRig, id: string): string => rig.text(`${id}-value`)
+
+export const offered = (rig: ControlRig, id: string): boolean => rig.all(`${id}-row`).length > 0
+
 export function type(rig: ControlRig, id: string, text: string): void {
+  openRow(rig, id)
   act(() => {
     fireEvent.change(rig.one(id), { target: { value: text } })
   })
 }
 
 export function key(rig: ControlRig, target: string | HTMLElement, name: string, extra: { shiftKey?: boolean } = {}): void {
+  if (typeof target === 'string') openRow(rig, target)
   act(() => {
     fireEvent.keyDown(typeof target === 'string' ? rig.one(target) : target, { key: name, ...extra })
   })
 }
 
 export function focus(rig: ControlRig, id: string): void {
+  openRow(rig, id)
   act(() => {
     fireEvent.focus(rig.one(id))
   })

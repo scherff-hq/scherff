@@ -2,7 +2,7 @@ import { afterEach, expect, test } from 'bun:test'
 import { cleanup } from '@testing-library/react'
 import { t } from '@scherff/sdk/browser'
 import { applyEvent, en, select, setUiLocale } from '@scherff/client'
-import { controlRig as baseRig, dashboard, flush, session, ulid } from './support'
+import { controlRig as baseRig, dashboard, flush, session, ulid, openMore } from './support'
 
 const controlRig = (options: Parameters<typeof baseRig>[0] = {}) => baseRig({ section: 'sessions', ...options })
 
@@ -57,6 +57,7 @@ test('without a control conversation the control button is hidden', async () => 
 
 test('a session row offers its compact action next to close', async () => {
   const rig = await controlRig()
+  openMore(rig, rig.one('session-row'))
   expect([...rig.one('session-buttons').querySelectorAll('[role=button]')].map((el) => el.textContent)).toEqual([en['head.compact'], t('en', 'button_stop')])
 })
 

@@ -4,7 +4,7 @@ import { cleanup } from '@testing-library/react'
 import { applyEvent, en, setUiLocale } from '@scherff/client'
 import type { DashboardState } from '@scherff/client/schemas'
 import { must } from '../list/support'
-import { CAPS, CLAUDE, chip, chipOn, chipTexts, controlRig, dashboard, flush, machines } from './support'
+import { CAPS, CLAUDE, chip, chipOn, chipTexts, controlRig, dashboard, flush, machines, valueOf } from './support'
 import type { ControlRig } from './support'
 
 afterEach(() => {
@@ -42,7 +42,7 @@ test('the dialog first asks for the type: subscription or API key', async () => 
 
 test('without a connections panel the API key option is not offered', async () => {
   const rig = await opened(dashboard())
-  expect(chipTexts(rig, 'aa-type')).toEqual([en['models.type_subscription']])
+  expect(rig.all('aa-type').length).toBe(0)
   expect(rig.all('ac-key').length).toBe(0)
 })
 
@@ -51,13 +51,13 @@ test('the subscription path lists online machines that can add an account, and a
   expect(chipTexts(rig, 'aa-machine')).toEqual(['mac', 'pi'])
   chip(rig, 'aa-machine', 'm1')
   expect(chipOn(rig, 'aa-machine')).toBe('m1')
-  expect(rig.one('aa-provider-group').getAttribute('aria-hidden')).toBe('true')
+  expect(rig.all('aa-provider').length).toBe(0)
 })
 
 test('with one machine able to add it is preselected', async () => {
   const [first, second, third] = machines()
   const rig = await opened(dashboard({ machines: [first, { ...second, accounts: {} }, third] as never, connections: [] }))
-  expect(chipOn(rig, 'aa-machine')).toBe('m1')
+  expect(valueOf(rig, 'aa-machine')).toBe('mac')
 })
 
 test('continue is off until a machine is chosen, then claude starts the account login and closes the dialog', async () => {

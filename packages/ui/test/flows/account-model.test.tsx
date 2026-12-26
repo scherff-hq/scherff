@@ -5,7 +5,7 @@ import { applyEvent, en, setUiLocale } from '@scherff/client'
 import type { DashboardState } from '@scherff/client/schemas'
 import { chatRig } from '../chat/support'
 import { must } from '../list/support'
-import { CAPS, CLAUDE, chip, chipOn, chipTexts, dashboard, flush, machines, opened } from './support'
+import { CAPS, CLAUDE, chip, chipOn, chipTexts, dashboard, flush, machines, offered, opened } from './support'
 import type { ControlRig } from './support'
 import { session } from '../control/support'
 
@@ -41,7 +41,7 @@ test('a subscription account offers its models, with the default first and no le
   const rig = await codexForm()
   expect(chipTexts(rig, 'ns-model')).toEqual([en['models.default'], 'Luna', 'Old'])
   expect(chipOn(rig, 'ns-model')).toBe('')
-  expect(rig.all('ns-level').length).toBe(0)
+  expect(offered(rig, 'ns-level')).toBe(false)
   rig.press('ns-start')
   await flush()
   expect(started(rig).model).toBeUndefined()
@@ -72,7 +72,7 @@ test('the last model of the account is picked beforehand and the default can be 
 
 test('an account without a model list shows no model choice', async () => {
   const rig = await opened()
-  expect(rig.all('ns-model').length).toBe(0)
+  expect(offered(rig, 'ns-model')).toBe(false)
 })
 
 async function openChat(over: object): Promise<ReturnType<typeof chatRig>> {

@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'bun:test'
 import { cleanup } from '@testing-library/react'
 import { setUiLocale } from '@scherff/client'
-import { chip, controlRig, dashboard, flush, type } from './support'
+import { chip, controlRig, dashboard, flush, type, offered } from './support'
 import type { ControlRig } from './support'
 
 afterEach(() => {
@@ -28,7 +28,7 @@ const holders = (): Element[] => [...document.querySelectorAll('*')].filter((el)
 
 test('the API key path asks for type, name and key and no machine', async () => {
   const rig = await opened()
-  expect(rig.all('ac-kind').length).toBe(1)
+  expect(offered(rig, 'ac-kind')).toBe(true)
   expect(rig.all('ac-name').length).toBe(1)
   expect(rig.all('ac-key').length).toBe(1)
   expect(rig.all('aa-machine').length).toBe(0)

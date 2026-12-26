@@ -5,7 +5,7 @@ import { en, setUiLocale } from '@scherff/client'
 import { motion } from '../../src/theme/motion'
 import { tokens } from '../../src/theme/tokens'
 import { must } from '../list/support'
-import { addAccount, card, chip, controlRig, quotaRig, deliver, flush, focus, key, opened, type } from './support'
+import { CLAUDE, addAccount, card, chip, controlRig, dashboard, deliver, flush, focus, key, machines, opened, openRow, quotaRig, type } from './support'
 import type { ControlRig } from './support'
 
 afterEach(() => {
@@ -43,17 +43,21 @@ test('the folder list is capped at 168 px', async () => {
   expect(css(rig.one('ns-group')).maxHeight).toBe('168px')
 })
 
-test('the chips wrap in a row with the field colour and the selected dot carries the accent', async () => {
+test('the agents share one strip and the picked one carries the accent', async () => {
+  const [first, ...rest] = machines()
+  const second = { ...CLAUDE, id: 'codex', label: 'Codex' }
+  const rig = await opened({ dashboard: dashboard({ machines: [{ ...first, providers: [CLAUDE, second] }, ...rest] as never }) })
+  const strip = rig.one('ns-provider')
+  expect([css(strip).flexDirection, css(strip).backgroundColor]).toEqual(['row', solid(tokens.color.field)])
+  expect(css(strip.querySelector('[data-on=true]')).backgroundColor).toBe(solid(tokens.color.accent))
+})
+
+test('an open row lists its options with a tick on the picked one and scrolls when long', async () => {
   const rig = await opened()
-  const list = css(rig.one('ns-fav'))
-  expect([list.flexDirection, list.flexWrap, list.gap]).toEqual(['row', 'wrap', '6px'])
-  const on = rig.one('ns-fav').querySelector('[data-on=true]')
-  expect([css(on).backgroundColor, css(on?.querySelector('[data-testid=choice-dot]')).borderColor]).toEqual([
-    solid(tokens.color.field),
-    solid(tokens.color.accent),
-  ])
-  const off = rig.one('ns-machine').querySelector('[data-on=false]')
-  expect(css(off?.querySelector('[data-testid=choice-dot]')).borderColor).toBe(solid(tokens.color.dim))
+  openRow(rig, 'ns-fav')
+  const ticks = [...rig.one('ns-fav').querySelectorAll('[data-testid=choice-tick]')].map((node) => node.querySelectorAll('svg').length)
+  expect(ticks).toEqual([1, 0])
+  expect(css(rig.one('ns-fav')).maxHeight).toBe('280px')
 })
 
 test('the footer buttons are upper case, the start button is the accent colour and dims while disabled', async () => {
@@ -117,6 +121,7 @@ test('Escape inside a dialog closes only the dialog and not the santral behind i
 
 test('the name label and the placeholders come from the catalog', async () => {
   const rig = await opened()
+  openRow(rig, 'ns-name')
   expect(rig.one('newses').textContent).toContain(en['new.name_label'])
   expect(rig.one('ns-name').getAttribute('placeholder')).toBe(en['new.name'])
   expect(rig.one('ns-group-search').getAttribute('placeholder')).toBe(en['new.group_search'])
@@ -147,9 +152,10 @@ test('Enter in the folder search picks the first match and does not start the se
   expect((sent?.body as { folderId?: string }).folderId).toBe('f1')
 })
 
-test('pressing the chosen chip again changes nothing', async () => {
+test('pressing the chosen option again changes nothing', async () => {
   const rig = await opened()
   chip(rig, 'ns-fav', '/work/api')
+  openRow(rig, 'ns-fav')
   expect(
     [...rig.one('ns-fav').querySelectorAll('[data-testid=choice]')]
       .filter((node) => node.getAttribute('data-on') === 'true')
@@ -159,6 +165,7 @@ test('pressing the chosen chip again changes nothing', async () => {
 
 test('dialog fields are 36 px tall like the old dialogs', async () => {
   const rig = await opened()
+  openRow(rig, 'ns-name')
   expect(css(rig.one('ns-name')).height).toBe('36px')
 })
 

@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { formatContext } from '../src/format/context'
 import { formatDuration } from '../src/format/duration'
-import { formatReset, formatUsage } from '../src/format/usage'
+import { formatReset, formatUsage, resetTime } from '../src/format/usage'
 
 const NOW = Date.UTC(2026, 9, 26, 0, 0)
 const usage = {
@@ -62,6 +62,16 @@ describe('formatUsage limits', () => {
     ]
     expect(formatUsage({ limits }, { locale: 'tr', ...dec })).toBe('günlük %10 · aylık %20 · limit %30')
     expect(formatUsage({ limits }, { locale: 'en', ...dec })).toBe('daily 10% · monthly 20% · limit 30%')
+  })
+})
+
+describe('resetTime', () => {
+  test('gives only the time, with the day when it is another day, and nothing once it has passed', () => {
+    const o = { locale: 'tr' as const, now: Date.parse('2026-10-25T21:30:00.000Z'), timeZone: 'Europe/Istanbul' }
+    expect(resetTime('2026-10-26T02:00:00.000Z', o)).toBe('05:00')
+    expect(resetTime('2026-10-31T09:00:00.000Z', o)).toBe('Cmt 12:00')
+    expect(resetTime('2026-10-25T10:00:00.000Z', o)).toBe('')
+    expect(resetTime(undefined, o)).toBe('')
   })
 })
 

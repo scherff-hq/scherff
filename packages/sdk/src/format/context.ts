@@ -19,8 +19,12 @@ export function compact(n: number): string {
   return String(n)
 }
 
-export function formatContext(used: number, limit: number, locale: Locale): string {
+export function contextLine(used: number, limit: number, locale: Locale): string {
   const percent = PERCENT[locale](Math.round((used / limit) * 100))
+  return `${LABEL[locale]} ${compact(used)} / ${compact(limit)} (${percent})`
+}
+
+export function formatContext(used: number, limit: number, locale: Locale): string {
   const warn = used / limit >= WARN_RATIO ? '⚠️ ' : ''
-  return `${warn}🧠 ${LABEL[locale]} ${compact(used)} / ${compact(limit)} (${percent})`
+  return `${warn}🧠 ${contextLine(used, limit, locale)}`
 }

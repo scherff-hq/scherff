@@ -19,7 +19,7 @@ type AccountModelKey = (typeof ACCOUNT_MODEL_KEYS)[number]
 export const accountModelEn: Record<AccountModelKey, string> = {
   'models.default': 'Default',
   'models.current': 'Model: {model}',
-  'models.level': 'Thinking level',
+  'models.level': 'Thinking',
   'models.level_low': 'low',
   'models.level_medium': 'medium',
   'models.level_high': 'high',
@@ -35,7 +35,7 @@ export const accountModelEn: Record<AccountModelKey, string> = {
 export const accountModelTr: Record<AccountModelKey, string> = {
   'models.default': 'Varsayılan',
   'models.current': 'Model: {model}',
-  'models.level': 'Düşünme seviyesi',
+  'models.level': 'Düşünme',
   'models.level_low': 'düşük',
   'models.level_medium': 'orta',
   'models.level_high': 'yüksek',

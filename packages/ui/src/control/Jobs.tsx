@@ -1,6 +1,6 @@
+import type { ReactNode } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { data as shown, jobProgress, jobSections, jobState, jobUpdated, perform, ui } from '@scherff/client'
-import type { RunTone } from '@scherff/client'
 import type { DashboardState, JobEntry } from '@scherff/client/schemas'
 import { useConfirm } from '../list/Ask'
 import { useAppState, useSession } from '../session'
@@ -8,25 +8,13 @@ import { tokens } from '../theme/tokens'
 import { Txt } from '../ui/Txt'
 import { data } from '../ui/data'
 import { anywhere } from '../chat/text-styles'
-import { Dbtn, Foldable, IconBtn, None, Section, listStyles } from './parts'
+import { ItemRow, TONE_COLOR, itemText } from './ItemRow'
+import { Dbtn, Foldable, None, Section, listStyles } from './parts'
 
-const TONE_COLOR: Record<RunTone, string | undefined> = {
-  ok: tokens.color.live,
-  warn: tokens.color.warn,
-  error: tokens.color.err,
-  neutral: undefined,
-}
+const FULL = 100
 
 function currentTime(): number {
   return Date.now()
-}
-
-function Detail({ testID, children, wrap }: { testID: string; children: React.ReactNode; wrap?: boolean }): React.JSX.Element {
-  return (
-    <Txt testID={testID} style={wrap === true ? [styles.detail, anywhere] : styles.detail}>
-      {children}
-    </Txt>
-  )
 }
 
 function Buttons({ job }: { job: JobEntry }): React.JSX.Element {
@@ -37,68 +25,108 @@ function Buttons({ job }: { job: JobEntry }): React.JSX.Element {
     if (await confirm(ui('archive.remove_job_confirm', { name: job.name }), ui('archive.remove'))) await perform(session, { type: 'job.remove', ...target })
   }
   return (
-    <View style={styles.buttons}>
+    <>
       {job.archivedAt === undefined ? (
-        <IconBtn icon="archive" testID="job-archive" label={ui('archive.archive')} onPress={() => perform(session, { type: 'job.archive', ...target })} />
+        <Dbtn small testID="job-archive" label={ui('archive.archive')} onPress={() => perform(session, { type: 'job.archive', ...target })} />
       ) : (
-        <IconBtn icon="restore" testID="job-restore" label={ui('archive.restore')} onPress={() => perform(session, { type: 'job.restore', ...target })} />
+        <Dbtn small testID="job-restore" label={ui('archive.restore')} onPress={() => perform(session, { type: 'job.restore', ...target })} />
       )}
-      {job.state === 'running' ? null : <IconBtn danger icon="trash" testID="job-remove" label={ui('archive.remove')} onPress={removeJob} />}
+      {job.state === 'running' ? null : <Dbtn small danger testID="job-remove" label={ui('archive.remove')} onPress={removeJob} />}
+    </>
+  )
+}
+
+function Bar({ job }: { job: JobEntry }): React.JSX.Element | null {
+  if (job.total === undefined || job.state === 'finished') return null
+  const n = Math.min(FULL, Math.round((job.done / job.total) * FULL))
+  const color = job.state === 'running' ? (job.silent ? tokens.color.warn : tokens.color.accent) : tokens.color.dim
+  return (
+    <View testID="job-bar" {...data({ percent: String(n) })} style={styles.track}>
+      <View style={[styles.fill, { width: `${String(n)}%`, backgroundColor: color }]} />
     </View>
   )
 }
 
-function Row({ job }: { job: JobEntry }): React.JSX.Element {
+function State({ job }: { job: JobEntry }): React.JSX.Element {
   const locale = useAppState((state) => state.locale)
-  const now = currentTime()
-  const state = jobState(locale, job, now)
+  const state = jobState(locale, job, currentTime())
   const color = TONE_COLOR[state.tone]
   return (
-    <View testID="job" {...data({ id: job.id, state: job.state })} style={listStyles.row}>
-      <View style={styles.head}>
-        <Txt testID="job-name" style={[listStyles.title, anywhere]}>
-          {shown(job.name)}
+    <View style={styles.states}>
+      <Txt testID="job-state" {...data({ tone: state.tone })} style={[itemText.sub, color === undefined ? null : { color }]}>
+        {state.label}
+      </Txt>
+      {job.fail === 0 ? null : (
+        <Txt testID="job-fail" style={[itemText.sub, { color: tokens.color.err }]}>
+          {ui('jobs.fail', { n: job.fail })}
         </Txt>
-        <Buttons job={job} />
-      </View>
-      <View style={styles.details}>
-        <Txt testID="job-state" {...data({ tone: state.tone })} style={[styles.state, color === undefined ? null : { color }]}>
-          {state.label}
+      )}
+      {job.diff === 0 ? null : (
+        <Txt testID="job-diff" style={itemText.warn}>
+          {ui('jobs.diff', { n: job.diff })}
         </Txt>
-        <Detail testID="job-progress">{jobProgress(locale, job)}</Detail>
-        {job.fail === 0 ? null : (
-          <Txt testID="job-fail" style={[styles.detail, { color: tokens.color.err }]}>
-            {ui('jobs.fail', { n: job.fail })}
-          </Txt>
-        )}
-        {job.diff === 0 ? null : (
-          <Txt testID="job-diff" style={[styles.detail, { color: tokens.color.warn }]}>
-            {ui('jobs.diff', { n: job.diff })}
-          </Txt>
-        )}
-        {job.current === undefined ? null : (
-          <Detail testID="job-current" wrap>
-            {ui('jobs.current', { item: job.current })}
-          </Detail>
-        )}
-        {job.machineName === undefined ? null : (
-          <Detail testID="job-machine">
-            {ui('jobs.machine', { name: job.machineName })}
-            {job.machineOnline === false ? <Txt style={styles.warn}>{` (${ui('jobs.offline')})`}</Txt> : null}
-          </Detail>
-        )}
-        <Txt testID="job-updated" style={styles.dim}>
-          {jobUpdated(locale, job, now)}
-        </Txt>
-      </View>
+      )}
+      {job.machineOnline === false ? <Txt style={itemText.warn}>{`${job.machineName ?? ''} ${ui('jobs.offline')}`.trim()}</Txt> : null}
     </View>
   )
 }
 
-function Group({ name, jobs, scoped }: { name: 'running' | 'ended'; jobs: JobEntry[]; scoped: boolean }): React.JSX.Element | null {
+function Facts({ job }: { job: JobEntry }): React.JSX.Element {
+  const locale = useAppState((state) => state.locale)
+  return (
+    <>
+      {job.machineName === undefined ? null : (
+        <Txt testID="job-machine" style={itemText.sub}>
+          {ui('jobs.machine', { name: job.machineName })}
+          {job.machineOnline === false ? <Txt style={itemText.warn}>{` (${ui('jobs.offline')})`}</Txt> : null}
+        </Txt>
+      )}
+      <Txt testID="job-updated" style={itemText.sub}>
+        {jobUpdated(locale, job, currentTime())}
+      </Txt>
+    </>
+  )
+}
+
+function Row({ job, first }: { job: JobEntry; first: boolean }): React.JSX.Element {
+  const locale = useAppState((state) => state.locale)
+  return (
+    <ItemRow
+      testID="job"
+      extra={{ id: job.id, state: job.state }}
+      first={first}
+      titleID="job-name"
+      title={job.name}
+      value={
+        <Txt testID="job-progress" style={itemText.value}>
+          {jobProgress(locale, job)}
+        </Txt>
+      }
+      facts={<Facts job={job} />}
+      actions={<Buttons job={job} />}
+    >
+      <Bar job={job} />
+      {job.current === undefined || job.state === 'finished' ? null : (
+        <Txt testID="job-current" style={[styles.current, anywhere]}>
+          {job.state === 'running' ? shown(job.current) : ui('jobs.last_seen', { item: job.current })}
+        </Txt>
+      )}
+      <State job={job} />
+    </ItemRow>
+  )
+}
+
+interface GroupProps {
+  name: 'running' | 'ended'
+  jobs: JobEntry[]
+  scoped: boolean
+  action?: ReactNode
+}
+
+function Group({ name, jobs, scoped, action }: GroupProps): React.JSX.Element | null {
   if (jobs.length === 0) return null
   const title = `${ui(scoped ? `session.jobs_${name}` : `jobs.section_${name}`)} (${String(jobs.length)})`
-  const rows = jobs.map((job) => <Row key={`${job.machineId}/${job.id}`} job={job} />)
+  const rows = jobs.map((job, at) => <Row key={`${job.machineId}/${job.id}`} job={job} first={at === 0} />)
   return (
     <View testID="job-section" {...data({ section: name })}>
       {scoped ? (
@@ -106,7 +134,9 @@ function Group({ name, jobs, scoped }: { name: 'running' | 'ended'; jobs: JobEnt
           {rows}
         </Foldable>
       ) : (
-        <Section title={title}>{rows}</Section>
+        <Section title={title} action={action}>
+          {rows}
+        </Section>
       )}
     </View>
   )
@@ -121,8 +151,8 @@ function ArchivedGroup({ jobs, scoped }: { jobs: JobEntry[]; scoped: boolean }):
       title={`${ui(scoped ? 'session.jobs_archive' : 'archive.section')} (${String(jobs.length)})`}
       defaultOpen={false}
     >
-      {jobs.map((job) => (
-        <Row key={`${job.machineId}/${job.id}`} job={job} />
+      {jobs.map((job, at) => (
+        <Row key={`${job.machineId}/${job.id}`} job={job} first={at === 0} />
       ))}
     </Foldable>
   )
@@ -131,32 +161,26 @@ function ArchivedGroup({ jobs, scoped }: { jobs: JobEntry[]; scoped: boolean }):
 export function Jobs({ dashboard, scoped = false }: { dashboard: DashboardState; scoped?: boolean }): React.JSX.Element {
   const session = useSession()
   const sections = jobSections(dashboard.jobs)
+  const archive = scoped ? undefined : (
+    <Dbtn small testID="jobs-archive-finished" label={ui('archive.finished')} onPress={() => perform(session, { type: 'job.archiveFinished' })} />
+  )
   return (
     <View testID="jobs" style={listStyles.page}>
-      {scoped || sections.ended.length === 0 ? null : (
-        <View style={styles.bulk}>
-          <Dbtn small testID="jobs-archive-finished" label={ui('archive.finished')} onPress={() => perform(session, { type: 'job.archiveFinished' })} />
-        </View>
-      )}
       {dashboard.jobs.length === 0 ? (
         <Section>
           <None>{ui(scoped ? 'session.empty_jobs' : 'jobs.empty')}</None>
         </Section>
       ) : null}
       <Group name="running" jobs={sections.running} scoped={scoped} />
-      <Group name="ended" jobs={sections.ended} scoped={scoped} />
+      <Group name="ended" jobs={sections.ended} scoped={scoped} action={archive} />
       <ArchivedGroup jobs={sections.archived} scoped={scoped} />
     </View>
   )
 }
 
 const styles = StyleSheet.create({
-  head: { flexDirection: 'row', alignItems: 'center', gap: 8, marginVertical: -6 },
-  bulk: { flexDirection: 'row', paddingHorizontal: 14 },
-  buttons: { flexDirection: 'row', gap: 2, flexShrink: 0 },
-  state: { fontSize: 12, lineHeight: 16, flexShrink: 1 },
-  details: { flexDirection: 'column', gap: 2 },
-  detail: { fontSize: 13, lineHeight: 17.0625 },
-  dim: { color: tokens.color.dim, fontSize: 12, lineHeight: 16 },
-  warn: { color: tokens.color.warn, fontSize: 13, lineHeight: 17.0625 },
+  track: { height: 4, borderRadius: 2, backgroundColor: tokens.color.field, overflow: 'hidden', marginVertical: 3 },
+  fill: { height: '100%', borderRadius: 2 },
+  current: { fontSize: 13, lineHeight: 17.0625 },
+  states: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 12 },
 })

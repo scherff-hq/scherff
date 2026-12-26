@@ -12,10 +12,12 @@ import { data } from '../ui/data'
 import { ToolkitCheckLine } from './ToolkitCheckLine'
 import { ToolkitMachine } from './ToolkitMachines'
 import { ToolkitPlugins } from './ToolkitPlugins'
-import { Chip, Dbtn, Section } from './parts'
+import { Chip, Dbtn, Section, listStyles } from './parts'
+import { DetailRow } from './rows'
 
 type Panel = NonNullable<DashboardState['toolkit']>
 type Row = Panel['entries'][number]
+type Machine = DashboardState['machines'][number]
 
 const FORM_LABELS = { name: 'toolkit.form_name', url: 'toolkit.form_url', headers: 'toolkit.form_headers' } as const
 const FIELDS: ToolkitField[] = ['name', 'url', 'headers']
@@ -32,16 +34,16 @@ function SecretLine({ row, field, name }: { row: Row; field: 'header' | 'env'; n
         <Txt style={styles.secretName}>{shown(name)}</Txt>
         <Chip testID="toolkit-secret-state">{ui(isSet ? 'toolkit.secret_set' : 'toolkit.secret_unset')}</Chip>
       </View>
-      <Field
-        testID="toolkit-secret-value"
-        value={value}
-        onChangeText={setValue}
-        autoCapitalize="none"
-        secureTextEntry
-        placeholder={ui('toolkit.secret_placeholder')}
-        style={styles.field}
-      />
-      <View style={styles.actions}>
+      <View style={styles.entry}>
+        <Field
+          testID="toolkit-secret-value"
+          value={value}
+          onChangeText={setValue}
+          autoCapitalize="none"
+          secureTextEntry
+          placeholder={ui('toolkit.secret_placeholder')}
+          style={styles.input}
+        />
         <Dbtn
           small
           testID="toolkit-secret-save"
@@ -58,21 +60,35 @@ function SecretLine({ row, field, name }: { row: Row; field: 'header' | 'env'; n
   )
 }
 
-function EntryRow({ row, edit }: { row: Row; edit: (row: Row) => void }): React.JSX.Element {
+function entryNote(row: Row, machines: Machine[]): { note: string | undefined; warn: boolean } {
+  const names = row.entry.kind === 'remote' ? row.entry.headerNames : row.entry.envNames
+  const state = row.check?.state
+  if (state !== undefined && state !== 'ok' && state !== 'checking') return { note: ui(`toolkit.check_${state}`), warn: true }
+  if (names.some((name) => !row.set.includes(name))) return { note: ui('toolkit.needs_value'), warn: true }
+  if (machines.length === 0) return { note: undefined, warn: false }
+  const ready = machines.filter((machine) => {
+    const lines = (machine.toolkit?.entries ?? []).filter((line) => line.id === row.entry.id)
+    return lines.length > 0 && lines.every((line) => line.state === 'written')
+  }).length
+  return { note: ui('toolkit.ready', { ready, total: machines.length }), warn: ready < machines.length }
+}
+
+function EntryRow({ row, machines, edit }: { row: Row; machines: Machine[]; edit: (row: Row) => void }): React.JSX.Element {
   const session = useSession()
   const confirm = useConfirm()
   const { entry } = row
   const names = entry.kind === 'remote' ? entry.headerNames : entry.envNames
   return (
-    <View testID="toolkit-entry" {...data({ id: entry.id })} style={styles.entry}>
-      <View style={styles.head}>
-        <Txt style={styles.entryName}>{shown(entry.name)}</Txt>
-        <Chip testID="toolkit-kind">{ui(entry.kind === 'remote' ? 'toolkit.kind_remote' : 'toolkit.kind_stdio')}</Chip>
-      </View>
+    <DetailRow
+      testID="toolkit-entry"
+      extra={{ id: entry.id }}
+      title={entry.name}
+      tag={ui(entry.kind === 'remote' ? 'toolkit.kind_remote' : 'toolkit.kind_stdio')}
+      {...entryNote(row, machines)}
+    >
       <Txt testID="toolkit-target" style={styles.note}>
         {shown(entry.kind === 'remote' ? entry.upstreamUrl : [entry.command, ...entry.args].join(' '))}
       </Txt>
-      {names.length === 0 ? null : <Txt style={styles.note}>{ui('toolkit.headers')}</Txt>}
       {names.map((name) => (
         <SecretLine key={name} row={row} field={entry.kind === 'remote' ? 'header' : 'env'} name={name} />
       ))}
@@ -108,7 +124,7 @@ function EntryRow({ row, edit }: { row: Row; edit: (row: Row) => void }): React.
           }}
         />
       </View>
-    </View>
+    </DetailRow>
   )
 }
 
@@ -138,7 +154,6 @@ function Form({ panel, initial, close }: { panel: Panel; initial: ToolkitDraft; 
             onChangeText={(text) => {
               setDraft((now) => ({ ...now, [field]: text }))
             }}
-            style={styles.field}
           />
         </View>
       ))}
@@ -160,70 +175,72 @@ export function ToolkitScreen({ dashboard }: { dashboard: DashboardState }): Rea
   const [editing, setEditing] = useState<ToolkitDraft | undefined>(undefined)
   if (panel === undefined) return <></>
   const machines = dashboard.machines.filter((machine) => machine.toolkit !== undefined)
+  const add =
+    editing === undefined ? (
+      <Dbtn
+        small
+        testID="toolkit-add"
+        label={ui('toolkit.add')}
+        onPress={() => {
+          setEditing(toolkitDraftOf())
+        }}
+      />
+    ) : undefined
   return (
-    <Section testID="toolkit">
-      <Txt testID="toolkit-intro" style={styles.intro}>
-        {ui('toolkit.intro')}
-      </Txt>
-      {panel.proxyBase === undefined ? (
-        <Txt testID="toolkit-no-proxy" style={styles.warn}>
-          {ui('toolkit.no_proxy')}
+    <View testID="toolkit" style={listStyles.page}>
+      <Section title={ui('toolkit.servers')} action={add}>
+        <Txt testID="toolkit-intro" style={styles.intro}>
+          {ui('toolkit.intro')}
         </Txt>
-      ) : null}
-      {panel.entries.length === 0 ? <Txt style={styles.note}>{ui('toolkit.empty')}</Txt> : null}
-      {panel.entries.map((row) => (
-        <EntryRow
-          key={row.entry.id}
-          row={row}
-          edit={(picked) => {
-            if (picked.entry.kind === 'remote') setEditing(toolkitDraftOf(picked.entry))
-          }}
-        />
-      ))}
-      {editing === undefined ? (
-        <View style={styles.actions}>
-          <Dbtn
-            small
-            testID="toolkit-add"
-            label={ui('toolkit.add')}
-            onPress={() => {
-              setEditing(toolkitDraftOf())
+        {panel.proxyBase === undefined ? (
+          <Txt testID="toolkit-no-proxy" style={styles.warn}>
+            {ui('toolkit.no_proxy')}
+          </Txt>
+        ) : null}
+        {editing === undefined ? null : (
+          <Form
+            key={editing.id ?? 'new'}
+            panel={panel}
+            initial={editing}
+            close={() => {
+              setEditing(undefined)
             }}
           />
-        </View>
-      ) : (
-        <Form
-          key={editing.id ?? 'new'}
-          panel={panel}
-          initial={editing}
-          close={() => {
-            setEditing(undefined)
-          }}
-        />
-      )}
+        )}
+        {panel.entries.length === 0 ? <Txt style={styles.note}>{ui('toolkit.empty')}</Txt> : null}
+        {panel.entries.map((row) => (
+          <EntryRow
+            key={row.entry.id}
+            row={row}
+            machines={machines}
+            edit={(picked) => {
+              if (picked.entry.kind === 'remote') setEditing(toolkitDraftOf(picked.entry))
+            }}
+          />
+        ))}
+      </Section>
       {panel.plugins === undefined ? null : <ToolkitPlugins dashboard={dashboard} panel={panel.plugins} />}
-      <Txt style={styles.heading}>{ui('toolkit.machines')}</Txt>
-      {machines.length === 0 ? <Txt style={styles.note}>{ui('toolkit.no_machines')}</Txt> : null}
-      {machines.map((machine) => (
-        <ToolkitMachine key={machine.id} machine={machine} panel={panel} />
-      ))}
-    </Section>
+      <Section title={ui('toolkit.machines')}>
+        {machines.length === 0 ? <Txt style={styles.note}>{ui('toolkit.no_machines')}</Txt> : null}
+        {machines.map((machine) => (
+          <ToolkitMachine key={machine.id} machine={machine} panel={panel} />
+        ))}
+      </Section>
+    </View>
   )
 }
 
 const styles = StyleSheet.create({
-  intro: { color: tokens.color.dim, fontSize: 14, lineHeight: 18.375, marginBottom: 10, maxWidth: 600 },
-  heading: { fontSize: 13, lineHeight: 17.0625, fontWeight: '600', color: tokens.color.accentL, marginTop: 14, marginBottom: 4 },
-  entry: { backgroundColor: tokens.color.field, borderRadius: 12, padding: 12, gap: 6, marginTop: 6, maxWidth: 600 },
+  intro: { color: tokens.color.dim, fontSize: 13, lineHeight: 17.0625, marginBottom: 8 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
-  entryName: { fontWeight: '500', flexShrink: 1, minWidth: 0 },
   note: { color: tokens.color.dim, fontSize: 13, lineHeight: 17.0625, flexShrink: 1, minWidth: 0 },
-  warn: { color: tokens.color.warn, fontSize: 13, lineHeight: 17.0625, maxWidth: 600 },
+  warn: { color: tokens.color.warn, fontSize: 13, lineHeight: 17.0625 },
   secret: { gap: 4, marginTop: 4 },
   secretName: { fontSize: 13, lineHeight: 17.0625, fontWeight: '500', flexShrink: 1, minWidth: 0 },
-  field: { maxWidth: 600 },
   actions: { flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginTop: 6 },
-  form: { gap: 8, marginTop: 10, maxWidth: 600 },
+  entry: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  input: { flex: 1, minWidth: 0 },
+  form: { gap: 8, marginBottom: 12 },
   formRow: { gap: 4 },
   error: { color: tokens.color.err, fontSize: 14, lineHeight: 18.375 },
   primary: { backgroundColor: tokens.color.accent },

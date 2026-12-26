@@ -2,7 +2,7 @@ import { afterEach, expect, test } from 'bun:test'
 import { cleanup } from '@testing-library/react'
 import { t } from '@scherff/sdk/browser'
 import { en, pickAccount, setUiLocale } from '@scherff/client'
-import { chip, chipOn, chipTexts, controlRig, dashboard, flush, focus, key, machines, opened, type } from './support'
+import { chip, chipOn, chipTexts, controlRig, dashboard, flush, focus, key, machines, offered, opened, openRow, type, valueOf } from './support'
 import type { ControlRig } from './support'
 
 afterEach(() => {
@@ -14,16 +14,17 @@ test('the new session dialog offers machine, favorite, account and an optional n
   const rig = await opened()
   expect(chipTexts(rig, 'ns-machine')).toEqual(['mac', 'pi', `old · ${en['control.offline']}`])
   expect(chipTexts(rig, 'ns-fav')).toEqual(['api', 'web'])
-  expect(chipTexts(rig, 'ns-acct')).toEqual(['main@x', 'work@x', `old@x · ${en['control.logged_out']}`])
+  expect(chipTexts(rig, 'ns-acct')).toEqual([`main@x42%`, 'work@x', `old@x${en['control.logged_out']}`])
   expect(chipOn(rig, 'ns-acct')).toBe('a2')
+  openRow(rig, 'ns-name')
   expect(rig.one('ns-name').getAttribute('maxlength')).toBe('80')
 })
 
 test('changing the machine swaps favorites and accounts', async () => {
   const rig = await opened()
   chip(rig, 'ns-machine', 'm2')
-  expect(chipTexts(rig, 'ns-fav')).toEqual(['lab'])
-  expect(chipTexts(rig, 'ns-acct')).toEqual(['pi@x'])
+  expect(valueOf(rig, 'ns-fav')).toBe('lab')
+  expect(valueOf(rig, 'ns-acct')).toBe('pi@x')
 })
 
 test('start sends session.start with the chosen account and a trimmed name and closes the dialog', async () => {
@@ -67,7 +68,7 @@ test.each([
 test('a machine without account support shows no account choice', async () => {
   const rig = await opened()
   chip(rig, 'ns-machine', 'm3')
-  expect(rig.all('ns-acct').length).toBe(0)
+  expect(offered(rig, 'ns-acct')).toBe(false)
   expect(rig.all('ns-start').length).toBe(1)
 })
 
@@ -113,6 +114,7 @@ test('Enter on a choice button is left to the button so the keyboard can pick it
     ['ns-fav', '/work/web'],
     ['ns-acct', 'a1'],
   ] as const) {
+    openRow(rig, group)
     const target = [...rig.one(group).querySelectorAll('[data-testid=choice]')].find((node) => node.getAttribute('data-id') === id) as HTMLElement
     key(rig, target, 'Enter')
   }
@@ -196,6 +198,8 @@ test('the preselected account is the remembered one, else the default, else the 
   expect(pickAccount([out, { ...work, last: true as const }])).toBe('a2')
 })
 
+const API = 'api:'
+
 const API_MODELS = [
   { id: 'model-a', label: 'Model A' },
   { id: 'model-b', label: 'Model B' },
@@ -208,59 +212,98 @@ function withApi(models = API_MODELS, error?: string) {
   return dashboard({ machines: [{ ...first, connections: true, accounts: { claude: [...(first.accounts.claude ?? []), api] } }, ...rest] as never })
 }
 
-test('an API account is never preselected', async () => {
+test('a machine with an API connection offers API / Local after its agents and keeps the connection out of the accounts', async () => {
   const rig = await opened({ dashboard: withApi() })
-  expect(chipTexts(rig, 'ns-acct')).toContain('work-key')
+  expect(chipTexts(rig, 'ns-provider')).toEqual(['Claude', en['new.api']])
+  expect(chipOn(rig, 'ns-provider')).toBe('claude')
+  expect(chipTexts(rig, 'ns-acct')).not.toContain('work-key')
   expect(chipOn(rig, 'ns-acct')).toBe('a2')
-  expect(rig.all('ns-model').length).toBe(0)
+  expect(offered(rig, 'ns-model')).toBe(false)
   expect(rig.all('ns-paid').length).toBe(0)
 })
 
-test('choosing an API account shows its models and the paid note, and start sends the chosen model', async () => {
+test('API / Local asks for a model instead of an account and starts the agent that holds the connection', async () => {
   const rig = await opened({ dashboard: withApi() })
-  chip(rig, 'ns-acct', 'c1')
-  expect(chipTexts(rig, 'ns-model')).toEqual(['Model A', 'Model B'])
-  expect(chipOn(rig, 'ns-model')).toBe('model-a')
+  chip(rig, 'ns-provider', API)
+  expect(offered(rig, 'ns-acct')).toBe(false)
+  expect(valueOf(rig, 'ns-model')).toBe('Model A')
+  expect(rig.text('ns-model-note')).toBe('work-key')
   expect(rig.text('ns-paid')).toBe(en['models.paid'])
-  expect(rig.one('ns-paid').compareDocumentPosition(rig.one('ns-model')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-  chip(rig, 'ns-model', 'model-b')
+  expect(chipTexts(rig, 'ns-model')).toEqual(['Model A', 'Model B'])
+  chip(rig, 'ns-model', '["c1","model-b"]')
   rig.press('ns-start')
   await flush()
   expect(rig.intents()).toEqual([{ type: 'session.start', machineId: 'm1', cwd: '/work/api', provider: 'claude', accountId: 'c1', model: 'model-b' }])
 })
 
-test('choosing a subscription account hides the model and the note and sends no model', async () => {
+test('going back to an agent sends its account and no model', async () => {
   const rig = await opened({ dashboard: withApi() })
-  chip(rig, 'ns-acct', 'c1')
-  chip(rig, 'ns-acct', 'a1')
-  expect(rig.all('ns-model').length).toBe(0)
+  chip(rig, 'ns-provider', API)
+  chip(rig, 'ns-provider', 'claude')
+  expect(offered(rig, 'ns-model')).toBe(false)
   expect(rig.all('ns-paid').length).toBe(0)
   rig.press('ns-start')
   await flush()
-  expect('model' in (rig.intents()[0] as object)).toBe(false)
+  expect(rig.intents()).toEqual([{ type: 'session.start', machineId: 'm1', cwd: '/work/api', provider: 'claude', accountId: 'a2' }])
 })
 
-test('an API account without models disables start and says why', async () => {
+test('an API connection without models disables start and says why', async () => {
   const rig = await opened({ dashboard: withApi([], 'connection_unreachable') })
-  chip(rig, 'ns-acct', 'c1')
+  chip(rig, 'ns-provider', API)
   expect(rig.one('ns-start').getAttribute('aria-disabled')).toBe('true')
+  expect(rig.text('ns-no-models')).toContain('work-key')
   expect(rig.text('ns-no-models')).toContain(en['models.no_models'])
   rig.press('ns-start')
   await flush()
   expect(rig.intents()).toEqual([])
 })
 
-test('a hub connection on the machine is listed like any API account, with its models', async () => {
+test('models are grouped by connection, a failing connection keeps its reason and the first working one is picked', async () => {
   const [first, ...rest] = machines()
   if (first === undefined) throw new Error('no machine')
-  const hub = { id: '0a1b2c3d', label: 'Personal API', isDefault: false, removable: false, api: { kind: 'anthropic', hub: true, models: API_MODELS } }
-  const rig = await opened({
-    dashboard: dashboard({ machines: [{ ...first, hubConnections: true, accounts: { claude: [...(first.accounts.claude ?? []), hub] } }, ...rest] as never }),
-  })
-  expect(chipTexts(rig, 'ns-acct')).toContain('Personal API')
-  chip(rig, 'ns-acct', '0a1b2c3d')
-  expect(chipTexts(rig, 'ns-model')).toEqual(['Model A', 'Model B'])
+  const hub = (id: string, label: string, api: object) => ({ id, label, isDefault: false, removable: false, api: { hub: true, ...api } })
+  const claude = [
+    ...(first.accounts.claude ?? []),
+    hub('c0', 'Office', { kind: 'openai', models: [], error: 'connection_unreachable' }),
+    hub('c1', 'Personal API', { kind: 'anthropic', models: API_MODELS }),
+    hub('c2', 'Home', { kind: 'openai', models: [{ id: 'model-a', label: 'Model A' }] }),
+  ]
+  const rig = await opened({ dashboard: dashboard({ machines: [{ ...first, hubConnections: true, accounts: { claude } }, ...rest] as never }) })
+  chip(rig, 'ns-provider', API)
+  expect(rig.text('ns-model-note')).toBe('Personal API')
+  openRow(rig, 'ns-model')
+  expect(rig.all('choice-group').map((node) => node.textContent)).toEqual(['Office', 'Personal API', 'Home'])
+  expect(rig.text('choice-blocked')).toContain(en['models.no_models'])
+  chip(rig, 'ns-model', '["c2","model-a"]')
+  expect(rig.text('ns-model-note')).toBe('Home')
   rig.press('ns-start')
   await flush()
-  expect(rig.intents()).toEqual([{ type: 'session.start', machineId: 'm1', cwd: '/work/api', provider: 'claude', accountId: '0a1b2c3d', model: 'model-a' }])
+  expect(rig.intents()).toEqual([{ type: 'session.start', machineId: 'm1', cwd: '/work/api', provider: 'claude', accountId: 'c2', model: 'model-a' }])
+})
+
+test('one row is open at a time and picking closes it', async () => {
+  const rig = await opened()
+  rig.press('ns-fav-toggle')
+  expect(rig.all('ns-fav').length).toBe(1)
+  rig.press('ns-machine-toggle')
+  expect([rig.all('ns-fav').length, rig.all('ns-machine').length]).toEqual([0, 1])
+  chip(rig, 'ns-machine', 'm2')
+  expect(rig.all('ns-machine').length).toBe(0)
+  expect(valueOf(rig, 'ns-machine')).toBe('pi')
+})
+
+test('the name and the folder show on their closed row', async () => {
+  const rig = await openedWithFolders()
+  expect(valueOf(rig, 'ns-details')).toBe(en['new.optional'])
+  type(rig, 'ns-name', 'fix login')
+  focus(rig, 'ns-group-search')
+  chip(rig, 'ns-group', 'f3')
+  expect(valueOf(rig, 'ns-details')).toBe('fix login · Home')
+})
+
+test('an account close to its limit is marked with its fullest window', async () => {
+  const [first, ...rest] = machines()
+  const claude = [{ id: 'a1', label: 'main@x', isDefault: true, removable: false, usage: { fiveHour: { utilization: 12 }, sevenDay: { utilization: 91 } } }]
+  const rig = await opened({ dashboard: dashboard({ machines: [{ ...first, accounts: { claude } }, ...rest] as never }) })
+  expect(rig.text('ns-acct-note')).toBe('91%')
 })

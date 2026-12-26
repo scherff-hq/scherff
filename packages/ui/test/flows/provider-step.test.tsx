@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'bun:test'
 import { cleanup } from '@testing-library/react'
 import { setUiLocale } from '@scherff/client'
-import { CAPS, CLAUDE, chip, chipTexts, controlRig, dashboard, flush, machines } from './support'
+import { CAPS, CLAUDE, chip, chipTexts, controlRig, dashboard, flush, machines, offered } from './support'
 
 afterEach(() => {
   cleanup()
@@ -30,9 +30,9 @@ async function opened(list = both()) {
 test('a machine with two providers shows a provider choice and only the account provider shows accounts', async () => {
   const rig = await opened()
   expect(chipTexts(rig, 'ns-provider')).toEqual(['Claude', 'Gemini CLI'])
-  expect(rig.all('ns-acct').length).toBe(1)
+  expect(offered(rig, 'ns-acct')).toBe(true)
   chip(rig, 'ns-provider', 'gemini')
-  expect(rig.all('ns-acct').length).toBe(0)
+  expect(offered(rig, 'ns-acct')).toBe(false)
 })
 
 test('starting with the second provider sends it without an account', async () => {

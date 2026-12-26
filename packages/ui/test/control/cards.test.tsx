@@ -54,7 +54,8 @@ test('each summary counts the real data', async () => {
   })
   await flush()
   expect(summary(rig, 'devices')).toBe(en['control.devices_count'].replace('{count}', '2'))
-  expect(summary(rig, 'quota')).toBe(en['control.quota_summary'].replace('{percent}', '62').replace('{accounts}', '4'))
+  expect(rig.by('santral-card', 'view', 'devices')?.querySelectorAll('[data-testid=santral-card-badge]').length).toBe(0)
+  expect(summary(rig, 'quota')).toBe(en['control.quota_summary'].replace('{accounts}', '4'))
   expect(rig.by('santral-card', 'view', 'quota')?.querySelector('[data-testid=santral-card-badge]')?.textContent).toBe('62%')
   expect(summary(rig, 'sessions')).toBe(en['control.sessions_summary'].replace('{count}', '3').replace('{busy}', '2'))
   expect(summary(rig, 'settings')).toBe([en['control.mode_desk'], en['control.mirror_summary'], 'English'].join(' · '))
@@ -127,8 +128,9 @@ test('the quota section keeps the machines, usage bars and provider login', asyn
 
 test('the settings section keeps every setting and both sign out buttons at the bottom', async () => {
   const rig = await controlRig({ section: 'settings', dashboard: dashboard({ sync: true }) })
-  const kinds = [...rig.one('settings').querySelectorAll('[data-kind]')].map((node) => node.getAttribute('data-kind'))
-  expect(kinds).toEqual(['mode', 'mirror', 'sync', 'language', 'voice', 'logout', 'logout-all'])
+  const wanted = ['setting-mode', 'setting-mirror', 'setting-sync', 'setting-language', 'setting-voice-toggle', 'ctl-logout', 'ctl-logout-all']
+  const found = [...rig.one('settings').querySelectorAll('[data-testid]')].map((node) => node.getAttribute('data-testid') ?? '')
+  expect(found.filter((id) => wanted.includes(id))).toEqual(wanted)
 })
 
 test('the devices section keeps the list, the connect button and removing', async () => {

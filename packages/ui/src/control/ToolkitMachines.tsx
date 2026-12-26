@@ -6,7 +6,8 @@ import { useSession } from '../session'
 import { tokens } from '../theme/tokens'
 import { Txt } from '../ui/Txt'
 import { data } from '../ui/data'
-import { Chip, Dbtn } from './parts'
+import { Dbtn } from './parts'
+import { DetailRow } from './rows'
 
 type Machine = DashboardState['machines'][number]
 type Panel = NonNullable<DashboardState['toolkit']>
@@ -28,30 +29,39 @@ function EntryState({ machine, panel, line }: { machine: Machine; panel: Panel; 
   const session = useSession()
   const confirm = useConfirm()
   const name = panel.entries.find((row) => row.entry.id === line.id)?.entry.name ?? line.id
+  const written = line.state === 'written'
   const target = { machineId: machine.id, provider: line.provider, accountId: line.accountId }
   return (
     <View testID="toolkit-state" {...data({ id: line.id, state: line.state })} style={styles.line}>
       <View style={styles.head}>
-        <Txt style={styles.lineName}>{shown(`${name} · ${line.provider} · ${accountLabel(machine, line.provider, line.accountId)}`)}</Txt>
-        <Chip testID="toolkit-state-chip">{ui(STATE_KEYS[line.state])}</Chip>
+        <Txt numberOfLines={1} style={styles.lineName}>
+          {shown(name)}
+        </Txt>
+        <Txt numberOfLines={1} style={[styles.note, styles.owner]}>
+          {shown(`${line.provider} · ${accountLabel(machine, line.provider, line.accountId)}`)}
+        </Txt>
+        {written ? <Txt style={styles.ok}>{ui(STATE_KEYS[line.state])}</Txt> : null}
       </View>
+      {written ? null : <Txt style={styles.warn}>{ui(STATE_KEYS[line.state])}</Txt>}
       {line.detail === undefined ? null : <Txt style={styles.warn}>{shown(line.detail)}</Txt>}
-      <View style={styles.actions}>
-        {line.state === 'clash' ? (
-          <Dbtn
-            small
-            testID="toolkit-use-ours"
-            label={ui('toolkit.use_ours')}
-            onPress={async () => {
-              if (!(await confirm(ui('toolkit.use_ours_confirm', { name }), ui('toolkit.use_ours')))) return
-              await perform(session, { type: 'toolkit.replace', id: line.id, ...target })
-            }}
-          />
-        ) : null}
-        {line.state === 'changed' ? (
-          <Dbtn small testID="toolkit-forget" label={ui('toolkit.forget')} onPress={() => perform(session, { type: 'toolkit.forget', name, ...target })} />
-        ) : null}
-      </View>
+      {line.state === 'clash' || line.state === 'changed' ? (
+        <View style={styles.actions}>
+          {line.state === 'clash' ? (
+            <Dbtn
+              small
+              testID="toolkit-use-ours"
+              label={ui('toolkit.use_ours')}
+              onPress={async () => {
+                if (!(await confirm(ui('toolkit.use_ours_confirm', { name }), ui('toolkit.use_ours')))) return
+                await perform(session, { type: 'toolkit.replace', id: line.id, ...target })
+              }}
+            />
+          ) : null}
+          {line.state === 'changed' ? (
+            <Dbtn small testID="toolkit-forget" label={ui('toolkit.forget')} onPress={() => perform(session, { type: 'toolkit.forget', name, ...target })} />
+          ) : null}
+        </View>
+      ) : null}
       {line.state === 'changed' ? <Txt style={styles.note}>{ui('toolkit.forget_hint')}</Txt> : null}
     </View>
   )
@@ -81,11 +91,17 @@ export function ToolkitMachine({ machine, panel }: { machine: Machine; panel: Pa
   const session = useSession()
   const status = machine.toolkit
   if (status === undefined) return null
+  const problems = status.entries.filter((line) => line.state !== 'written').length
+  const ready = new Set(status.entries.map((line) => line.id)).size
   return (
-    <View testID="toolkit-machine" {...data({ id: machine.id })} style={styles.machine}>
-      <Txt numberOfLines={1} style={styles.machineName}>
-        {shown(machine.name)}
-      </Txt>
+    <DetailRow
+      testID="toolkit-machine"
+      extra={{ id: machine.id }}
+      title={machine.name}
+      note={problems > 0 ? ui('toolkit.problems', { count: problems }) : ui('toolkit.machine_ready', { count: ready })}
+      warn={problems > 0}
+      startOpen={problems > 0 || status.found.length > 0}
+    >
       <Txt testID="toolkit-credential" style={styles.note}>
         {ui(panel.issued.includes(machine.id) ? 'toolkit.credential_issued' : 'toolkit.credential_none')}
       </Txt>
@@ -105,14 +121,14 @@ export function ToolkitMachine({ machine, panel }: { machine: Machine; panel: Pa
         />
       </View>
       <Txt style={styles.note}>{ui('toolkit.rotate_hint')}</Txt>
-    </View>
+    </DetailRow>
   )
 }
 
 const styles = StyleSheet.create({
-  machine: { backgroundColor: tokens.color.field, borderRadius: 12, padding: 12, gap: 6, marginTop: 6, maxWidth: 600 },
-  machineName: { fontWeight: '500', flexShrink: 1, minWidth: 0 },
-  head: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
+  head: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
+  owner: { flex: 1 },
+  ok: { color: tokens.color.live, fontSize: 13, lineHeight: 17.0625, flexShrink: 0 },
   line: { gap: 4, marginTop: 4 },
   lineName: { fontSize: 13, lineHeight: 17.0625, fontWeight: '500', flexShrink: 1, minWidth: 0 },
   note: { color: tokens.color.dim, fontSize: 13, lineHeight: 17.0625, flexShrink: 1, minWidth: 0 },

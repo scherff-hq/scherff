@@ -60,14 +60,17 @@ function dayKey(d: Date | number, o: FormatOptions): string {
   return new Intl.DateTimeFormat('en-CA', o.timeZone === undefined ? {} : { timeZone: o.timeZone }).format(d)
 }
 
+export function resetTime(iso: string | undefined, o: FormatOptions): string {
+  const d = new Date(iso ?? '')
+  if (Number.isNaN(d.getTime()) || d.getTime() <= o.now) return ''
+  return dayKey(d, o) === dayKey(o.now, o) ? clockTime(d, o) : `${weekday(d, o)} ${clockTime(d, o)}`
+}
+
 export function formatReset(iso: string | undefined, o: FormatOptions): string {
-  if (iso === undefined || iso === '') return ''
-  const d = new Date(iso)
+  const d = new Date(iso ?? '')
   if (Number.isNaN(d.getTime())) return ''
   const words = WORDS[o.locale]
-  if (d.getTime() <= o.now) return words.done
-  const sameDay = dayKey(d, o) === dayKey(o.now, o)
-  return `${words.resets} ${sameDay ? clockTime(d, o) : `${weekday(d, o)} ${clockTime(d, o)}`}`
+  return d.getTime() <= o.now ? words.done : `${words.resets} ${resetTime(iso, o)}`
 }
 
 const FULL = 100

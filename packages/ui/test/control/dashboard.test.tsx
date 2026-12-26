@@ -1,9 +1,10 @@
 import { afterEach, expect, test } from 'bun:test'
 import { act } from 'react'
 import { cleanup, fireEvent } from '@testing-library/react'
-import { formatCost, t } from '@scherff/sdk/browser'
+import { contextLine, formatCost, t } from '@scherff/sdk/browser'
 import { en, setUiLocale, tr } from '@scherff/client'
-import { controlRig, dashboard, flush, session, ulid } from './support'
+import { controlRig, dashboard, flush, session, ulid, openMore } from './support'
+import { chip } from '../flows/support'
 
 afterEach(() => {
   cleanup()
@@ -60,7 +61,8 @@ test('the dashboard shows quota, sessions with their catalog labelled actions an
   const row = rig.by('session', 'id', ulid(1))
   if (row === undefined) throw new Error('no session row')
   expect(row.querySelector('[data-testid=session-title]')?.textContent).toBe('Conversation 1')
-  expect(row.querySelector('[data-testid=session-close]')?.textContent).toBe(t('en', 'button_stop'))
+  openMore(rig, rig.one('session-row'))
+  expect(rig.one('session-close').textContent).toBe(t('en', 'button_stop'))
   await rig.show('quota')
   const main = rig.by('account', 'id', 'a1')
   const bars = [...(main?.querySelectorAll('[data-testid=usage-bar]') ?? [])]
@@ -74,6 +76,7 @@ test('the dashboard shows quota, sessions with their catalog labelled actions an
 
 test('closing a session asks inside the santral and only the confirmation sends the close', async () => {
   const rig = await controlRig({ section: 'sessions' })
+  openMore(rig, rig.one('session-row'))
   rig.press('session-close')
   await flush()
   expect(rig.intents()).toEqual([])
@@ -85,6 +88,7 @@ test('closing a session asks inside the santral and only the confirmation sends 
 
 test('the inline close question can be cancelled and a busy session says so', async () => {
   const rig = await controlRig({ section: 'sessions', dashboard: dashboard({ sessions: [session(1, { status: 'busy' })] }) })
+  openMore(rig, rig.one('session-row'))
   rig.press('session-close')
   expect(rig.text('close-confirm-text')).toBe(t('en', 'close_confirm_busy'))
   rig.press('close-confirm-cancel')
@@ -95,6 +99,7 @@ test('the inline close question can be cancelled and a busy session says so', as
 
 test('a refusal of the confirmed close is shown from the catalog', async () => {
   const rig = await controlRig({ section: 'sessions' })
+  openMore(rig, rig.one('session-row'))
   rig.press('session-close')
   rig.result.value = { ok: false, code: 'offline' }
   rig.press('close-confirm-yes')
@@ -102,14 +107,10 @@ test('a refusal of the confirmed close is shown from the catalog', async () => {
   expect(rig.toasts).toEqual([t('en', 'offline')])
 })
 
-test('mode, mirror and sync show their current value and send the exact next action', async () => {
+test('mode, mirror and sync send the picked value', async () => {
   const rig = await controlRig({ section: 'settings' })
-  expect(rig.by('setting-mode', 'kind', 'mode')?.querySelector('[data-testid=setting-label]')?.textContent).toBe(en['control.mode_desk'])
-  const mirror = rig.one('setting-mirror')
-  expect(mirror.querySelector('[data-testid=setting-label]')?.textContent).toBe(en['control.mirror_summary'])
-  expect(mirror.querySelector('[data-testid=setting-action]')?.textContent).toBe(en['control.to_full'])
-  rig.press('setting-mode')
-  rig.press('setting-mirror')
+  chip(rig, 'setting-mode', 'away')
+  chip(rig, 'setting-mirror', 'full')
   rig.press('setting-sync')
   await flush()
   expect(rig.intents()).toEqual([
@@ -138,11 +139,11 @@ test('a dashboard update repaints the open view', async () => {
 
 test('the language switch saves the locale and the view follows it', async () => {
   const rig = await controlRig({ section: 'settings' })
-  rig.press('setting-language')
+  chip(rig, 'setting-language', 'tr')
   await flush()
   expect(rig.calls('prefs').map((call) => call.body)).toEqual([{ locale: 'tr' }])
   expect(rig.state.locale).toBe('tr')
-  expect(rig.one('setting-mode').querySelector('[data-testid=setting-label]')?.textContent).toBe(tr['control.mode_desk'])
+  expect(rig.text('setting-mode')).toContain(tr['control.mode_desk'])
 })
 
 test('sign out everywhere posts logout-all and returns to the login page', async () => {
@@ -171,15 +172,23 @@ test('opening the sessions card shows the first screen of rows at once without a
   expect(rig.all('session').length).toBe(40)
 })
 
-test('a session with cost shows it under the context line', async () => {
-  const entry = session(1, { context: { used: 1000, limit: 200000 }, cost: { usd: 1.234, tokens: 5000 } })
+test('a session row shows how full its context is and keeps the tokens and the cost behind more', async () => {
+  const entry = session(1, { context: { used: 170000, limit: 200000 }, cost: { usd: 1.234, tokens: 5000 } })
   const rig = await controlRig({ dashboard: dashboard({ sessions: [entry] }), section: 'sessions' })
+  expect(rig.text('session-context')).toBe('85%')
+  expect(rig.all('session-cost').length).toBe(0)
+  openMore(rig, rig.one('session-row'))
+  expect(rig.text('session-context-line')).toBe(contextLine(170000, 200000, 'en'))
   expect(rig.text('session-cost')).toBe(formatCost({ usd: 1.234, tokens: 5000 }, 'en'))
-  const order = [...rig.one('session').querySelectorAll('[data-testid]')].map((node) => node.getAttribute('data-testid'))
-  expect(order.indexOf('session-cost')).toBe(order.indexOf('session-context') + 1)
+})
+
+test('only a session that is not idle names its state', async () => {
+  const rig = await controlRig({ dashboard: dashboard({ sessions: [session(1), session(2, { status: 'busy' })] }), section: 'sessions' })
+  expect(rig.all('session-status').length).toBe(1)
 })
 
 test('a session without cost shows no cost line', async () => {
   const rig = await controlRig({ section: 'sessions' })
+  openMore(rig, rig.one('session-row'))
   expect(rig.all('session-cost').length).toBe(0)
 })

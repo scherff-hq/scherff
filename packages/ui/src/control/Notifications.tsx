@@ -1,9 +1,7 @@
 import { StyleSheet, View } from 'react-native'
 import { ApiFailure, notificationsOn, setNotificationsEnabled, ui } from '@scherff/client'
 import { useAppState, useSession } from '../session'
-import { tokens } from '../theme/tokens'
-import { Txt } from '../ui/Txt'
-import { Setting } from './Settings'
+import { SwitchRow } from './rows'
 
 export function NotificationsSection(): React.JSX.Element {
   const { state, api, toast } = useSession()
@@ -11,11 +9,13 @@ export function NotificationsSection(): React.JSX.Element {
   useAppState((value) => value.locale)
   return (
     <View style={styles.box}>
-      <Setting
-        kind="notifications"
-        label={ui(on ? 'notify.on' : 'notify.off')}
-        action={ui(on ? 'notify.turn_off' : 'notify.turn_on')}
-        run={async () => {
+      <SwitchRow
+        first
+        testID="setting-notifications"
+        label={ui('notify.title')}
+        hint={ui('notify.hint')}
+        on={on}
+        onPress={async () => {
           try {
             await api.setPrefs({ notificationsEnabled: !on })
             setNotificationsEnabled(state, !on)
@@ -25,14 +25,10 @@ export function NotificationsSection(): React.JSX.Element {
           }
         }}
       />
-      <Txt testID="notifications-hint" style={styles.hint}>
-        {ui('notify.hint')}
-      </Txt>
     </View>
   )
 }
 
 const styles = StyleSheet.create({
-  box: { gap: 10, alignItems: 'flex-start' },
-  hint: { fontSize: 13, lineHeight: 17.0625, color: tokens.color.dim },
+  box: { marginTop: -8 },
 })

@@ -20,7 +20,7 @@ const config = (servers = SERVERS) => ({ body: { servers, language: 'auto', prom
 async function opened(servers = SERVERS): Promise<ControlRig> {
   const rig = await controlRig({ section: 'settings' })
   rig.fake.on('GET', 'voice/config', () => config(servers))
-  rig.press('setting-voice')
+  rig.press('setting-voice-toggle')
   await flush()
   return rig
 }

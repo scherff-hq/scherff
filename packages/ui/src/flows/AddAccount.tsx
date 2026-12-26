@@ -10,8 +10,9 @@ import { KeyFields, useKeyForm } from './AddConnection'
 import type { KeyForm } from './AddConnection'
 import { OwnAgentFields, ownAgentMachines, useOwnAgentForm } from './AddOwnAgent'
 import type { OwnAgentForm } from './AddOwnAgent'
-import { Choice } from './Choice'
+import { Choice, Segments } from './Choice'
 import { Dialog, FootButton, onButton } from './Dialog'
+import { OpenRows } from './OpenRow'
 import { useAlive } from './useAlive'
 
 type Kind = 'subscription' | 'api' | 'own'
@@ -112,7 +113,7 @@ function SubscriptionFields({ subscription }: { subscription: Subscription }): R
       </Txt>
     )
   return (
-    <>
+    <OpenRows>
       <Choice
         id="aa-machine"
         label={ui('new.machine')}
@@ -120,16 +121,17 @@ function SubscriptionFields({ subscription }: { subscription: Subscription }): R
         value={subscription.picked ?? ''}
         onChange={subscription.pick}
       />
-      <Choice
-        id="aa-provider"
-        label={ui('new.provider')}
-        options={subscription.providers.map((entry) => ({ value: entry.id, label: entry.label }))}
-        value={subscription.providerId ?? ''}
-        onChange={subscription.pickProvider}
-        hidden={subscription.providers.length < 2}
-      />
+      {subscription.providers.length < 2 ? null : (
+        <Segments
+          id="aa-provider"
+          label={ui('new.provider')}
+          options={subscription.providers.map((entry) => ({ value: entry.id, label: entry.label }))}
+          value={subscription.providerId ?? ''}
+          onChange={subscription.pickProvider}
+        />
+      )}
       <InstallNote subscription={subscription} />
-    </>
+    </OpenRows>
   )
 }
 
@@ -194,20 +196,21 @@ export function AddAccount({ onClose }: { onClose: () => void }): React.JSX.Elem
       }}
       foot={<Foot form={saved} subscription={subscription} onClose={onClose} />}
     >
-      <Choice
-        id="aa-type"
-        label={ui('models.form_account_type')}
-        options={[
-          { value: 'subscription', label: ui('models.type_subscription') },
-          ...(withKeys ? [{ value: 'api', label: ui('models.type_api') }] : []),
-          ...(withOwn ? [{ value: 'own', label: ui('own.type') }] : []),
-        ]}
-        value={kind}
-        onChange={(value) => {
-          setKind(value as Kind)
-        }}
-        hidden={!withKeys && !withOwn}
-      />
+      {withKeys || withOwn ? (
+        <Segments
+          id="aa-type"
+          label={ui('models.form_account_type')}
+          options={[
+            { value: 'subscription', label: ui('models.type_subscription') },
+            ...(withKeys ? [{ value: 'api', label: ui('models.type_api') }] : []),
+            ...(withOwn ? [{ value: 'own', label: ui('own.type') }] : []),
+          ]}
+          value={kind}
+          onChange={(value) => {
+            setKind(value as Kind)
+          }}
+        />
+      ) : null}
       {kind === 'api' ? <KeyFields form={form} /> : null}
       {kind === 'own' ? <OwnAgentFields form={own} /> : null}
       {kind === 'subscription' ? <SubscriptionFields subscription={subscription} /> : null}

@@ -1,9 +1,6 @@
 import { useState } from 'react'
-import { StyleSheet } from 'react-native'
 import { levelName, modelGroups, nearestLevel, ui } from '@scherff/client'
 import type { OfferedModel } from '@scherff/client'
-import { tokens } from '../theme/tokens'
-import { Txt } from '../ui/Txt'
 import { Choice } from './Choice'
 
 const DEFAULT = ''
@@ -40,17 +37,8 @@ export function AccountModel({
         }}
       />
       {levels.length < 2 ? null : (
-        <>
-          <Choice id="ns-level" label={ui('models.level')} options={levels} value={model ?? ''} onChange={setModel} />
-          <Txt testID="ns-level-hint" style={styles.hint}>
-            {ui('models.level_hint')}
-          </Txt>
-        </>
+        <Choice id="ns-level" label={ui('models.level')} options={levels} value={model ?? ''} onChange={setModel} hint={ui('models.level_hint')} />
       )}
     </>
   )
 }
-
-const styles = StyleSheet.create({
-  hint: { color: tokens.color.dim, fontSize: 13, lineHeight: 17.0625 },
-})

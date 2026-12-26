@@ -59,7 +59,10 @@ function type(rig: ControlRig, id: string, text: string): void {
 }
 
 const value = (rig: ControlRig, id: string): string => (rig.one(id) as HTMLInputElement).value
-const selected = (rig: ControlRig, id: string): string | null => rig.one(id).getAttribute('data-on')
+const isOn = (rig: ControlRig, id: string): string | null => rig.one(id).getAttribute('aria-checked')
+const source = (rig: ControlRig, id: 'hub' | 'git' | 'off'): HTMLElement =>
+  must(rig.one('memory-source').querySelector<HTMLElement>(`[data-testid=choice][data-id=${id}]`))
+const selected = (rig: ControlRig, id: 'hub' | 'git' | 'off'): string | null => source(rig, id).getAttribute('data-on')
 
 test('the santral shows no memory card when the hub sent no memory block', async () => {
   const rig = await controlRig({ open: true })
@@ -72,10 +75,11 @@ test('an unset hub opens the memory screen once with the defaults and nothing is
   expect(rig.all('santral').length).toBe(1)
   expect(rig.all('memory').length).toBe(1)
   expect(rig.intents()).toEqual([{ type: 'memory.later' }])
+  rig.press('memory-advanced-toggle')
   expect(value(rig, 'memory-threshold')).toBe('200000')
   expect(value(rig, 'memory-subagent-threshold')).toBe('300000')
-  expect(value(rig, 'memory-hello-timeout')).toBe('90000')
-  expect(selected(rig, 'memory-source-hub')).toBe('true')
+  expect(value(rig, 'memory-hello-timeout')).toBe('90')
+  expect(selected(rig, 'hub')).toBe('true')
   expect(rig.text('memory-unset')).toBe(en['memory.unset_note'])
   expect(rig.intents().some((intent) => (intent as { type: string }).type === 'memory.save')).toBe(false)
 })
@@ -83,32 +87,30 @@ test('an unset hub opens the memory screen once with the defaults and nothing is
 test('a saved hub shows the saved values and no unset note', async () => {
   const saved = { ...SETTINGS, rollover: { ...SETTINGS.rollover, on: false, thresholdTokens: 123 }, source: { kind: 'off' as const } }
   const rig = await opened(panel({ saved }))
-  expect(rig.text('memory-handoff')).toContain(en['memory.handoff_off'])
-  expect(rig.all('memory-threshold').length).toBe(0)
-  expect(selected(rig, 'memory-source-off')).toBe('true')
+  expect(isOn(rig, 'memory-handoff')).toBe('false')
+  expect(rig.all('memory-advanced-row').length).toBe(0)
+  expect(selected(rig, 'off')).toBe('true')
   expect(rig.all('memory-unset').length).toBe(0)
 })
 
-test('the on and off settings use the same control as the other santral settings and rules sit apart from the source choice', async () => {
+test('the on and off settings are switches and the numbers stay folded under Advanced', async () => {
   const rig = await opened(panel())
-  expect(rig.one('memory-handoff').getAttribute('data-kind')).toBe('memory-handoff')
-  expect(rig.one('memory-rules').getAttribute('data-kind')).toBe('memory-rules')
-  expect(rig.one('memory-handoff').querySelector('[data-testid=choice-dot]')).toBeNull()
-  expect(rig.one('memory-rules').querySelector('[data-testid=choice-dot]')).toBeNull()
-  expect(rig.text('memory-rules')).toContain(en['memory.rules_on'])
+  expect(rig.one('memory-handoff').getAttribute('role')).toBe('switch')
+  expect(rig.text('memory-rules')).toBe(en['memory.rules'] + en['memory.rules_hint'])
+  expect(isOn(rig, 'memory-rules')).toBe('true')
   rig.press('memory-rules')
   await flush()
-  expect(rig.text('memory-rules')).toContain(en['memory.rules_off'])
-  expect(rig.text('memory-rules')).toContain(en['memory.turn_on'])
+  expect(isOn(rig, 'memory-rules')).toBe('false')
+  expect(rig.all('memory-threshold').length).toBe(0)
+  expect(rig.all('memory-advanced-row').length).toBe(1)
 })
 
 test('the job cards setting sits under the rules setting and travels with the save', async () => {
   const rig = await opened(panel())
-  expect(rig.one('memory-jobs').getAttribute('data-kind')).toBe('memory-jobs')
-  expect(rig.text('memory-jobs')).toContain(en['memory.jobs_on'])
+  expect(isOn(rig, 'memory-jobs')).toBe('true')
   rig.press('memory-jobs')
   await flush()
-  expect(rig.text('memory-jobs')).toContain(en['memory.jobs_off'])
+  expect(isOn(rig, 'memory-jobs')).toBe('false')
   rig.press('memory-save')
   await flush()
   expect(rig.intents()).toEqual([{ type: 'memory.save', settings: { ...SETTINGS, jobs: false } }])
@@ -120,11 +122,11 @@ test('the job cards setting is disabled while the memory rules are off and works
   rig.press('memory-rules')
   await flush()
   expect(rig.one('memory-jobs').getAttribute('aria-disabled')).toBe('true')
-  expect(rig.text('memory-jobs')).toContain(en['memory.jobs_on'])
+  expect(isOn(rig, 'memory-jobs')).toBe('true')
   expect(rig.text('memory')).toContain(en['memory.jobs_hint'])
   rig.press('memory-jobs')
   await flush()
-  expect(rig.text('memory-jobs')).toContain(en['memory.jobs_on'])
+  expect(isOn(rig, 'memory-jobs')).toBe('true')
   rig.press('memory-rules')
   await flush()
   expect(rig.one('memory-jobs').getAttribute('aria-disabled')).not.toBe('true')
@@ -132,16 +134,15 @@ test('the job cards setting is disabled while the memory rules are off and works
 
 test('the job cards setting is shown in Turkish', async () => {
   const rig = await opened(panel(), {}, 'tr')
-  expect(rig.text('memory-jobs')).toContain(tr['memory.jobs_on'])
+  expect(rig.text('memory-jobs')).toContain(tr['memory.jobs'])
 })
 
 test('the skills setting travels with the save', async () => {
   const rig = await opened(panel())
-  expect(rig.one('memory-skills').getAttribute('data-kind')).toBe('memory-skills')
-  expect(rig.text('memory-skills')).toContain(en['memory.skills_on'])
+  expect(isOn(rig, 'memory-skills')).toBe('true')
   rig.press('memory-skills')
   await flush()
-  expect(rig.text('memory-skills')).toContain(en['memory.skills_off'])
+  expect(isOn(rig, 'memory-skills')).toBe('false')
   rig.press('memory-save')
   await flush()
   expect(rig.intents()).toEqual([{ type: 'memory.save', settings: { ...SETTINGS, skills: false } }])
@@ -149,14 +150,14 @@ test('the skills setting travels with the save', async () => {
 
 test('the skills setting is shown in Turkish', async () => {
   const rig = await opened(panel(), {}, 'tr')
-  expect(rig.text('memory-skills')).toContain(tr['memory.skills_on'])
+  expect(rig.text('memory-skills')).toContain(tr['memory.skills'])
 })
 
 test('the skills setting is disabled while memory is off and works again when a source is chosen', async () => {
   const rig = await opened(panel({ saved: { ...SETTINGS, source: { kind: 'off' } } }))
   expect(rig.one('memory-skills').getAttribute('aria-disabled')).toBe('true')
   expect(rig.text('memory')).toContain(en['memory.skills_hint'])
-  rig.press('memory-source-hub')
+  rig.press(source(rig, 'hub'))
   await flush()
   expect(rig.one('memory-skills').getAttribute('aria-disabled')).not.toBe('true')
 })
@@ -196,7 +197,7 @@ test('turning handoff off hides the number fields and keeps their values for the
   const rig = await opened(panel())
   rig.press('memory-handoff')
   await flush()
-  expect(rig.all('memory-threshold').length).toBe(0)
+  expect(rig.all('memory-advanced-row').length).toBe(0)
   rig.press('memory-save')
   await flush()
   expect(rig.intents()).toEqual([
@@ -215,8 +216,9 @@ test('the card summary follows the saved source', async () => {
 
 test('saving sends the whole block', async () => {
   const rig = await opened(panel())
+  rig.press('memory-advanced-toggle')
   type(rig, 'memory-threshold', '250000')
-  rig.press('memory-source-git')
+  rig.press(source(rig, 'git'))
   type(rig, 'memory-url', ' git@example.test:me/memory.git ')
   rig.press('memory-rules')
   rig.press('memory-save')
@@ -237,12 +239,13 @@ test('saving sends the whole block', async () => {
 
 test('an invalid threshold shows the field error and sends nothing', async () => {
   const rig = await opened(panel())
+  rig.press('memory-advanced-toggle')
   type(rig, 'memory-hello-timeout', '0')
   rig.press('memory-save')
   await flush()
   expect(rig.text('memory-error')).toBe(en['memory.invalid'].replace('{field}', en['memory.hello_timeout']))
   expect(rig.intents()).toEqual([])
-  rig.press('memory-source-git')
+  rig.press(source(rig, 'git'))
   type(rig, 'memory-hello-timeout', '5')
   rig.press('memory-save')
   await flush()
@@ -253,9 +256,9 @@ test('an invalid threshold shows the field error and sends nothing', async () =>
 test('the hub option is disabled with the reason when the hub has no git', async () => {
   const rig = await opened(panel({ hubGit: false, saved: { ...SETTINGS, source: { kind: 'off' } } }))
   expect(rig.view.queryByText(en['memory.source_hub_disabled'])).not.toBeNull()
-  rig.press('memory-source-hub')
-  expect(selected(rig, 'memory-source-hub')).toBe('false')
-  expect(selected(rig, 'memory-source-off')).toBe('true')
+  rig.press(source(rig, 'hub'))
+  expect(selected(rig, 'hub')).toBe('false')
+  expect(selected(rig, 'off')).toBe('true')
 })
 
 test('a blocker names the machine, account, entry, file count and size and offers move and link', async () => {
@@ -322,11 +325,11 @@ test('the blocked badge names the actual block reason in both languages', async 
 
 test('a retired hub copy cannot be picked again and an unset panel without git starts on off', async () => {
   const retired = await opened(panel({ saved: { ...SETTINGS, source: { kind: 'git', url: 'git@x:y.git' } }, hubRetired: true }))
-  retired.press('memory-source-hub')
-  expect(selected(retired, 'memory-source-hub')).toBe('false')
+  retired.press(source(retired, 'hub'))
+  expect(selected(retired, 'hub')).toBe('false')
   cleanup()
   const nogit = await opened(panel({ hubGit: false }))
-  expect(selected(nogit, 'memory-source-off')).toBe('true')
+  expect(selected(nogit, 'off')).toBe('true')
 })
 
 test('removing the retired hub copy asks first and sends confirm only after the answer', async () => {

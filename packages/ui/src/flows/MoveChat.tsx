@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { perform, serverAction, serverChatOf, ui } from '@scherff/client'
 import { useAppState, useSession } from '../session'
-import { useTarget } from './Accounts'
+import { ProviderChoice, useTarget } from './Accounts'
 import { Dialog, FootButton } from './Dialog'
-import { MachineChoice, SessionFields, favoriteOf, launchOf, machineOptions } from './MachineFields'
+import { OpenRows } from './OpenRow'
+import { SessionFields, favoriteOf, launchOf, machineOptions } from './MachineFields'
 import { useAccountModel } from './ModelChoice'
 import { useSubmit } from './useSubmit'
 
@@ -16,7 +17,7 @@ export function MoveChat({ conversationId, onClose }: { conversationId: string; 
   const choice = useAccountModel(target)
   const { model } = choice
   const answering = useAppState((state) => serverChatOf(state, conversationId)?.answering === true)
-  const blocked = answering || folder === '' || (choice.api !== undefined && model === undefined)
+  const blocked = answering || folder === '' || (target.connected && model === undefined)
   const move = (): Promise<boolean> => perform(session, serverAction('move', { conversationId, ...launchOf(target, folder, model) }))
   const { busy, start } = useSubmit(move, blocked, onClose)
   return (
@@ -32,8 +33,10 @@ export function MoveChat({ conversationId, onClose }: { conversationId: string; 
         </>
       }
     >
-      {machines.length > 1 ? <MachineChoice target={target} options={machineOptions(machines)} setFav={setFav} /> : null}
-      <SessionFields target={target} folder={folder} setFav={setFav} choice={choice} />
+      <ProviderChoice prefix="ns" target={target} />
+      <OpenRows>
+        <SessionFields target={target} places={machineOptions(machines)} folder={folder} setFav={setFav} choice={choice} />
+      </OpenRows>
     </Dialog>
   )
 }

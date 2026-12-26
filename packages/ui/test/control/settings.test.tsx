@@ -11,54 +11,51 @@ afterEach(() => {
   setUiLocale('en')
 })
 
-const part = (rig: Awaited<ReturnType<typeof controlRig>>, id: string, which: 'label' | 'action'): string | undefined =>
-  rig.one(id).querySelector(`[data-testid=setting-${which}]`)?.textContent
+type Rig = Awaited<ReturnType<typeof controlRig>>
 
-const css = (el: Element | null | undefined) => getComputedStyle(must(el))
+const choices = (rig: Rig, id: string): HTMLElement[] => [...rig.one(id).querySelectorAll<HTMLElement>('[data-testid=choice]')]
+const picked = (rig: Rig, id: string): string | undefined => choices(rig, id).find((node) => node.getAttribute('data-on') === 'true')?.textContent
+const choose = (rig: Rig, id: string, value: string): void => {
+  rig.press(must(choices(rig, id).find((node) => node.getAttribute('data-id') === value)))
+}
 
-test('the settings bar offers mode, mirror, sync, language, sign out and sign out everywhere with the catalog labels', async () => {
+test('every setting shows its choices and the current one', async () => {
   const rig = await controlRig({ dashboard: dashboard({ sync: true }) })
-  expect(part(rig, 'setting-mode', 'label')).toBe(en['control.mode_desk'])
-  expect(part(rig, 'setting-mode', 'action')).toBe(en['control.to_away'])
-  expect(part(rig, 'setting-mirror', 'label')).toBe(en['control.mirror_summary'])
-  expect(part(rig, 'setting-mirror', 'action')).toBe(en['control.to_full'])
-  expect(part(rig, 'setting-sync', 'action')).toBe(en['control.sync_on'])
-  expect(rig.one('setting-sync').querySelector('[data-testid=setting-label]')).toBeNull()
-  expect(part(rig, 'setting-language', 'label')).toBe(en['control.language'])
-  expect(part(rig, 'setting-language', 'action')).toBe('Türkçe')
-  expect(part(rig, 'ctl-logout', 'action')).toBe(en['control.logout'])
-  expect(part(rig, 'ctl-logout-all', 'action')).toBe(en['control.logout_all'])
-  expect(rig.one('setting-mode').getAttribute('data-kind')).toBe('mode')
-  expect(rig.one('ctl-logout').getAttribute('data-kind')).toBe('logout')
-  expect(rig.one('ctl-logout-all').getAttribute('data-kind')).toBe('logout-all')
+  expect(choices(rig, 'setting-mode').map((node) => node.textContent)).toEqual([en['control.mode_desk'], en['control.mode_away']])
+  expect(choices(rig, 'setting-mirror').map((node) => node.textContent)).toEqual([
+    en['control.mirror_text'],
+    en['control.mirror_summary'],
+    en['control.mirror_full'],
+  ])
+  expect([picked(rig, 'setting-mode'), picked(rig, 'setting-mirror'), picked(rig, 'setting-language')]).toEqual([
+    en['control.mode_desk'],
+    en['control.mirror_summary'],
+    'English',
+  ])
+  expect(rig.text('setting-sync')).toBe(en['control.sync'])
+  expect(rig.one('setting-sync').getAttribute('aria-checked')).toBe('true')
+  expect(rig.text('ctl-logout')).toBe(en['control.logout'])
+  expect(rig.text('ctl-logout-all')).toBe(en['control.logout_all'])
 })
 
-test('every mirror level and mode names itself and the next step, and the sync switch reads off when it is off', async () => {
-  for (const [mirror, label, to] of [
-    ['text', 'control.mirror_text', 'control.to_summary'],
-    ['summary', 'control.mirror_summary', 'control.to_full'],
-    ['full', 'control.mirror_full', 'control.to_text'],
-  ] as const) {
-    const rig = await controlRig({ dashboard: dashboard({ mirror }) })
-    expect(part(rig, 'setting-mirror', 'label')).toBe(en[label])
-    expect(part(rig, 'setting-mirror', 'action')).toBe(en[to])
-    cleanup()
-  }
-  const away = await controlRig({ dashboard: dashboard({ mode: 'away' }) })
-  expect(part(away, 'setting-mode', 'label')).toBe(en['control.mode_away'])
-  expect(part(away, 'setting-mode', 'action')).toBe(en['control.to_desk'])
-  cleanup()
+test('any mirror level can be picked directly and the current one sends nothing', async () => {
+  const rig = await controlRig({ dashboard: dashboard({ mirror: 'summary' }) })
+  choose(rig, 'setting-mirror', 'summary')
+  choose(rig, 'setting-mirror', 'text')
+  await flush()
+  expect(rig.intents()).toEqual([{ type: 'settings.mirror', level: 'text' }])
+})
+
+test('the sync switch is off when it is off', async () => {
   const off = await controlRig({ dashboard: dashboard({ sync: false }) })
-  expect(part(off, 'setting-sync', 'action')).toBe(en['control.sync_off'])
+  expect(off.one('setting-sync').getAttribute('aria-checked')).toBe('false')
 })
 
-test('the labels follow the Turkish catalog and the language button then offers English', async () => {
+test('the labels follow the Turkish catalog', async () => {
   const rig = await controlRig({ locale: 'tr' })
-  expect(part(rig, 'setting-mode', 'label')).toBe(tr['control.mode_desk'])
-  expect(part(rig, 'setting-mode', 'action')).toBe(tr['control.to_away'])
-  expect(part(rig, 'setting-mirror', 'action')).toBe(tr['control.to_full'])
-  expect(part(rig, 'setting-language', 'action')).toBe('English')
-  expect(part(rig, 'ctl-logout', 'action')).toBe(tr['control.logout'])
+  expect(picked(rig, 'setting-mode')).toBe(tr['control.mode_desk'])
+  expect(picked(rig, 'setting-language')).toBe('Türkçe')
+  expect(rig.text('ctl-logout')).toBe(tr['control.logout'])
 })
 
 test('the language is saved on the hub before it changes here', async () => {
@@ -68,7 +65,7 @@ test('the language is saved on the hub before it changes here', async () => {
     seen.push(`prefs ${rig.state.locale}`)
     return { body: { liveOnly: false, liveOnlyFolders: {}, pinned: [], ...(call.body as object) } }
   })
-  rig.press('setting-language')
+  choose(rig, 'setting-language', 'tr')
   await flush()
   expect(seen).toEqual(['prefs en'])
   expect(rig.state.locale).toBe('tr')
@@ -77,7 +74,7 @@ test('the language is saved on the hub before it changes here', async () => {
 test('a refused language save keeps the language and shows the action failed toast', async () => {
   const rig = await controlRig()
   rig.fake.on('POST', 'prefs', () => ({ status: 500, body: { code: 'oops' } }))
-  rig.press('setting-language')
+  choose(rig, 'setting-language', 'tr')
   await flush()
   expect(rig.state.locale).toBe('en')
   expect(rig.toasts).toEqual([en['chat.action_failed']])
@@ -95,21 +92,6 @@ test('signing out leaves for the login page and a refusal shows the action faile
   await flush()
   expect(rig.left()).toBe(0)
   expect(rig.toasts).toEqual([en['chat.action_failed'], en['chat.action_failed']])
-})
-
-test('a setting button is a column with a dim 12 px label over a 14 px action in a rounded field', async () => {
-  const rig = await controlRig()
-  const button = css(rig.one('setting-mode'))
-  expect([button.flexDirection, button.borderRadius, button.paddingTop, button.paddingLeft, button.backgroundColor]).toEqual([
-    'column',
-    '12px',
-    '8px',
-    '14px',
-    css(rig.one('setting-mirror')).backgroundColor,
-  ])
-  const label = css(rig.one('setting-mode').querySelector('[data-testid=setting-label]'))
-  expect([label.fontSize, label.color]).toEqual(['12px', 'rgba(170, 170, 170, 1.00)'])
-  expect(css(rig.one('setting-mode').querySelector('[data-testid=setting-action]')).fontSize).toBe('14px')
 })
 
 test('a successful sign out tells the host before leaving', async () => {
@@ -130,7 +112,7 @@ test('the update button exists only when the host can check for updates and repo
   cleanup()
   const answers: ('ready' | 'current' | 'app')[] = ['current', 'ready', 'app']
   const rig = await controlRig({ host: { checkForUpdates: () => Promise.resolve(answers.shift() ?? 'current') } })
-  expect(part(rig, 'setting-update', 'action')).toBe(en['control.update_check'])
+  expect(rig.text('setting-update')).toBe(en['control.update_check'])
   rig.press('setting-update')
   await flush()
   rig.press('setting-update')
@@ -142,7 +124,7 @@ test('the update button exists only when the host can check for updates and repo
 
 test('the update button shows the app version the host reports', async () => {
   const rig = await controlRig({ host: { checkForUpdates: () => Promise.resolve('current'), appVersion: '0.1.0 (12)' } })
-  expect(part(rig, 'setting-update', 'label')).toBe('0.1.0 (12)')
+  expect(rig.text('row-note')).toBe('0.1.0 (12)')
 })
 
 test('a failed update check shows the reason in a toast', async () => {

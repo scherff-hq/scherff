@@ -2,13 +2,11 @@ import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 import type { StyleProp, ViewStyle } from 'react-native'
-import { Tip } from '../chat/Tip'
-import { fade, focusedOf, hoveredOf, slopFor } from '../list/touch'
+import { fade, hoveredOf, slopFor } from '../list/touch'
 import { Spinner, useBusy, useLate } from '../shell/Loader'
 import { motion } from '../theme/motion'
 import { tokens } from '../theme/tokens'
 import { ui } from '@scherff/client'
-import type { IconName } from '@scherff/client'
 import { Icon } from '../ui/Icon'
 import { useAppState } from '../session'
 import { Txt } from '../ui/Txt'
@@ -91,50 +89,6 @@ export function Dbtn({ label, onPress, testID, kind, small, danger, pending, dis
   )
 }
 
-export function IconBtn({
-  icon,
-  label,
-  onPress,
-  testID,
-  danger,
-}: {
-  icon: IconName
-  label: string
-  onPress: () => unknown
-  testID: string
-  danger?: boolean
-}): React.JSX.Element {
-  const { busy, run } = useBusy()
-  return (
-    <Tip text={label}>
-      <Pressable
-        testID={testID}
-        role="button"
-        aria-label={label}
-        accessibilityLabel={label}
-        accessibilityState={{ disabled: busy, busy }}
-        disabled={busy}
-        {...instant}
-        onPress={() => {
-          void run(() => Promise.resolve(onPress()))
-        }}
-        hitSlop={slopFor(34)}
-        style={(state) => [
-          styles.iconBtn,
-          hoveredOf(state) && { backgroundColor: tokens.color.hover },
-          focusedOf(state) && styles.iconFocus,
-          fade('background-color', FAST, 'ease'),
-          busy && styles.disabled,
-        ]}
-      >
-        {(state) => (
-          <Icon color={danger === true ? tokens.color.err : hoveredOf(state) ? tokens.color.text : tokens.color.dim} name={icon} size={18} width={1.7} />
-        )}
-      </Pressable>
-    </Tip>
-  )
-}
-
 function useUpper(text: string): string {
   const locale = useAppState((state) => state.locale)
   return text.toLocaleUpperCase(locale)
@@ -149,10 +103,22 @@ function Heading({ title }: { title: string }): React.JSX.Element {
   )
 }
 
-export function Section({ title, children, testID }: { title?: string | undefined; children: ReactNode; testID?: string }): React.JSX.Element {
+interface SectionProps {
+  title?: string | undefined
+  action?: ReactNode
+  children: ReactNode
+  testID?: string
+}
+
+export function Section({ title, action, children, testID }: SectionProps): React.JSX.Element {
   return (
     <View testID={testID ?? 'section'} style={styles.section}>
-      {title === undefined ? null : <Heading title={title} />}
+      {title === undefined ? null : (
+        <View style={styles.sectionHead}>
+          <Heading title={title} />
+          {action}
+        </View>
+      )}
       {children}
     </View>
   )
@@ -294,8 +260,10 @@ const styles = StyleSheet.create({
   hidden: { opacity: 0 },
   center: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center' },
   section: { backgroundColor: tokens.color.panel, borderRadius: 14, paddingVertical: 12, paddingHorizontal: 14 },
+  sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 8 },
   heading: {
-    marginBottom: 8,
+    flexShrink: 1,
+    minWidth: 0,
     fontSize: 13,
     lineHeight: 17.0625,
     fontWeight: '600',
@@ -310,7 +278,5 @@ const styles = StyleSheet.create({
   bar: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { backgroundColor: tokens.color.drop, borderRadius: 8, paddingVertical: 1, paddingHorizontal: 7, flexShrink: 0 },
   chipText: { fontSize: 11, lineHeight: 14.4375, color: tokens.color.accentL },
-  iconBtn: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
-  iconFocus: { backgroundColor: tokens.color.hover, outlineWidth: 2, outlineStyle: 'solid', outlineColor: tokens.color.accent, outlineOffset: 1 },
   remove: { marginLeft: 'auto', width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
 })

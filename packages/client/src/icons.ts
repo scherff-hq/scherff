@@ -26,6 +26,7 @@ export const ICONS = {
   device: 'M7 3h10a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM11 18h2',
   bell: 'M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0',
   pie: 'M12 4a8 8 0 1 0 8 8h-8zM15 3.5A8 8 0 0 1 20.5 9H15z',
+  more: 'M5.5 12h.01M12 12h.01M18.5 12h.01',
   rows: 'M5 7h14M5 12h14M5 17h14',
   sliders: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4',
   pause: 'M8.5 5v14M15.5 5v14',

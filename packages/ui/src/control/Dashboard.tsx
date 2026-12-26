@@ -36,7 +36,7 @@ function ActionBar({ dashboard }: { dashboard: DashboardState }): React.JSX.Elem
   return (
     <View testID="actions">
       <Bar>
-        <Dbtn testID="ctl-new" label={ui('control.new_session')} onPress={flows.newSession} />
+        <Dbtn testID="ctl-new" label={ui('control.new_session')} onPress={flows.newSession} style={styles.primary} />
         <Dbtn testID="ctl-resume" label={ui('control.resume')} onPress={flows.resume} />
         <Dbtn testID="ctl-repo" label={ui('control.repo_add')} onPress={flows.addRepo} />
         <Dbtn testID="ctl-machine" label={ui('machine.add')} onPress={flows.addMachine} />
@@ -193,6 +193,7 @@ export const frameStyles = StyleSheet.create({
 })
 
 const styles = StyleSheet.create({
+  primary: { backgroundColor: tokens.color.accent },
   quota: { flexDirection: 'column', gap: 12 },
   top: { flexDirection: 'row', justifyContent: 'flex-end' },
   hidden: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 9, paddingHorizontal: 8, marginHorizontal: -8, borderRadius: 10 },

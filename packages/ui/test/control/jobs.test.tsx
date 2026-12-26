@@ -4,7 +4,7 @@ import { en, setUiLocale, tr } from '@scherff/client'
 import type { JobEntry } from '@scherff/client/schemas'
 import { must } from '../list/support'
 import { JOBS, LONG_JOB, job } from './jobs-fixture'
-import { controlRig, dashboard, flush } from './support'
+import { controlRig, dashboard, flush, openRows } from './support'
 import type { ControlRig } from './support'
 
 afterEach(() => {
@@ -15,6 +15,7 @@ afterEach(() => {
 async function opened(jobs: JobEntry[] = JOBS, locale: 'en' | 'tr' = 'en'): Promise<ControlRig> {
   const rig = await controlRig({ dashboard: dashboard({ jobs }), locale })
   await rig.show('jobs')
+  openRows(rig)
   return rig
 }
 
@@ -44,7 +45,7 @@ test('a card shows name, progress, fail and diff counts, current item, state and
   expect(part(row, 'job-progress')).toBe('8 / 23 done')
   expect(part(row, 'job-fail')).toBe('1 failed')
   expect(part(row, 'job-diff')).toBe('2 different')
-  expect(part(row, 'job-current')).toBe('Now: frame_0042.png')
+  expect(part(row, 'job-current')).toBe('frame_0042.png')
   expect(part(row, 'job-state')).toBe(en['jobs.state_running'])
   expect(part(row, 'job-updated')).toContain(en['jobs.updated'].replace('{time}', '').trim())
   expect(part(row, 'job-machine')).toBe('Machine: mac')
@@ -55,6 +56,26 @@ test('zero counts and a missing current item are not shown', async () => {
   expect(part(row, 'job-fail')).toBeUndefined()
   expect(part(row, 'job-diff')).toBeUndefined()
   expect(part(row, 'job-current')).toBeUndefined()
+})
+
+test('a closed row keeps progress, the current item and the state in sight and hides the actions', async () => {
+  const rig = await controlRig({ dashboard: dashboard({ jobs: JOBS }) })
+  await rig.show('jobs')
+  const row = rowOf(rig, 'j1')
+  expect(part(row, 'job-progress')).toBe('8 / 23 done')
+  expect(part(row, 'job-current')).toBe('frame_0042.png')
+  expect(part(row, 'job-state')).toBe(en['jobs.state_running'])
+  expect(row.querySelector('[data-testid=job-bar]')?.getAttribute('data-percent')).toBe('35')
+  expect(part(row, 'job-machine')).toBeUndefined()
+  expect(row.querySelector('[data-testid=job-archive]')).toBeNull()
+})
+
+test('a finished job drops its last progress line, a job that ended otherwise keeps it as the last thing seen', async () => {
+  const current = 'step 2/3, 0/1 done'
+  const rig = await opened([job(1, { state: 'finished', current }), job(2, { state: 'died', current })])
+  expect(part(rowOf(rig, 'j1'), 'job-current')).toBeUndefined()
+  expect(rowOf(rig, 'j1').querySelector('[data-testid=job-bar]')).toBeNull()
+  expect(part(rowOf(rig, 'j2'), 'job-current')).toBe(en['jobs.last_seen'].replace('{item}', current))
 })
 
 test('every state carries its own tone', async () => {
@@ -121,15 +142,15 @@ test('the same job id on two machines gives two cards without a duplicate key wa
   expect(errors).toEqual([])
 })
 
-test('archive and remove buttons carry labels and perform job actions, remove asks first', async () => {
+test('archive and remove buttons carry their names and perform job actions, remove asks first', async () => {
   const rig = await opened()
   const row = rowOf(rig, 'j4')
   const archive = must(row.querySelector<HTMLElement>('[data-testid=job-archive]'))
-  expect(archive.getAttribute('aria-label')).toBe(en['archive.archive'])
+  expect(archive.textContent).toBe(en['archive.archive'])
   rig.press(archive)
   await flush()
   const remove = must(row.querySelector<HTMLElement>('[data-testid=job-remove]'))
-  expect(remove.getAttribute('aria-label')).toBe(en['archive.remove'])
+  expect(remove.textContent).toBe(en['archive.remove'])
   rig.answers.confirm = false
   rig.press(remove)
   await flush()
@@ -163,6 +184,7 @@ test('archived jobs leave the sections and wait in a collapsed archive that can 
   await flush()
   expect(rig.all('job').length).toBe(3)
   expect(rig.one('job-archive-section-toggle').getAttribute('aria-label')).toBe(en['archive.collapse'])
+  openRows(rig)
   const row = rowOf(rig, 'j2')
   expect(row.querySelector('[data-testid=job-archive]')).toBeNull()
   rig.press(must(row.querySelector<HTMLElement>('[data-testid=job-restore]')))
@@ -182,8 +204,8 @@ test('the bulk button archives finished jobs and is hidden when none ended', asy
 
 test('the archive texts are Turkish', async () => {
   const rig = await opened([job(1), job(2, { archivedAt: Date.now() }), job(4, { state: 'finished' })], 'tr')
-  expect(must(rowOf(rig, 'j1').querySelector('[data-testid=job-archive]')).getAttribute('aria-label')).toBe('Arşivle')
-  expect(must(rowOf(rig, 'j4').querySelector('[data-testid=job-remove]')).getAttribute('aria-label')).toBe('Kaldır')
+  expect(must(rowOf(rig, 'j1').querySelector('[data-testid=job-archive]')).textContent).toBe('Arşivle')
+  expect(must(rowOf(rig, 'j4').querySelector('[data-testid=job-remove]')).textContent).toBe('Kaldır')
   expect(rig.one('job-archive-section-toggle').textContent).toContain('ARŞİV (1)')
 })
 

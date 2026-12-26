@@ -86,13 +86,13 @@ function devicesCard(props: CardsProps): CardData {
   const base = { view: 'devices', icon: 'device', title: ui('devices.heading') } as const
   if (devices === undefined) return { ...base, summary: devicesFailed ? ui('devices.load_failed') : '' }
   if (devices === 0) return { ...base, summary: ui('devices.empty') }
-  return { ...base, summary: ui('control.devices_count', { count: devices }), badge: { text: String(devices), warn: false } }
+  return { ...base, summary: ui('control.devices_count', { count: devices }) }
 }
 
-function quotaSummary(dashboard: DashboardState, percent: number): string {
+function quotaSummary(dashboard: DashboardState): string {
   const accounts = accountCount(dashboard)
   const keys = keyCount(dashboard)
-  return keys === 0 ? ui('control.quota_summary', { percent, accounts }) : ui('models.summary_keys', { percent, accounts, keys })
+  return keys === 0 ? ui('control.quota_summary', { accounts }) : ui('models.summary_keys', { accounts, keys })
 }
 
 function quotaCard(dashboard: DashboardState): CardData {
@@ -102,7 +102,7 @@ function quotaCard(dashboard: DashboardState): CardData {
     view: 'quota',
     icon: 'pie',
     title: ui('control.quota_heading'),
-    summary: dashboard.machines.length === 0 ? ui('control.no_machines') : quotaSummary(dashboard, percent),
+    summary: dashboard.machines.length === 0 ? ui('control.no_machines') : quotaSummary(dashboard),
     badge: { text: ui('control.percent', { n: percent }), warn: worst.level !== 'ok' },
   }
 }
@@ -171,7 +171,7 @@ export function Cards(props: CardsProps): React.JSX.Element {
       view: 'settings',
       icon: 'sliders',
       title: ui('control.settings'),
-      summary: [ui(MODES[dashboard.mode].label), ui(MIRRORS[dashboard.mirror].label), LOCALES[locale]].join(' · '),
+      summary: [ui(MODES[dashboard.mode]), ui(MIRRORS[dashboard.mirror]), LOCALES[locale]].join(' · '),
     },
   ]
   const memory = memoryCard(dashboard)

@@ -152,15 +152,18 @@ test('a chat moves to a folder of a computer from a dialog', async () => {
   const rig = await opened()
   await more(rig)
   await click(item(rig, en['server.move']))
-  const chosen = (id: string): void => {
+  const chosen = (row: string, id: string): void => {
+    act(() => {
+      fireEvent.click(rig.view.getByTestId(`${row}-toggle`))
+    })
     const found = [...rig.view.getByTestId('movechat').querySelectorAll('[data-testid=choice]')].find((node) => node.getAttribute('data-id') === id)
     if (found === undefined) throw new Error(`no ${id}`)
     act(() => {
       fireEvent.click(found)
     })
   }
-  chosen('/work/web')
-  chosen('a1')
+  chosen('ns-fav', '/work/web')
+  chosen('ns-acct', 'a1')
   await click(rig.view.getByTestId('movechat-start'))
   expect(actions(rig)).toEqual([chatAction('move', { machineId: 'm1', cwd: '/work/web', provider: 'claude', accountId: 'a1' })])
   expect(rig.view.queryByTestId('movechat')).toBeNull()

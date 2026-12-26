@@ -10,10 +10,11 @@ import { ChoiceSkeleton } from '../shell/Skeleton'
 import { useNow } from '../shell/useNow'
 import { tokens } from '../theme/tokens'
 import { Txt } from '../ui/Txt'
-import { AccountChoice, ProviderChoice, useTarget } from './Accounts'
+import { AccountChoice, PaidNote, ProviderChoice, useTarget } from './Accounts'
 import type { Target } from './Accounts'
 import { Choice, Dot, RowButton } from './Choice'
 import { Dialog, Field, FootButton, onButton } from './Dialog'
+import { OpenRows } from './OpenRow'
 
 export const PAST_LIMIT = 30
 
@@ -169,6 +170,27 @@ function useArrows(count: number, current: number, setAt: (at: number) => void):
   }
 }
 
+function Pickers({ machines, target }: { machines: Machine[]; target: Target }): React.JSX.Element {
+  return (
+    <>
+      <ProviderChoice prefix="rs" target={target} />
+      <OpenRows>
+        {machines.length > 1 ? (
+          <Choice
+            id="rs-machine"
+            label={ui('new.machine')}
+            options={machines.map((entry) => ({ value: entry.id, label: entry.name }))}
+            value={target.machineId}
+            onChange={target.pickMachine}
+          />
+        ) : null}
+        <AccountChoice prefix="rs" target={target} keepSingle={target.connected} />
+      </OpenRows>
+      {target.connected ? <PaidNote testID="rs-paid" text={ui('models.paid')} /> : null}
+    </>
+  )
+}
+
 export function ResumeSession({ onClose }: { onClose: () => void }): React.JSX.Element {
   const { state, api } = useSession()
   const [machines] = useState(() => (state.dashboard?.machines ?? []).filter((machine) => machine.online))
@@ -176,7 +198,7 @@ export function ResumeSession({ onClose }: { onClose: () => void }): React.JSX.E
   const [query, setQuery] = useState('')
   const [at, setAt] = useState(0)
   const machine = target.machine
-  const provider = machine === undefined ? undefined : (target.providerId ?? machine.providers[0]?.id)
+  const provider = machine === undefined ? undefined : target.providerId
   const rewind = useCallback(() => {
     setAt(0)
   }, [])
@@ -200,17 +222,7 @@ export function ResumeSession({ onClose }: { onClose: () => void }): React.JSX.E
       }}
       foot={<FootButton testID="rs-cancel" label={ui('new.cancel')} onPress={onClose} />}
     >
-      {machines.length > 1 ? (
-        <Choice
-          id="rs-machine"
-          label={ui('new.machine')}
-          options={machines.map((entry) => ({ value: entry.id, label: entry.name }))}
-          value={machine?.id ?? ''}
-          onChange={target.pickMachine}
-        />
-      ) : null}
-      <ProviderChoice prefix="rs" target={target} />
-      <AccountChoice prefix="rs" target={target} keepSingle={false} paidNote />
+      <Pickers machines={machines} target={target} />
       <Field
         testID="rs-search"
         inputMode="search"
