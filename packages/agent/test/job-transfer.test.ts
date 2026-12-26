@@ -8,7 +8,7 @@ afterEach(cleanupJobs)
 const SHELLS = ['/bin/sh', '/bin/dash'].filter((shell) => existsSync(shell))
 const LONG = 30_000
 const FAKE_SSH = `printf '%s\\n' "$*" >> "$HOME/ssh-args"
-while [ "$1" = -o ]; do shift 2; done
+while [ "$1" = -o ] || [ "$1" = -l ]; do shift 2; done
 shift
 cd "$HOME/remote" || exit 255
 exec sh -c "$*"`
@@ -138,7 +138,7 @@ describe.each(SHELLS)('a transfer with %s', (shell) => {
       expect(hub.last()).toMatchObject({ bytes: SUM, total: SUM, exit: 0 })
       expect(sizes(join(home, 'remote', `in ${ODD}`))).toEqual(SIZES)
       expect(existsSync(join(home, 'remote', 'HACK'))).toBe(false)
-      expect(readFileSync(join(home, 'ssh-args'), 'utf8')).toStartWith('-o BatchMode=yes me@box rsync --server')
+      expect(readFileSync(join(home, 'ssh-args'), 'utf8')).toMatch(/^-o BatchMode=yes (me@box|-l me box) rsync --server/)
     },
     LONG,
   )
