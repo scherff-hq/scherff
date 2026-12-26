@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native'
+import { Pressable, StyleSheet, View } from 'react-native'
 import { data as shown, ui } from '@scherff/client'
 import { fade, hoveredOf } from '../list/touch'
 import { motion } from '../theme/motion'
@@ -104,7 +104,7 @@ function OptionRow({ option, on, onPress }: { option: Option; on: boolean; onPre
 
 export function Choice({ id, label, options, value, onChange, hint }: ChoiceProps): React.JSX.Element {
   const picked = options.find((option) => option.value === value && option.disabled !== true)
-  const { open, toggle, close } = useOpenRow(id, picked === undefined)
+  const { open, toggle, close } = useOpenRow()
   return (
     <OpenRow
       id={id}
@@ -116,26 +116,25 @@ export function Choice({ id, label, options, value, onChange, hint }: ChoiceProp
       fixed={options.length < 2 && picked !== undefined}
       open={open}
       onToggle={toggle}
+      onClose={close}
     >
-      <ScrollView testID={id} style={styles.scroll} nestedScrollEnabled keyboardShouldPersistTaps="handled">
-        {options.map((option, at) => (
-          <View key={`${option.group ?? ''}/${option.value}`}>
-            {option.group === undefined || option.group === options[at - 1]?.group ? null : (
-              <Txt testID="choice-group" style={styles.group}>
-                {shown(option.group)}
-              </Txt>
-            )}
-            <OptionRow
-              option={option}
-              on={option.value === value}
-              onPress={() => {
-                if (option.value !== value) onChange(option.value)
-                close()
-              }}
-            />
-          </View>
-        ))}
-      </ScrollView>
+      {options.map((option, at) => (
+        <View key={`${option.group ?? ''}/${option.value}`}>
+          {option.group === undefined || option.group === options[at - 1]?.group ? null : (
+            <Txt testID="choice-group" style={styles.group}>
+              {shown(option.group)}
+            </Txt>
+          )}
+          <OptionRow
+            option={option}
+            on={option.value === value}
+            onPress={() => {
+              if (option.value !== value) onChange(option.value)
+              close()
+            }}
+          />
+        </View>
+      ))}
       {hint === undefined ? null : (
         <Txt testID={`${id}-hint`} style={styles.hint}>
           {shown(hint)}
@@ -182,7 +181,6 @@ export function Segments({ id, label, options, value, onChange, busy = false }: 
 const small = { fontSize: 13, lineHeight: 17.0625 }
 
 const styles = StyleSheet.create({
-  scroll: { maxHeight: 280, flexGrow: 0 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 9, paddingHorizontal: 10, borderRadius: 10 },
   chipRow: { maxWidth: '100%', gap: 8, paddingVertical: 7, paddingLeft: 10, paddingRight: 12, backgroundColor: tokens.color.field },
   hot: { backgroundColor: tokens.color.hover2 },

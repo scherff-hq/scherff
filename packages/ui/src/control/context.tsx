@@ -7,6 +7,7 @@ import type { LoginRun } from '../flows/login-run'
 import { BodyDialogs } from '../flows/Dialogs'
 import { NotificationsProvider } from '../notifications/context'
 import { useAppState, useSession } from '../session'
+import { FloatHost } from '../ui/Floating'
 import type { View } from './views'
 
 interface ControlFlows {
@@ -102,8 +103,10 @@ function useLoginRun(): LoginRun {
 function WithBody({ children }: { children: ReactNode }): React.JSX.Element {
   return (
     <NotificationsProvider>
-      {children}
-      <BodyDialogs />
+      <FloatHost>
+        {children}
+        <BodyDialogs />
+      </FloatHost>
     </NotificationsProvider>
   )
 }

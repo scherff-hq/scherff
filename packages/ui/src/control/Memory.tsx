@@ -46,7 +46,7 @@ interface DraftProps {
 }
 
 function Advanced({ draft, change }: DraftProps): React.JSX.Element {
-  const { open, toggle } = useOpenRow('memory-advanced', false)
+  const { open, toggle } = useOpenRow()
   return (
     <OpenRow id="memory-advanced" label={ui('memory.advanced')} value={ui('memory.advanced_note')} faint open={open} onToggle={toggle}>
       {NUMBER_FIELDS.map((name) => (

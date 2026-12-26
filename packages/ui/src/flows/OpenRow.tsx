@@ -1,49 +1,28 @@
-import { createContext, useContext, useMemo, useState } from 'react'
-import type { ReactNode } from 'react'
+import { useRef, useState } from 'react'
+import type { ComponentRef, ReactNode, RefObject } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 import { data as shown } from '@scherff/client'
 import { fade, focusedOf, growing, hoveredOf } from '../list/touch'
 import { motion } from '../theme/motion'
 import { tokens } from '../theme/tokens'
+import { Floating } from '../ui/Floating'
 import { Icon } from '../ui/Icon'
 import { Txt } from '../ui/Txt'
 import { data } from '../ui/data'
 
-interface OpenState {
-  open: string | undefined
-  setOpen: (id: string) => void
-}
-
-const CLOSED = ''
-
-const OpenContext = createContext<OpenState | undefined>(undefined)
-
-function useOpenState(): OpenState {
-  const [open, setOpen] = useState<string | undefined>(undefined)
-  return useMemo(() => ({ open, setOpen }), [open])
-}
-
 export function OpenRows({ children }: { children: ReactNode }): React.JSX.Element {
-  return (
-    <OpenContext.Provider value={useOpenState()}>
-      <View>{children}</View>
-    </OpenContext.Provider>
-  )
+  return <View>{children}</View>
 }
 
-export function useOpenRow(id: string, startOpen: boolean): { open: boolean; toggle: () => void; close: () => void } {
-  const own = useOpenState()
-  const { open: current, setOpen } = useContext(OpenContext) ?? own
-  const open = current === undefined ? startOpen : current === id
-  const close = (): void => {
-    setOpen(CLOSED)
-  }
+export function useOpenRow(): { open: boolean; toggle: () => void; close: () => void } {
+  const [open, setOpen] = useState(false)
   return {
     open,
-    close,
+    close: () => {
+      setOpen(false)
+    },
     toggle: () => {
-      if (open) close()
-      else setOpen(id)
+      setOpen(!open)
     },
   }
 }
@@ -59,7 +38,24 @@ export interface OpenRowProps {
   wide?: boolean
   open: boolean
   onToggle: () => void
+  onClose?: () => void
   children: ReactNode
+}
+
+interface BodyProps {
+  id: string
+  row: RefObject<ComponentRef<typeof View> | null>
+  onClose: (() => void) | undefined
+  children: ReactNode
+}
+
+function Body({ id, row, onClose, children }: BodyProps): React.JSX.Element {
+  if (onClose === undefined) return <View style={styles.body}>{children}</View>
+  return (
+    <Floating id={id} anchor={row} close={onClose}>
+      {children}
+    </Floating>
+  )
 }
 
 export function OpenRow({
@@ -73,8 +69,10 @@ export function OpenRow({
   wide = false,
   open,
   onToggle,
+  onClose,
   children,
 }: OpenRowProps): React.JSX.Element {
+  const row = useRef<ComponentRef<typeof View>>(null)
   const line = (
     <>
       <Txt numberOfLines={1} style={[styles.label, wide && styles.wide]}>
@@ -99,6 +97,7 @@ export function OpenRow({
   return (
     <View testID={`${id}-row`} {...data({ open: String(open) })} style={styles.line}>
       <Pressable
+        ref={row}
         testID={`${id}-toggle`}
         role="button"
         aria-expanded={open}
@@ -111,7 +110,11 @@ export function OpenRow({
           <Icon color={tokens.color.dim} name="chev" size={16} width={1.7} />
         </View>
       </Pressable>
-      {open ? <View style={styles.body}>{children}</View> : null}
+      {open ? (
+        <Body id={id} row={row} onClose={onClose}>
+          {children}
+        </Body>
+      ) : null}
     </View>
   )
 }

@@ -156,7 +156,7 @@ test('a chat moves to a folder of a computer from a dialog', async () => {
     act(() => {
       fireEvent.click(rig.view.getByTestId(`${row}-toggle`))
     })
-    const found = [...rig.view.getByTestId('movechat').querySelectorAll('[data-testid=choice]')].find((node) => node.getAttribute('data-id') === id)
+    const found = [...rig.view.getByTestId(row).querySelectorAll('[data-testid=choice]')].find((node) => node.getAttribute('data-id') === id)
     if (found === undefined) throw new Error(`no ${id}`)
     act(() => {
       fireEvent.click(found)

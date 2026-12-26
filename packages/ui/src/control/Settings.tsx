@@ -32,7 +32,7 @@ function UpdateSetting(): React.JSX.Element | null {
 }
 
 function VoiceSetting(): React.JSX.Element {
-  const { open, toggle } = useOpenRow('setting-voice', false)
+  const { open, toggle } = useOpenRow()
   return (
     <OpenRow id="setting-voice" label={ui('voice.servers')} value="" wide open={open} onToggle={toggle}>
       <VoiceServers />

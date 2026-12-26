@@ -93,6 +93,7 @@ export function Dialog({ testID, title, onClose, onEnter, focusLayer = false, wi
             ]}
           >
             <Pressable testID={`${testID}-backdrop`} aria-hidden {...backdropProps(onClose)} style={styles.backdrop} />
+            {sheet ? null : <View style={styles.above} />}
             <Animate name="sendBoxPop" testID={`${testID}-box`} style={[styles.boxWrap, { maxWidth: width }, sheet && styles.boxSheet]}>
               <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
                 <Txt role="heading" aria-level={2} testID={`${testID}-title`} style={styles.title}>
@@ -216,8 +217,9 @@ const styles = StyleSheet.create({
     zIndex: 60,
     backgroundColor: 'rgba(0, 0, 0, 0.6)',
   },
-  fill: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 16, outlineWidth: 0 },
+  fill: { flex: 1, alignItems: 'center', padding: 16, outlineWidth: 0 },
   fillSheet: { justifyContent: 'flex-end', padding: 0 },
+  above: { flexBasis: '10%', flexGrow: 0, flexShrink: 0 },
   backdrop: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
   boxWrap: {
     width: '100%',

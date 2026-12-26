@@ -52,12 +52,11 @@ test('the agents share one strip and the picked one carries the accent', async (
   expect(css(strip.querySelector('[data-on=true]')).backgroundColor).toBe(solid(tokens.color.accent))
 })
 
-test('an open row lists its options with a tick on the picked one and scrolls when long', async () => {
+test('an open row lists its options with a tick on the picked one', async () => {
   const rig = await opened()
   openRow(rig, 'ns-fav')
   const ticks = [...rig.one('ns-fav').querySelectorAll('[data-testid=choice-tick]')].map((node) => node.querySelectorAll('svg').length)
   expect(ticks).toEqual([1, 0])
-  expect(css(rig.one('ns-fav')).maxHeight).toBe('280px')
 })
 
 test('the footer buttons are upper case, the start button is the accent colour and dims while disabled', async () => {
@@ -69,11 +68,11 @@ test('the footer buttons are upper case, the start button is the accent colour a
   expect(css(rig.one('ns-start')).opacity).toBe('0.5')
 })
 
-test('the login dialog is a bottom sheet on narrow screens and a centred card on wide ones', async () => {
+test('the login dialog is a bottom sheet on narrow screens and a card pinned from the top on wide ones', async () => {
   const wide = await quotaRig({ width: 1280 })
   await addAccount(wide)
   expect(css(wide.one('logindlg-box')).maxWidth).toBe('420px')
-  expect(css(wide.one('logindlg')).justifyContent).toBe('center')
+  expect(css(wide.one('logindlg-box').previousElementSibling).flexBasis).toBe('10%')
   cleanup()
   const narrow = await quotaRig({ width: 390 })
   await addAccount(narrow)

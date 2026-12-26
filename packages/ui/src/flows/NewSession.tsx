@@ -61,7 +61,7 @@ type DetailsProps = Pick<FieldsProps, 'group' | 'setGroup' | 'name' | 'setName'>
 
 function Details({ group, setGroup, name, setName }: DetailsProps): React.JSX.Element {
   const folder = useAppState((state) => state.folders.find((entry) => entry.id === group)?.name)
-  const { open, toggle } = useOpenRow('ns-details', false)
+  const { open, toggle } = useOpenRow()
   const given = [name.trim(), folder ?? ''].filter((part) => part !== '').join(' · ')
   return (
     <OpenRow id="ns-details" label={ui('new.details')} value={given === '' ? ui('new.optional') : given} faint={given === ''} open={open} onToggle={toggle}>
