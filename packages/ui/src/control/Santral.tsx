@@ -83,6 +83,17 @@ export function useSheetClose(
   closeSantral: (refocus?: boolean) => void,
   modal: React.RefObject<ComponentRef<typeof View> | null>,
 ): { backdropClose: object; keys: object } {
+  useEffect(() => {
+    if (Platform.OS !== 'web') return undefined
+    const onKey = (event: KeyboardEvent): void => {
+      const layer = modal.current as unknown as Element | null
+      if (event.key === 'Escape' && event.target === document.body && layer?.querySelector('[role=dialog]') === null) closeSantral(true)
+    }
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [closeSantral, modal])
   return useMemo(() => {
     if (Platform.OS !== 'web')
       return {

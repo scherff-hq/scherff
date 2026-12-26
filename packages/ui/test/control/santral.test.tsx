@@ -53,6 +53,27 @@ test('escape closes the santral and focuses the open button, but escape inside a
   expect(document.activeElement).toBe(rig.one('ctl-open'))
 })
 
+const escapeOnBody = (): void => {
+  act(() => {
+    ;(document.activeElement as HTMLElement | null)?.blur()
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+  })
+}
+
+test('escape closes the santral after the focus was lost by opening a section', async () => {
+  const rig = await controlRig({ section: 'quota' })
+  escapeOnBody()
+  expect(rig.all('santral').length).toBe(0)
+})
+
+test('escape without focus leaves the santral open while a window is open over it', async () => {
+  const rig = await controlRig()
+  rig.press('ctl-new')
+  await flush()
+  escapeOnBody()
+  expect(rig.all('santral').length).toBe(1)
+})
+
 test('leaving the santral for a conversation does not take the focus back', async () => {
   const rig = await controlRig({ section: 'sessions' })
   rig.press('session')
